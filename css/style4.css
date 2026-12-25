@@ -1,0 +1,85 @@
+
+    #pc-menu-modal { padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); background: rgba(0,0,0,.92); }
+    #monitor { width: 100%; height: 100%; display: flex; flex-direction: column; background: linear-gradient(#24262b, #101114); border: 2px solid #3a3d44; border-radius: 12px; padding: 10px 10px 0; box-shadow: 0 10px 40px #000; }
+    #monitor-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 2px solid #000; }
+    #monitor-desktop { flex: 1; min-height: 0; }
+    #yaoi-window { max-height: calc(100% - 16px); overflow: auto; }
+    #monitor-bezel { position: relative; height: 50px; flex: none; display: flex; align-items: center; justify-content: center; color: #cbd5e1; font: 700 15px Arial, sans-serif; letter-spacing: 3px; }
+    #monitor-buttons { position: absolute; right: 4px; display: flex; align-items: center; gap: 7px; letter-spacing: 0; }
+    #monitor-buttons i { width: 14px; height: 6px; border-radius: 3px; background: #4b5058; }
+    #pc-menu-close { width: 40px; height: 40px; margin-left: 6px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #a9d8ff;
+      background: radial-gradient(circle at 50% 35%, #2a2d35, #0b0c10 70%); border: 2px solid #7cc4ff;
+      box-shadow: 0 0 4px 1px #9fd4ff, 0 0 12px 3px #1d6fff, inset 0 0 6px #1d6fff; }
+    #pc-menu-close svg { filter: drop-shadow(0 0 3px #3b9bff); }
+    #pc-menu-close:hover { box-shadow: 0 0 6px 2px #cfe9ff, 0 0 18px 6px #1d6fff, inset 0 0 8px #3b9bff; }
+    #pc-menu-close:active { transform: scale(.93); }
+    #sap-modal, #pres-modal {
+      z-index: 42; background: #020617ee;
+      padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+        max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    }
+    #sap-modal > div, #pres-modal > div {
+      position: relative; display: flex; flex-direction: column; min-height: 0; max-height: 100%;
+    }
+    #sap-modal > div { height: 100%; max-height: min(100%, 640px); }
+    #sap-content, #pres-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    #sap-modal > div > :not(#sap-content):not(#iw3d-printer-dialog), #pres-modal > div > :first-child { flex-shrink: 0; }
+    #iw3d-printer-dialog { position: absolute; overflow: auto; }
+    #iw3d-printer-dialog > div { max-height: 100%; overflow: auto; }
+    #iw3d-printer-select, #iw3d-order-select { min-width: 0; max-width: 100%; }
+    #pres-modal > div { max-width: 680px; }
+    #pres-feedback:empty { display: none; }
+    @media (orientation: landscape) {
+      #sap-logon-grid, #iw3d-detail-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      #sap-menu-grid { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); }
+      #sap-menu-grid > div { grid-column: auto; }
+      #pres-options { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      #sap-modal > div, #pres-modal > div { max-width: 100%; }
+      #sap-screen-logon, #sap-screen-menu, #sap-screen-iw31, #sap-screen-iw3d, #pres-content { padding: 8px; }
+      #sap-logon-grid { padding: 8px 12px; gap: 12px; }
+      #sap-logon-grid > div:first-child > * + * { margin-top: 4px; }
+      #sap-screen-logon > div > :first-child { padding-block: 2px; }
+      #sap-menu-grid { min-height: 0; }
+      #sap-menu-grid > :last-child { min-height: 0; }
+      #sap-menu-grid > :first-child { padding: 5px 8px; }
+      #sap-menu-grid button { padding-block: 2px; }
+      #sap-screen-iw31 > * + *, #iw31-options-card > * + *,
+      #iw3d-step-select > * + *, #iw3d-step-detail > * + *, #pres-select-area > * + * { margin-top: 6px; }
+      .sap-toolbar { gap: 4px; padding: 4px; }
+      #sap-screen-iw31:not(.hidden) { display: flex; flex-direction: column; height: 100%; }
+      #sap-screen-iw31 > .sap-toolbar, #iw31-options-card > :not(#iw31-items-list) { flex-shrink: 0; }
+      #iw31-options-card { display: flex; flex-direction: column; min-height: 0; padding: 6px 8px; }
+      #iw31-items-list {
+        grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px;
+        min-height: 40px; max-height: 224px; padding: 2px 3px;
+      }
+      #iw31-items-list button { padding: 4px 6px; }
+      #iw31-result-msg { padding: 4px 6px; }
+      #iw3d-selection-card { min-height: 0; padding: 8px 12px; }
+      #iw3d-selection-card > * + * { margin-top: 6px; }
+      #iw3d-detail-card, #iw3d-detail-grid > div, #iw3d-print-progress-box { padding: 6px 8px; }
+      #pres-modal > div > :first-child { padding-block: 6px; }
+      #pres-options { gap: 6px; }
+      #pres-options button { padding: 6px 8px; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) and (min-width: 680px) {
+      #iw31-items-list { grid-template-columns: repeat(5, minmax(0,1fr)); }
+    }
+    #monitor-hint { display: none; position: absolute; left: 0; font: 600 10px Arial, sans-serif; letter-spacing: 0; color: #fbbf24; max-width: 36%; }
+    @media (orientation: portrait) and (max-width: 700px) { #monitor-hint { display: block; } #monitor-buttons i { display: none; } }
+    /* крупные кнопки движения */
+    #btn-left, #btn-right { width: 96px; height: 84px; font-size: 38px; }
+    #drink-buttons-container { bottom: calc(var(--game-bottom) + 94px); }
+    @media (orientation: landscape) and (max-height: 540px) {
+      #btn-left, #btn-right { width: 88px; height: 74px; }
+      #drink-buttons-container { bottom: calc(var(--game-bottom) + 82px); }
+      /* кофеаппарат: кнопка «Забрать» должна помещаться на экране */
+      #vending-modal > div { max-height: 96dvh; }
+      #vending-menu-view, #vending-dispense-view { min-height: 0; overflow-y: auto; }
+      #vending-dispense-view { padding: 6px; gap: 6px; }
+      #vending-dispense-view > div:has(canvas) { flex-shrink: 0; width: max(160px, min(420px, calc((96dvh - 175px) * 1.68))); }
+      #vending-pickup-btn { flex-shrink: 0; }
+    }
+  

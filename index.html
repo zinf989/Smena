@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Смена Иванны — 2D мини-игра</title>
+  <meta name="claude:search" content="2D мини-игра про рабочую смену на заводе: персонаж ходит по цеху, заводоуправлению и бане, выполняет задания и пьёт кофе. Управление кнопками на экране или с клавиатуры.">
+  <link rel="stylesheet" href="css/style1.css">
+<link rel="stylesheet" href="css/style2.css">
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <link rel="stylesheet" href="css/style3.css">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Трекер заданий -->
+  <div id="quest-tracker" class="fixed z-20 bg-slate-900/90 border border-slate-600/80 rounded-xl px-2.5 shadow-xl">
+    <button type="button" id="quest-toggle" aria-expanded="false" aria-controls="quest-text" class="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] text-amber-300 font-bold text-left">
+      <span class="flex items-center gap-1">Текущее задание
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span id="quest-counter" class="bg-slate-800 border border-slate-600 px-2 py-0.5 rounded-full text-amber-300 font-mono">0/1</span>
+    </button>
+    <div id="quest-text" class="hidden text-xs sm:text-sm font-semibold text-white leading-snug">
+      Поговорите с Евгением Викторовичем
+    </div>
+  </div>
+
+  <div id="location-badge" role="status" aria-live="polite"></div>
+  <!-- Быстрый доступ -->
+  <div id="game-hud-right" class="fixed z-20 flex flex-col items-end gap-1.5">
+    <div class="flex items-center gap-1.5">
+      <button id="btn-inventory" class="hud-button" type="button" title="Рюкзак" aria-label="Рюкзак" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5V4a3 3 0 0 1 6 0v1M4 12a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><rect x="8" y="13" width="8" height="5" rx="1.2"/><path d="M9 9h6"/></svg>
+      </button>
+      <button id="btn-menu" class="hud-button" type="button">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>Меню
+      </button>
+    </div>
+  </div>
+  <dialog id="inventory" aria-labelledby="inventory-title">
+    <div class="inventory-panel">
+      <div class="inventory-header">
+        <h2 id="inventory-title">Рюкзак</h2>
+        <button id="inventory-close" class="hud-button" type="button" aria-label="Закрыть рюкзак">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg>
+        </button>
+      </div>
+      <div class="inventory-grid">
+        <button id="inventory-phone" class="inventory-slot" type="button" aria-expanded="false" aria-controls="inventory-use" aria-label="Телефон Redmi 14">
+          <svg width="29" height="44" viewBox="0 0 29 44" aria-hidden="true">
+            <rect x="2" y="1" width="25" height="42" rx="5" fill="#8a2d4b" stroke="#cc7892"/>
+            <rect x="5" y="4" width="17" height="17" rx="3" fill="#3c192e"/>
+            <g fill="#111827" stroke="#b098ab"><circle cx="9.5" cy="8.5" r="2.8"/><circle cx="17.5" cy="8.5" r="2.8"/><circle cx="9.5" cy="16.5" r="2.8"/></g>
+            <circle cx="17.5" cy="16.5" r="2" fill="#ffe3c6"/>
+          </svg>
+          <span class="inventory-slot-label">Redmi 14</span>
+        </button>
+        <span class="inventory-slot" aria-label="Пустой слот"></span><span class="inventory-slot" aria-label="Пустой слот"></span>
+        <span class="inventory-slot" aria-label="Пустой слот"></span><span class="inventory-slot" aria-label="Пустой слот"></span><span class="inventory-slot" aria-label="Пустой слот"></span>
+      </div>
+      <button id="inventory-use" type="button" class="hidden">Использовать</button>
+    </div>
+  </dialog>
+  <dialog id="game-phone" aria-label="Телефон Иванны">
+    <div class="phone-layout">
+      <div class="phone-rotate">
+        <svg width="52" height="52" viewBox="0 0 48 48" fill="none" stroke="#e6a1b8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="9" width="18" height="30" rx="4"/><path d="M23 34h4M6 24a18 18 0 0 1 7-14m-6 0h6v6"/></svg>
+        <strong>Поверни телефон вертикально</strong>
+        <p>Так откроется экран телефона Иванны.</p>
+        <button type="button" data-phone-close>Убрать телефон</button>
+      </div>
+      <div class="phone-case">
+        <div class="phone-screen">
+          <div class="phone-camera" aria-hidden="true"></div>
+          <div class="phone-status" aria-hidden="true">
+            <span id="phone-time-small">–:–</span>
+            <svg width="34" height="12" viewBox="0 0 34 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 10h2V8m2 2V6m2 4V4m2 6V2"/><rect x="14" y="2" width="17" height="8" rx="2"/><path d="M33 5v2M16 4h12v4H16z" fill="currentColor"/></svg>
+          </div>
+          <div class="phone-nav">
+            <button id="phone-back" class="phone-icon-button hidden" type="button" aria-label="На экран телефона">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-6 6 6 6m-6-6h14"/></svg>
+            </button>
+            <button id="phone-close" class="phone-icon-button" type="button" aria-label="Убрать телефон" title="Убрать телефон" data-phone-close>
+              <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg>
+            </button>
+          </div>
+          <div id="phone-notifications" class="phone-notifications" aria-live="polite"></div>
+          <div class="phone-view">
+            <div id="phone-home" class="phone-home">
+              <div>
+                <div id="phone-time" class="phone-clock">–:–</div>
+                <div id="phone-date" class="phone-date"></div>
+              </div>
+              <div class="phone-apps">
+                <button type="button" class="phone-app" data-phone-app="tiktok">
+                  <span class="phone-app-icon tiktok">
+                    <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M13 4v11a4 4 0 1 1-4-4m4-7c0 3 3 5 6 5" stroke="#62e8ec" stroke-width="3" transform="translate(-.7 -.3)"/>
+                      <path d="M13 4v11a4 4 0 1 1-4-4m4-7c0 3 3 5 6 5" stroke="#f54877" stroke-width="3" transform="translate(.7 .6)"/>
+                      <path d="M13 4v11a4 4 0 1 1-4-4m4-7c0 3 3 5 6 5" stroke="white" stroke-width="2.6"/>
+                    </svg>
+                  </span>TikTok
+                </button>
+                <button type="button" class="phone-app" data-phone-app="privat24" aria-label="Приват24">
+                  <span class="phone-app-icon privat24">
+                    <svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true">
+                      <path d="M10.5 25V10.5h7a4.6 4.6 0 0 1 0 9.2h-3.6" fill="none" stroke="#fff" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="23.2" cy="23.4" r="2.2" fill="#ffd23f"/>
+                    </svg>
+                  </span>Приват24
+                </button>
+                <button type="button" class="phone-app" data-phone-app="settings">
+                  <span class="phone-app-icon settings">
+                    <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14M9 3v6m6 0v6m-6 0v6"/></svg>
+                  </span>Настройки
+                </button>
+              </div>
+            </div>
+            <section id="phone-app-page" class="hidden" aria-labelledby="phone-app-title">
+              <h2 id="phone-app-title"></h2>
+              <p id="phone-app-copy"></p>
+              <div id="privat24-page" class="hidden">
+                <div class="p24-card">
+                  <div class="p24-card-head">
+                    <span class="p24-logo" aria-hidden="true">П</span>
+                    <b>Приват24</b>
+                    <span class="p24-card-num">•• 4821</span>
+                  </div>
+                  <div class="p24-card-label">Доступно на счёте</div>
+                  <div id="p24-balance" class="p24-balance">300 грн</div>
+                  <div class="p24-card-owner">IVANNA · ОСОБЫЙ СЧЁТ</div>
+                </div>
+                <div class="p24-section-title">История операций</div>
+                <div id="p24-history" class="p24-history"></div>
+              </div>
+            </section>
+          </div>
+          <div class="phone-homebar" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <div id="toast" style="display:none;position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:45;max-width:90vw;background:rgba(15,23,42,.95);border:1px solid #fbbf24;border-radius:10px;padding:8px 14px;color:#fde68a;font:700 13px Inter,sans-serif;text-align:center;pointer-events:none"></div>
+  <dialog id="orientation-blocker" aria-label="Поверните устройство">
+    <svg width="64" height="64" viewBox="0 0 48 48" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="9" width="18" height="30" rx="4"/><path d="M23 34h4M6 24a18 18 0 0 1 7-14m-6 0h6v6"/></svg>
+    <strong>Поверните устройство горизонтально</strong>
+    <p>Игра работает в горизонтальной ориентации. Коснитесь экрана, чтобы развернуть её на весь экран.</p>
+  </dialog>
+<div id="main-menu" style="position:fixed;inset:0;z-index:1000;overflow:hidden"><svg id="mm-bg" viewBox="0 0 1280 720" preserveAspectRatio="xMaxYMax slice" style="position:absolute;inset:0;width:100%;height:100%"><defs><linearGradient id="mm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f9fe0"/><stop offset="1" stop-color="#cfeaff"/></linearGradient></defs><rect x="-600" y="-600" width="2500" height="1900" fill="url(#mm-sky)" /><g transform="translate(150 110) scale(1)" fill="#fff" opacity=".92"><circle r="34"/><circle cx="42" cy="-16" r="44"/><circle cx="92" cy="2" r="32"/><rect width="96" height="34"/></g><g transform="translate(520 70) scale(0.7)" fill="#fff" opacity=".92"><circle r="34"/><circle cx="42" cy="-16" r="44"/><circle cx="92" cy="2" r="32"/><rect width="96" height="34"/></g><g transform="translate(1120 120) scale(0.9)" fill="#fff" opacity=".92"><circle r="34"/><circle cx="42" cy="-16" r="44"/><circle cx="92" cy="2" r="32"/><rect width="96" height="34"/></g><circle cx="712" cy="106" r="18" fill="#d9dde2" opacity="0.9"/><circle cx="717" cy="84" r="25" fill="#d9dde2" opacity="0.74"/><circle cx="732" cy="62" r="32" fill="#d9dde2" opacity="0.5800000000000001"/><circle cx="757" cy="40" r="39" fill="#d9dde2" opacity="0.42000000000000004"/><circle cx="792" cy="18" r="46" fill="#d9dde2" opacity="0.26"/><path d="M690 612L698 120H726L734 612Z" fill="#8b929b"/><rect x="696" y="136" width="32" height="20" fill="#c62828" /><rect x="696" y="186" width="32" height="20" fill="#c62828" /><rect x="696" y="236" width="32" height="20" fill="#c62828" /><circle cx="852" cy="56" r="18" fill="#d9dde2" opacity="0.9"/><circle cx="857" cy="34" r="25" fill="#d9dde2" opacity="0.74"/><circle cx="872" cy="12" r="32" fill="#d9dde2" opacity="0.5800000000000001"/><circle cx="897" cy="-10" r="39" fill="#d9dde2" opacity="0.42000000000000004"/><circle cx="932" cy="-32" r="46" fill="#d9dde2" opacity="0.26"/><path d="M830 612L838 70H866L874 612Z" fill="#8b929b"/><rect x="836" y="86" width="32" height="20" fill="#c62828" /><rect x="836" y="136" width="32" height="20" fill="#c62828" /><rect x="836" y="186" width="32" height="20" fill="#c62828" /><circle cx="1212" cy="86" r="18" fill="#d9dde2" opacity="0.9"/><circle cx="1217" cy="64" r="25" fill="#d9dde2" opacity="0.74"/><circle cx="1232" cy="42" r="32" fill="#d9dde2" opacity="0.5800000000000001"/><circle cx="1257" cy="20" r="39" fill="#d9dde2" opacity="0.42000000000000004"/><circle cx="1292" cy="-2" r="46" fill="#d9dde2" opacity="0.26"/><path d="M1190 612L1198 100H1226L1234 612Z" fill="#8b929b"/><rect x="1196" y="116" width="32" height="20" fill="#c62828" /><rect x="1196" y="166" width="32" height="20" fill="#c62828" /><rect x="1196" y="216" width="32" height="20" fill="#c62828" /><path d="M320 612V430l90-45v45l90-45v45l90-45v215H1280V612Z" fill="#66707c"/><rect x="360" y="470" width="36" height="26" fill="#aebdcc" /><rect x="435" y="470" width="36" height="26" fill="#aebdcc" /><rect x="510" y="470" width="36" height="26" fill="#aebdcc" /><rect x="585" y="470" width="36" height="26" fill="#aebdcc" /><rect x="660" y="470" width="36" height="26" fill="#aebdcc" /><rect x="735" y="470" width="36" height="26" fill="#aebdcc" /><rect x="810" y="470" width="36" height="26" fill="#aebdcc" /><rect x="885" y="470" width="36" height="26" fill="#aebdcc" /><rect x="960" y="470" width="36" height="26" fill="#aebdcc" /><rect x="1035" y="470" width="36" height="26" fill="#aebdcc" /><rect x="1110" y="470" width="36" height="26" fill="#aebdcc" /><rect x="1185" y="470" width="36" height="26" fill="#aebdcc" /><rect x="1260" y="470" width="36" height="26" fill="#aebdcc" /><rect x="760" y="360" width="430" height="250" fill="#d8d2c4" stroke="#5b5548" stroke-width="4"/><rect x="745" y="335" width="460" height="30" fill="#4b5563" /><rect x="885" y="385" width="180" height="50" fill="#1f2430" rx="6"/><text x="975" y="422" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="34" fill="#ff3b30" style="filter:drop-shadow(0 0 6px #ff1f1f) drop-shadow(0 0 14px #ff1f1f)">ЮЖКОКС</text><rect x="785" y="450" width="75" height="80" fill="#8fc3e8" stroke="#f8fafc" stroke-width="7"/><rect x="820" y="450" width="5" height="80" fill="#f8fafc" /><rect x="1090" y="450" width="75" height="80" fill="#8fc3e8" stroke="#f8fafc" stroke-width="7"/><rect x="1125" y="450" width="5" height="80" fill="#f8fafc" /><rect x="915" y="450" width="120" height="160" fill="#f8fafc" stroke="#9ca3af" stroke-width="3"/><rect x="924" y="460" width="47" height="85" fill="#9fd0ee" stroke="#cbd5e1" stroke-width="3"/><rect x="924" y="556" width="47" height="44" fill="#e5e7eb" stroke="#cbd5e1" stroke-width="3"/><rect x="979" y="460" width="47" height="85" fill="#9fd0ee" stroke="#cbd5e1" stroke-width="3"/><rect x="979" y="556" width="47" height="44" fill="#e5e7eb" stroke="#cbd5e1" stroke-width="3"/><rect x="964" y="520" width="5" height="34" fill="#475569" rx="2"/><rect x="981" y="520" width="5" height="34" fill="#475569" rx="2"/><rect x="895" y="610" width="160" height="14" fill="#9ca3af" /><rect x="-600" y="610" width="2500" height="700" fill="#6b7078" /><rect x="-600" y="610" width="2500" height="8" fill="#8d929a" /><image id="mm-hero" x="430" y="80" width="340" height="610" preserveAspectRatio="xMidYMax meet"/></svg><nav style="position:absolute;left:4vw;bottom:10vh;width:min(250px,44vw)"><div style="font:900 26px Inter,sans-serif;color:#fff;text-shadow:0 2px 6px #000">Смена Иванны</div><button data-mm="start" style="display:block;width:100%;margin-top:12px;padding:14px 18px;font:800 20px Inter,sans-serif;text-align:left;color:#fff;background:rgba(15,23,42,.88);border:2px solid #fbbf24;border-radius:12px;cursor:pointer">Старт</button><button data-mm="gallery" style="display:block;width:100%;margin-top:12px;padding:14px 18px;font:800 20px Inter,sans-serif;text-align:left;color:#fff;background:rgba(15,23,42,.88);border:2px solid #fbbf24;border-radius:12px;cursor:pointer">Галерея</button><button data-mm="exit" style="display:block;width:100%;margin-top:12px;padding:14px 18px;font:800 20px Inter,sans-serif;text-align:left;color:#fff;background:rgba(15,23,42,.88);border:2px solid #fbbf24;border-radius:12px;cursor:pointer">Выход</button></nav><div id="mm-gallery" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(2,6,23,.95);padding:16px;color:#fff;font:800 20px Inter,sans-serif;text-align:center"><div style="display:flex;gap:12px;justify-content:center;width:100%;min-height:0;height:75vh"><img id="mm-g1" alt="В гражданском" style="max-width:48%;object-fit:contain"><img id="mm-g2" alt="В рабочей одежде" style="max-width:48%;object-fit:contain"></div><div style="width:200px"><button data-mm="back" style="display:block;width:100%;margin-top:12px;padding:14px 18px;font:800 20px Inter,sans-serif;text-align:left;color:#fff;background:rgba(15,23,42,.88);border:2px solid #fbbf24;border-radius:12px;cursor:pointer">Назад</button></div></div><div id="mm-bye" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(2,6,23,.95);padding:16px;color:#fff;font:800 20px Inter,sans-serif;text-align:center">Смена окончена. До встречи!<div>Если окно не закрылось, закройте вкладку.</div><div style="width:200px"><button data-mm="back" style="display:block;width:100%;margin-top:12px;padding:14px 18px;font:800 20px Inter,sans-serif;text-align:left;color:#fff;background:rgba(15,23,42,.88);border:2px solid #fbbf24;border-radius:12px;cursor:pointer">В меню</button></div></div></div>
+  <template id="mm-fullscreen-controls">
+    <button id="mm-fullscreen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+      </svg>
+    </button>
+    <div id="mm-fullscreen-note" class="hidden" role="status"></div>
+  </template>
+  <div id="menu-modal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);align-items:center;justify-content:center;padding:12px">
+    <div style="width:100%;max-width:420px;max-height:92vh;overflow:auto;background:#0f172a;border:2px solid #fbbf24;border-radius:16px;padding:16px;color:#f8fafc;font:700 13px Inter,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span style="font-size:16px">Меню</span><button data-act="close" style="background:#334155;border-radius:8px;padding:4px 10px">✕</button></div>
+      <div id="menu-body"></div>
+      <button id="mm-open" style="margin-top:12px;width:100%;padding:10px;background:#334155;border-radius:10px;color:#fff">Главное меню</button>
+    </div>
+  </div>
+
+  <!-- Кнопки «Пить» -->
+  <div id="drink-buttons-container" class="hidden fixed right-3 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2"></div>
+
+  <!-- Кнопки управления -->
+  <div id="game-controls" class="fixed z-20 flex items-end justify-between pointer-events-none">
+    <div class="flex gap-3 pointer-events-auto">
+      <button id="btn-left" class="game-ctrl-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl font-bold text-white" aria-label="Влево">←</button>
+      <button id="btn-right" class="game-ctrl-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl font-bold text-white" aria-label="Вправо">→</button>
+    </div>
+    <div id="game-action-stack">
+      <div id="ext-panel" class="hidden">
+        <div id="ext-name"></div>
+        <div style="height:7px;margin:4px 0 2px;background:#334155;border-radius:5px;overflow:hidden"><div id="ext-fill" style="height:100%;width:100%;background:#22c55e"></div></div>
+        <div id="ext-pct" style="font-size:11px;color:#cbd5e1;margin-bottom:6px"></div>
+        <div id="ext-actions">
+          <button id="ext-pin" style="width:100%;background:#b45309;border-radius:9px;padding:8px 4px;font-weight:800;margin-bottom:6px">Выдернуть кольцо</button>
+          <div id="ext-hint" style="color:#fecaca;text-align:center;margin-bottom:6px"></div>
+          <button id="ext-drop" style="width:100%;background:#475569;border-radius:9px;padding:7px 4px;font-weight:800">Выбросить</button>
+        </div>
+      </div>
+      <button id="btn-action" class="game-ctrl-btn px-5 h-14 sm:h-16 rounded-2xl flex items-center justify-center gap-2 text-sm sm:text-base font-extrabold text-amber-300 border-amber-400/70">
+        <span>Действие</span>
+        <span class="hidden sm:inline text-xs bg-slate-900/70 px-1.5 py-0.5 rounded border border-amber-300/40">E</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Диалоговое окно -->
+  <div id="dialogue-box" class="hidden fixed inset-x-3 bottom-24 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl z-30 bg-slate-900/95 border-2 border-amber-500/80 rounded-2xl p-4 shadow-2xl backdrop-blur">
+    <img id="dialogue-avatar" alt="" class="dialogue-avatar hidden">
+    <div id="dialogue-card">
+      <div id="dialogue-speaker" class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-amber-400"></div>
+      <div id="dialogue-text" class="mt-1.5 text-sm sm:text-base text-slate-100 leading-relaxed"></div>
+      <div id="dialogue-choices" class="hidden mt-3 flex flex-col gap-2"></div>
+      <div class="mt-3 flex justify-end">
+        <button id="dialogue-next-btn" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm shadow">
+          Далее ▸
+        </button>
+      </div>
+    </div>
+    <img id="dialogue-avatar-right" alt="" class="dialogue-avatar hidden">
+  </div>
+
+  <!-- ИНТЕРАКТИВНОЕ ОКНО ШКАФЧИКА №21 (ЖДЦ. Иванна База) -->
+  <div id="locker-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-2xl bg-slate-900 border-2 border-amber-400/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+      <div class="bg-slate-800 px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="bg-amber-400 text-slate-950 font-black text-xs px-2 py-0.5 rounded">№ 21</span>
+          <span class="font-extrabold text-xs sm:text-sm text-amber-300 truncate">ЖДЦ. Иванна База — Личный шкафчик</span>
+        </div>
+        <button id="locker-close-btn" class="bg-slate-700 hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs px-2.5 py-1 rounded-lg transition shrink-0">✕</button>
+      </div>
+
+      <!-- Визуализация открытого шкафчика на Canvas -->
+      <div class="p-3 bg-gradient-to-b from-slate-950 to-slate-900 flex flex-col items-center overflow-y-auto">
+        <div class="relative w-full max-w-[520px] rounded-xl overflow-hidden border border-slate-700 shadow-inner bg-[#e2e8f0]">
+          <canvas id="locker-canvas" width="520" height="440" class="w-full h-auto block"></canvas>
+          <!-- Индикатор переодевания внутри камеры шкафчика -->
+          <div id="locker-loading-overlay" class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-6">
+            <div class="w-full max-w-xs bg-slate-900/95 border-2 border-emerald-400/80 rounded-2xl p-4 shadow-2xl text-center space-y-2.5">
+              <div id="locker-loading-label" class="text-sm sm:text-base font-extrabold text-emerald-300">Одевается...</div>
+              <div class="w-full h-4 bg-slate-800 border border-slate-600 rounded-full overflow-hidden">
+                <div id="locker-loading-bar" class="h-full bg-gradient-to-r from-emerald-500 to-green-400 transition-[width] duration-75" style="width: 0%;"></div>
+              </div>
+              <div id="locker-loading-pct" class="text-xs font-mono font-bold text-slate-300">0%</div>
+            </div>
+          </div>
+        </div>
+        <div id="locker-status-hint" class="mt-2 text-xs text-center font-semibold text-sky-300">
+          Сейчас Иванна одета: рабочая роба и каска с эмблемой
+        </div>
+      </div>
+
+      <!-- Кнопки переодевания -->
+      <div class="bg-slate-800/95 border-t border-slate-700 px-3 py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button id="locker-btn-work" class="locker-action-btn px-3 py-2.5 rounded-xl bg-gradient-to-b from-slate-600 to-slate-800 hover:from-slate-500 hover:to-slate-700 border-2 border-slate-400 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-center gap-1.5">
+          <span>🦺</span><span>Одеть робу</span>
+        </button>
+        <button id="locker-btn-civilian" class="locker-action-btn px-3 py-2.5 rounded-xl bg-gradient-to-b from-amber-500 to-amber-700 hover:from-amber-400 hover:to-amber-600 border-2 border-amber-200 text-slate-950 font-extrabold text-xs sm:text-sm shadow flex items-center justify-center gap-1.5">
+          <span>🧥</span><span>Переодеться в гражданское</span>
+        </button>
+        <button id="locker-btn-shower" class="locker-action-btn px-3 py-2.5 rounded-xl bg-gradient-to-b from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 border-2 border-pink-200 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-center gap-1.5">
+          <span>🚿</span><span>Раздеться (для душа)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Меню ПК: рабочий стол в стиле Windows -->
+  <div id="pc-menu-modal" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div id="monitor">
+      <div id="monitor-screen">
+      <div class="relative p-3" id="monitor-desktop" style="background:linear-gradient(135deg,#0b3d91,#1e88e5 55%,#4fc3f7)">
+        <div style="display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;height:100%;gap:8px">
+          <button id="open-sap-btn" class="flex flex-col items-center gap-1 w-20 p-2 rounded hover:bg-white/20 active:scale-95 text-white"><span class="text-4xl">💻</span><span class="text-[11px] font-semibold text-center leading-tight" style="text-shadow:0 1px 3px #000">SAP</span></button>
+          <button id="open-pres-btn" class="flex flex-col items-center gap-1 w-20 p-2 rounded hover:bg-white/20 active:scale-95 text-white"><span class="text-4xl">📊</span><span class="text-[11px] font-semibold text-center leading-tight" style="text-shadow:0 1px 3px #000">PowerPoint</span></button>
+          <button id="open-yaoi-btn" class="flex flex-col items-center gap-1 w-20 p-2 rounded hover:bg-white/20 active:scale-95 text-white"><span class="text-4xl">📁</span><span class="text-[11px] font-semibold text-center leading-tight" style="text-shadow:0 1px 3px #000">Яой</span></button>
+          <button id="open-web-btn" class="flex flex-col items-center gap-1 w-20 p-2 rounded hover:bg-white/20 active:scale-95 text-white"><span class="text-4xl">🌐</span><span class="text-[11px] font-semibold text-center leading-tight" style="text-shadow:0 1px 3px #000">Chrome</span></button>
+        </div>
+        <div id="web-window" style="inset:4px;z-index:10" class="hidden absolute bg-white text-slate-900 rounded-md shadow-2xl border border-slate-400 text-xs flex flex-col overflow-hidden">
+          <div class="flex justify-between items-center bg-slate-200 px-3 py-1.5 font-bold"><span>🌐 Chrome</span><button id="web-close" class="px-2 hover:text-red-700">✕</button></div>
+          <div class="flex items-center gap-2 px-2 py-1 border-b border-slate-300">
+            <button id="web-back" class="sap-btn px-3 py-1 rounded font-bold">← Назад</button>
+            <span id="web-address" class="flex-1 truncate bg-slate-100 rounded px-2 py-1">Новая вкладка</span>
+            <a id="web-newtab" class="hidden underline whitespace-nowrap" href="https://manga.in.ua/mangas/?g=61&amp;xg=19" target="_blank" rel="noopener">В новой вкладке</a>
+          </div>
+          <div id="web-home" class="flex-1 flex items-center justify-center">
+            <button id="web-manga" class="flex flex-col items-center gap-1 p-4 rounded-xl border border-slate-300 hover:bg-slate-100"><span class="text-4xl">📚</span><b>Манга</b></button>
+          </div>
+          <div id="web-status" class="hidden flex-1 flex items-center justify-center text-center p-4 font-bold text-sm"></div>
+          <iframe id="web-frame" style="border:0;width:100%;min-height:0" class="hidden flex-1" title="Манга" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <div id="yaoi-window" class="hidden absolute inset-x-3 top-3 sm:left-28 bg-white text-slate-900 rounded-md shadow-2xl border border-slate-400 text-xs">
+          <div class="flex justify-between items-center bg-slate-200 px-3 py-1.5 font-bold"><span>📁 Яой</span><button id="yaoi-close" class="px-2 hover:text-red-700">✕</button></div>
+          <div class="p-3 space-y-3">
+            <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;text-align:center">
+              <div style="padding:4px"><div style="font-size:28px">🖼️</div>арт_01.png</div><div style="padding:4px"><div style="font-size:28px">🖼️</div>арт_02.png</div><div style="padding:4px"><div style="font-size:28px">🖼️</div>арт_03.png</div><div style="padding:4px"><div style="font-size:28px">🖼️</div>арт_04.png</div><div style="padding:4px"><div style="font-size:28px">🖼️</div>арт_05.png</div>
+            </div>
+            <button id="yaoi-print-btn" class="sap-btn px-4 py-1.5 rounded font-bold">🖨 Печать</button>
+            <div id="yaoi-dialog" class="hidden border-t border-slate-300 pt-3 space-y-2">
+              <label class="flex gap-2 items-center"><span class="w-20">Принтер:</span>
+                <select id="yaoi-printer" class="flex-1 border border-slate-400 rounded px-2 py-1">
+                  <option value="lp01">LP01 — Цеховой принтер ЖДЦ</option>
+                  <option value="office">Заводоуправление — МФУ, 1 этаж</option>
+                </select></label>
+              <label class="flex gap-2 items-center"><span class="w-20">Копий:</span>
+                <input id="yaoi-copies" type="number" min="1" max="99" value="1" class="w-20 border border-slate-400 rounded px-2 py-1"></label>
+              <button id="yaoi-ok" class="sap-btn px-6 py-1.5 rounded font-bold border-blue-600">Запустить печать</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-slate-900 px-3 py-1.5 flex items-center justify-between text-xs text-slate-200">
+        <span class="font-bold">⊞ Пуск</span><span>Iva (ЖД Цех)</span>
+      </div>
+      <div id="pc-desk-drinks-area" class="hidden bg-slate-900 border-t border-slate-700 p-2 flex flex-wrap gap-2"></div>
+      </div>
+      <div id="monitor-bezel">
+        <span id="monitor-hint">↻ Поверните телефон горизонтально</span>
+        <b id="monitor-name">DELL</b>
+        <div id="monitor-buttons"><i></i><i></i><i></i><i></i><button id="pc-menu-close" title="Выключить монитор" aria-label="Выключить монитор"><svg viewBox="0 0 40 40" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M13.5 12.5a11 11 0 1 0 13 0"/><path d="M20 7v13"/></svg></button></div>
+      </div>
+    </div>
+  </div>
+
+  <link rel="stylesheet" href="css/style4.css">
+
+  <!-- Кофеаппарат -->
+  <div id="vending-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-2xl bg-slate-100 text-slate-900 border-4 border-slate-400 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-gradient-to-r from-slate-200 via-white to-slate-200 border-b-2 border-slate-400 px-4 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">☕</span>
+          <span id="vending-modal-title" class="font-extrabold text-xs sm:text-base text-slate-800 truncate">Кофеаппарат — Заводоуправление</span>
+        </div>
+        <button id="vending-close-btn" class="bg-slate-300 hover:bg-rose-500 hover:text-white text-slate-800 font-bold text-xs px-2.5 py-1 rounded-lg transition shrink-0">✕</button>
+      </div>
+      <div id="vending-menu-view" class="p-2.5 sm:p-4 overflow-y-auto overflow-x-hidden space-y-3">
+        <div class="bg-white border-2 border-slate-300 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-inner">
+          <div class="text-xs sm:text-sm font-bold text-slate-700">
+            Баланс: <span id="vending-balance" class="font-mono text-amber-600 font-extrabold">300</span> монет
+            <span class="mx-1.5 text-slate-300">|</span>
+            Внесено: <span id="vending-inserted" class="font-mono text-emerald-600 font-extrabold">0</span> монет
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button data-coin="5" class="vending-coin-btn px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-xs border border-amber-600">+5</button>
+            <button data-coin="10" class="vending-coin-btn px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-xs border border-amber-600">+10</button>
+            <button data-coin="20" class="vending-coin-btn px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-xs border border-amber-600">+20</button>
+          </div>
+        </div>
+        <div id="vending-status-msg" class="text-xs sm:text-sm font-bold text-center text-sky-800 bg-sky-50 border border-sky-200 rounded-lg py-1.5 px-3">
+          Сначала внесите монеты, затем выберите напиток
+        </div>
+        <div id="vending-menu-grid" class="space-y-1.5 bg-slate-200/80 p-1.5 sm:p-2 rounded-xl border-2 border-slate-400"></div>
+      </div>
+      <div id="vending-dispense-view" class="hidden p-4 bg-slate-900 text-slate-100 flex flex-col items-center gap-3">
+        <div id="vending-dispense-title" class="text-sm sm:text-base font-extrabold text-amber-300">Готовим напиток...</div>
+        <div class="w-full max-w-[420px] border-4 border-slate-500 rounded-xl overflow-hidden shadow-2xl bg-slate-950">
+          <canvas id="vending-cam-canvas" width="420" height="250" class="w-full h-auto block"></canvas>
+        </div>
+        <div id="vending-dispense-hint" class="text-xs sm:text-sm text-sky-300 font-semibold text-center">Подача стаканчика...</div>
+        <button id="vending-pickup-btn" class="hidden px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-sm shadow-lg border-2 border-emerald-200">
+          Забрать напиток [E]
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAP GUI -->
+  <div id="sap-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-4xl bg-[#eaf0f7] text-[#111827] border-2 border-[#5b7da1] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-gradient-to-b from-[#d8e6f5] via-[#b8cfe6] to-[#9ab7d5] border-b border-[#6b88a6] px-3 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="bg-[#0b5ea8] text-white font-black italic text-[11px] px-1.5 py-0.5 rounded-sm">SAP</span>
+          <span id="sap-title-text" class="font-bold text-xs sm:text-sm text-[#0f2537] truncate">SAP</span>
+          <span id="sap-subtitle-text" class="hidden sm:inline text-xs text-[#2b4c6f]">— Вход в систему</span>
+        </div>
+        <button id="sap-close-btn" class="bg-[#d9534f] hover:bg-[#c9302c] text-white font-bold text-xs px-2.5 py-0.5 rounded-sm border border-[#a94442]">✕</button>
+      </div>
+      <div class="bg-gradient-to-b from-[#eef3f9] to-[#d5e1ee] border-b border-[#9ab0c7] px-2.5 py-1.5 flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-white border border-[#7f9db9] rounded-sm overflow-hidden">
+          <button id="sap-cmd-go" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs" title="Выполнить">✔</button>
+          <input id="sap-cmd-input" type="text" placeholder="Транзакция (IW3D)" class="w-32 sm:w-40 px-2 py-0.5 text-xs font-mono uppercase focus:outline-none" />
+        </div>
+        <span class="text-[11px] text-[#3a5570] hidden sm:inline">Меню • Правка • Избранное • Система • Справка</span>
+      </div>
+      <div id="sap-content" class="flex-1 overflow-y-auto">
+        <div id="sap-screen-logon" class="p-4 sm:p-6">
+          <div class="bg-white border border-[#9ab0c7] rounded shadow-inner overflow-hidden">
+            <div class="bg-gradient-to-r from-[#cfe0f2] to-[#e7eff7] border-b border-[#9ab0c7] px-4 py-2 font-black italic text-lg text-[#0f2537]">SAP</div>
+            <div id="sap-logon-grid" class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="space-y-3 text-xs sm:text-sm">
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label class="col-span-5 text-[#1f3b57] font-semibold">Клиент</label>
+                  <input type="text" value="800" readonly class="col-span-4 bg-white border border-[#7f9db9] px-2 py-1 font-mono text-xs" />
+                </div>
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label class="col-span-5 text-[#1f3b57] font-semibold">Пользователь</label>
+                  <input type="text" value="Iva" readonly class="col-span-7 bg-[#fff3a1] border-2 border-[#7f9db9] px-2 py-1 font-bold text-xs" />
+                </div>
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label class="col-span-5 text-[#1f3b57] font-semibold">Пароль</label>
+                  <input type="password" value="**************" readonly class="col-span-7 bg-white border border-[#7f9db9] px-2 py-1 text-xs" />
+                </div>
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label class="col-span-5 text-[#1f3b57] font-semibold">Язык входа</label>
+                  <input type="text" value="RU" readonly class="col-span-3 bg-white border border-[#7f9db9] px-2 py-1 font-mono text-xs" />
+                </div>
+                <div class="pt-2">
+                  <button id="sap-login-btn" class="sap-btn px-6 py-2 rounded font-bold text-xs sm:text-sm border-[#3b6ea5]">Вход</button>
+                </div>
+              </div>
+              <div class="bg-[#e6eef6] border border-[#9ab0c7] rounded p-3 text-xs text-[#1e3a5f] space-y-1.5">
+                <div class="font-bold border-b border-[#b6c8db] pb-1">Информация</div>
+                <p>Добро пожаловать в корпоративную систему SAP ECC 6.0 (ЖД Цех).</p>
+                <p class="text-[11px] text-slate-600">Для входа под учётной записью <b>Iva</b> нажмите кнопку <b>«Вход»</b>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sap-screen-menu" class="hidden p-2 sm:p-3">
+          <div id="sap-menu-grid" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 min-h-[280px]">
+            <div class="md:col-span-5 bg-white border border-[#9ab0c7] rounded p-2.5 text-xs space-y-1.5 shadow-inner">
+              <div class="font-bold text-[#1b4b7a] flex items-center gap-1.5"><span>📁</span><span>Избранное</span></div>
+              <div class="pl-4 space-y-1">
+                <button id="sap-open-iw31-fav" class="w-full text-left px-2 py-1 rounded hover:bg-[#dce8f5] flex items-center gap-1.5 font-semibold text-[#0b4f8a]"><span>🧊</span><span>IW31 - Создание заказа</span></button>
+                <button id="sap-open-iw3d-fav" class="w-full text-left px-2 py-1 rounded hover:bg-[#dce8f5] flex items-center gap-1.5 font-semibold text-[#0b4f8a]"><span>🧊</span><span>IW3D - Просмотр и печать</span></button>
+              </div>
+              <div class="font-bold text-[#1b4b7a] flex items-center gap-1.5 pt-1"><span>📁</span><span>Меню SAP</span></div>
+              <div class="pl-4 space-y-1 text-slate-700">
+                <div>▸ 📁 Офис</div>
+                <div>▾ 📁 Логистика</div>
+                <div class="pl-4 space-y-1">
+                  <div>▸ 📁 Управление материальными потоками</div>
+                  <div>▾ 📁 ТОРО (Ремонт оборудования)</div>
+                  <div class="pl-4 space-y-1">
+                    <button id="sap-open-iw31-tree" class="w-full text-left px-2 py-1 rounded hover:bg-[#dce8f5] flex items-center gap-1.5 font-semibold text-[#0b4f8a]"><span>🧊</span><span>IW31 - Создание заказа</span></button>
+                    <button id="sap-open-iw3d-tree" class="w-full text-left px-2 py-1 rounded hover:bg-[#dce8f5] flex items-center gap-1.5 font-semibold text-[#0b4f8a]"><span>🧊</span><span>IW3D - Просмотр и печать</span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="md:col-span-7 bg-[#0d4a82] border border-[#9ab0c7] rounded overflow-hidden relative min-h-[220px]">
+              <canvas id="sap-water-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="sap-screen-iw31" class="hidden p-3 sm:p-4 space-y-3 text-xs sm:text-sm">
+          <div class="sap-toolbar bg-[#dce6f2] border border-[#9ab0c7] rounded p-2 flex flex-wrap items-center gap-2">
+            <button id="iw31-tab-orders" class="sap-btn px-4 py-1.5 rounded font-bold text-xs border-blue-600 text-blue-950">📦 Заказы</button>
+            <button id="iw31-tab-services" class="sap-btn px-4 py-1.5 rounded font-bold text-xs">🛠 Услуги</button>
+            <div class="flex-1"></div>
+            <button id="iw31-back-btn" class="sap-btn px-3 py-1.5 rounded font-semibold text-xs">← Назад (F3)</button>
+          </div>
+          <div id="iw31-options-card" class="bg-white border border-[#9ab0c7] rounded p-3 sm:p-4 space-y-3 shadow-inner">
+            <div class="font-bold text-[#1b4b7a] border-b border-[#d0dce8] pb-1 flex items-center justify-between gap-2">
+              <span id="iw31-list-title">Выберите позицию для создания заказа (Заказы)</span>
+              <span class="text-[11px] font-normal text-slate-500">10 позиций</span>
+            </div>
+            <div id="iw31-items-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[230px] overflow-y-auto pr-1"></div>
+            <div class="pt-2 border-t border-[#d0dce8] flex flex-wrap items-center justify-between gap-2">
+              <div id="iw31-selected-info" class="text-xs text-slate-700 font-semibold">Позиция не выбрана</div>
+              <button id="iw31-create-btn" disabled class="sap-btn px-5 py-1.5 rounded font-bold text-xs border-emerald-600 text-emerald-900">✔ Создать заказ</button>
+            </div>
+            <div id="iw31-result-msg" class="hidden bg-emerald-50 border border-emerald-500 text-emerald-900 rounded p-2.5 text-xs font-bold"></div>
+          </div>
+        </div>
+
+        <div id="sap-screen-iw3d" class="hidden p-3 sm:p-4 space-y-3 text-xs sm:text-sm">
+          <div id="iw3d-step-select" class="space-y-3">
+            <div class="sap-toolbar bg-[#dce6f2] border border-[#9ab0c7] rounded p-2 flex flex-wrap items-center gap-2">
+              <button id="iw3d-next-btn" class="sap-btn px-4 py-1.5 rounded font-bold text-xs flex items-center gap-1.5 border-emerald-600 text-emerald-900"><span>▸</span><span>Далее</span></button>
+              <div class="flex-1"></div>
+              <button id="iw3d-back-btn" class="sap-btn px-3 py-1.5 rounded font-semibold text-xs">← Назад (F3)</button>
+            </div>
+            <div id="iw3d-selection-card" class="bg-white border border-[#9ab0c7] rounded p-4 sm:p-5 space-y-4 shadow-inner min-h-[170px]">
+              <div class="font-bold text-[#1b4b7a] border-b border-[#d0dce8] pb-1">Печать заказа: начальный экран (IW3D)</div>
+              <div id="iw3d-orders-area" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <label class="sm:col-span-3 font-semibold text-[#1a2430]">Заказ</label>
+                <div class="sm:col-span-9 flex flex-wrap items-center gap-2">
+                  <select id="iw3d-order-select" class="w-full sm:w-80 bg-[#fff3a1] border-2 border-[#7f9db9] px-2.5 py-1.5 text-xs font-mono font-bold rounded-sm"></select>
+                </div>
+              </div>
+              <div id="iw3d-empty-msg" class="hidden bg-amber-50 border border-amber-400 text-amber-900 rounded p-3 text-xs sm:text-sm font-semibold">
+                Заказов для печати нет. Сначала создайте его в транзакции IW31.
+              </div>
+            </div>
+          </div>
+
+          <div id="iw3d-step-detail" class="hidden space-y-3">
+            <div class="sap-toolbar bg-[#dce6f2] border border-[#9ab0c7] rounded p-2 flex flex-wrap items-center gap-2">
+              <button id="iw3d-print-open-btn" class="sap-btn px-4 py-1.5 rounded font-bold text-xs flex items-center gap-1.5 border-blue-600 text-blue-900"><span>🖨</span><span>Печать</span></button>
+              <div class="flex-1"></div>
+              <button id="iw3d-detail-back-btn" class="sap-btn px-3 py-1.5 rounded font-semibold text-xs">← К выбору заказа</button>
+            </div>
+            <div id="iw3d-detail-card" class="bg-[#eaf2fb] border border-[#8aa1b8] rounded p-3 space-y-2.5 shadow-inner text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#9ab0c7] pb-2">
+                <div>
+                  <span class="font-bold text-[#1b4b7a]">Заказ:</span>
+                  <span id="iw3d-detail-order-num" class="font-mono font-bold bg-white border border-[#7f9db9] px-2 py-0.5 ml-1"></span>
+                  <span id="iw3d-detail-title" class="font-semibold text-[#0f172a] ml-2"></span>
+                </div>
+                <div class="text-[11px] font-mono bg-white border border-[#9ab0c7] px-2 py-0.5 text-slate-700">
+                  Статус: <b id="iw3d-detail-status">REL PRT</b>
+                </div>
+              </div>
+              <div id="iw3d-detail-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                <div class="bg-[#dce8f5] border border-[#9ab0c7] rounded p-2.5 space-y-1.5">
+                  <div class="font-bold text-[#1b4b7a] text-[11px]">Ответственный</div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Группа плановиков:</span><span class="font-mono bg-white border border-[#b0c2d4] px-1.5">P01 / 3520</span></div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Рабочее место:</span><span id="iw3d-detail-workcenter" class="font-mono bg-white border border-[#b0c2d4] px-1.5"></span></div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Приоритет:</span><span id="iw3d-detail-priority" class="bg-white border border-[#b0c2d4] px-1.5 font-semibold"></span></div>
+                </div>
+                <div class="bg-[#dce8f5] border border-[#9ab0c7] rounded p-2.5 space-y-1.5">
+                  <div class="font-bold text-[#1b4b7a] text-[11px]">Даты и объект ссылки</div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Оборудование:</span><span id="iw3d-detail-equipment" class="bg-white border border-[#b0c2d4] px-1.5 font-semibold"></span></div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Базисное начало:</span><span id="iw3d-detail-start" class="font-mono bg-white border border-[#b0c2d4] px-1.5"></span></div>
+                  <div class="flex justify-between gap-2"><span class="text-slate-700">Операция:</span><span id="iw3d-detail-operation" class="bg-white border border-[#b0c2d4] px-1.5"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="iw3d-printer-dialog" class="hidden fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-3">
+            <div class="bg-[#f0f0f0] border-2 border-[#6b88a6] rounded shadow-2xl w-full max-w-md overflow-hidden text-[#111827] text-xs">
+              <div class="bg-gradient-to-b from-[#d8e6f5] to-[#b5cce3] border-b border-[#7f9db9] px-3 py-1.5 flex items-center justify-between font-bold text-[#0f2537]">
+                <span>Печать (Print)</span>
+                <button id="iw3d-printer-cancel-x" class="hover:text-red-700 font-bold px-1">✕</button>
+              </div>
+              <div class="p-3.5 space-y-3">
+                <fieldset class="border border-[#9ab0c7] rounded p-2.5 space-y-2">
+                  <legend class="px-1 font-semibold text-[#1b3a57]">Принтер</legend>
+                  <div class="flex items-center gap-2">
+                    <label class="w-16 text-slate-700">Имя:</label>
+                    <select id="iw3d-printer-select" class="flex-1 bg-white border border-[#7f9db9] px-2 py-1 text-xs rounded-sm">
+                      <option value="LP01 — Цеховой принтер ЖДЦ">LP01 — Цеховой принтер ЖДЦ</option>
+                      <option value="doPDF v7">doPDF v7</option>
+                      <option value="HP LaserJet (Заводоуправление)">HP LaserJet (Заводоуправление)</option>
+                    </select>
+                  </div>
+                  <div class="text-[11px] text-slate-600">Состояние: <b class="text-emerald-700">Готов</b></div>
+                </fieldset>
+                <div class="flex justify-end gap-2 pt-1">
+                  <button id="iw3d-printer-ok-btn" class="sap-btn px-6 py-1.5 rounded font-bold text-xs border-blue-600">OK</button>
+                  <button id="iw3d-printer-cancel-btn" class="sap-btn px-4 py-1.5 rounded font-semibold text-xs">Отмена</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="iw3d-print-progress-box" class="hidden bg-white border-2 border-emerald-600 rounded-lg p-4 space-y-2.5 shadow-md">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-emerald-800">
+              <span>🖨 Подождите, идёт печать...</span>
+              <span id="iw3d-print-timer" class="font-mono">0%</span>
+            </div>
+            <div class="w-full h-5 bg-slate-200 border border-slate-400 rounded-full overflow-hidden">
+              <div id="iw3d-print-bar" class="h-full bg-gradient-to-r from-emerald-500 to-green-600 transition-[width] duration-100" style="width: 0%;"></div>
+            </div>
+            <div class="text-[11px] text-slate-600">
+              Принтер: <b id="iw3d-printing-name">LP01 — Цеховой принтер ЖДЦ</b> • Идёт вывод листа...
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-[#dce6f2] border-t border-[#9ab0c7] px-3 py-1 text-[11px] text-[#1f3b57] flex items-center justify-between">
+        <span id="sap-status-line">Нажмите «Вход»</span>
+        <span class="font-mono text-slate-600">ECC 6.0 • 800</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Презентация -->
+  <div id="pres-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-slate-900 border-2 border-amber-500/80 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
+      <div class="bg-slate-800 px-4 py-3 flex items-center justify-between border-b border-slate-700">
+        <div class="font-bold text-sm sm:text-base text-amber-400">Презентация к планёрке</div>
+        <button id="pres-close-btn" class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+      </div>
+      <div id="pres-content" class="p-4 sm:p-5 space-y-4">
+        <div id="pres-select-area" class="space-y-3">
+          <p class="text-xs sm:text-sm text-slate-300">Выберите <b>ровно 3 рабочих слайда</b> для отчёта начальнику:</p>
+          <div id="pres-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <div id="pres-feedback" class="text-xs font-semibold min-h-[1.2rem] text-center"></div>
+          <div class="flex justify-end">
+            <button id="pres-submit-btn" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow">Собрать презентацию</button>
+          </div>
+        </div>
+        <div id="pres-loading-area" class="hidden space-y-3 py-4 text-center">
+          <div class="text-lg font-extrabold text-amber-400">Делаю...</div>
+          <div id="pres-timer-text" class="text-xs text-slate-300 font-mono">Осталось: 10 сек.</div>
+          <div class="w-full h-4 bg-slate-800 border border-slate-600 rounded-full overflow-hidden">
+            <div id="pres-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-100" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Победа -->
+  <div id="win-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border-2 border-emerald-500 rounded-2xl p-6 text-center shadow-2xl space-y-4">
+      <div class="text-4xl">🎉</div>
+      <div class="text-xl font-extrabold text-emerald-400">Смена успешно завершена!</div>
+      <p class="text-sm text-slate-300">
+        Иванна провела заказ в SAP (IW3D), распечатала и подписала документы в заводоуправлении и собрала презентацию к планёрке.
+      </p>
+      <button id="restart-btn" class="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow">
+        Следующая смена
+      </button>
+    </div>
+  </div>
+
+  <script src="js/three.min.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
