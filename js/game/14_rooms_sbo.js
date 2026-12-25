@@ -1,0 +1,454 @@
+      // --- ПРИСТРОЙКА ИЗ БЕЛОГО КИРПИЧА ---
+      function drawAnnex(groundY, nearbyId) {
+        const x0 = 40, w = 600, h = 180, top = groundY - h;
+        ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x0, top, w, h);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        for (let row = 0; row * 15 < h; row++) {
+          const y = top + row * 15;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke();
+          for (let bx = x0 + (row % 2 ? 16 : 32); bx < x0 + w; bx += 32) {
+            ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx, y + 15); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x0 - 8, top - 10, w + 16, 10);
+        for (const d of ANNEX_DOORS) {
+          const isNear = nearbyId === d.id;
+          ctx.fillStyle = '#5a3210'; ctx.fillRect(d.x - 36, groundY - 118, 72, 118);
+          ctx.strokeStyle = isNear ? '#fbbf24' : '#451a03'; ctx.lineWidth = isNear ? 4 : 2.5;
+          ctx.strokeRect(d.x - 36, groundY - 118, 72, 118);
+          ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(d.x + 22, groundY - 56, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(d.x - 74, groundY - 148, 148, 22);
+          ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(d.label, d.x, groundY - 133);
+          if (isNear) drawNameTag(d.x, groundY - 186, d.label, true, '[E] Войти');
+        }
+      }
+
+      function drawBricks(x0, top, w, h) {
+        ctx.fillStyle = '#f1f5f9'; ctx.fillRect(x0, top, w, h);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        for (let row = 0; row * 15 < h; row++) {
+          const y = top + row * 15;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke();
+          for (let bx = x0 + (row % 2 ? 16 : 32); bx < x0 + w; bx += 32) {
+            ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx, Math.min(top + h, y + 15)); ctx.stroke();
+          }
+        }
+      }
+
+      function drawFoodAnnex(groundY, nearbyId) {
+        const x = FOOD_DOOR_X, top = groundY - 180, isNear = nearbyId === 'to_food';
+        drawBricks(x - 110, top, 220, 180);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x - 118, top - 10, 236, 10);
+        ctx.fillStyle = '#5a3210'; ctx.fillRect(x - 36, groundY - 118, 72, 118);
+        ctx.strokeStyle = isNear ? '#fbbf24' : '#451a03'; ctx.lineWidth = isNear ? 4 : 2.5;
+        ctx.strokeRect(x - 36, groundY - 118, 72, 118);
+        ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(x + 22, groundY - 56, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(x - 80, groundY - 148, 160, 22);
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Комната приёма пищи', x, groundY - 133);
+        if (isNear) drawNameTag(x, groundY - 186, 'Комната приёма пищи', true, '[E] Войти');
+      }
+
+      function drawShaker(x, y, body, letter) {
+        ctx.fillStyle = body; ctx.fillRect(x - 6, y - 17, 12, 17);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 5, y - 22, 10, 6);
+        ctx.fillStyle = body === '#f8fafc' ? '#0f172a' : '#f8fafc'; ctx.font = 'bold 9px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(letter, x, y - 6);
+      }
+
+      function drawFoodRoom(groundY) {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, roomW(), groundY);
+        drawBricks(0, groundY - 240, roomW(), 240);
+        ctx.fillStyle = '#78716c'; ctx.fillRect(0, groundY, roomW(), 180);
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        // два больших окна
+        [190, 450, 880].forEach(x => {
+          ctx.fillStyle = '#475569'; ctx.fillRect(x - 6, groundY - 204, 182, 112);
+          ctx.fillStyle = '#93c5fd'; ctx.fillRect(x, groundY - 198, 170, 100); rainPane(x, groundY - 198, 170, 100);
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.beginPath();
+          ctx.moveTo(x + 85, groundY - 198); ctx.lineTo(x + 85, groundY - 98);
+          ctx.moveTo(x, groundY - 162); ctx.lineTo(x + 170, groundY - 162); ctx.stroke();
+        });
+        // две навесные лампы
+        FOOD_TABLES.forEach(x => {
+          const y = groundY - 232;
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
+          const glow = ctx.createLinearGradient(0, y, 0, groundY);
+          glow.addColorStop(0, 'rgba(254,240,138,0.35)'); glow.addColorStop(1, 'rgba(254,240,138,0)');
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(x - 18, y + 14); ctx.lineTo(x + 18, y + 14); ctx.lineTo(x + 90, groundY); ctx.lineTo(x - 90, groundY); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.lineTo(x + 22, y + 14); ctx.lineTo(x - 22, y + 14); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(x - 16, y + 14, 32, 4);
+        });
+        // дверь
+        ctx.fillStyle = '#5a3210'; ctx.fillRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
+        ctx.strokeStyle = nearbyId === 'exit_room' ? '#fbbf24' : '#451a03'; ctx.lineWidth = nearbyId === 'exit_room' ? 4 : 2.5;
+        ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
+        // холодильник
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(728, groundY - 136, 58, 136);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(728, groundY - 136, 58, 136);
+        ctx.beginPath(); ctx.moveTo(728, groundY - 88); ctx.lineTo(786, groundY - 88); ctx.stroke();
+        ctx.fillStyle = '#475569'; ctx.fillRect(774, groundY - 118, 4, 22); ctx.fillRect(774, groundY - 76, 4, 30);
+        // тумба, микроволновка и электрочайник
+        ctx.fillStyle = '#92400e'; ctx.fillRect(794, groundY - 58, 100, 58);
+        ctx.fillStyle = '#451a03'; ctx.fillRect(792, groundY - 62, 104, 6);
+        ctx.fillStyle = '#334155'; ctx.fillRect(798, groundY - 94, 54, 32);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(803, groundY - 89, 33, 22);
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(840, groundY - 88, 8, 4);
+        ctx.save(); ctx.translate(874 - KETTLE_X, -6);
+        drawKettle(groundY, nearbyId === 'food_kettle', fKettle, true);
+        ctx.restore();
+        drawWaterBottle(934, groundY);
+        // лавочки и столы
+        FOOD_BENCHES.forEach(b => {
+          ctx.fillStyle = '#451a03'; ctx.fillRect(b.x - 24, groundY - 22, 5, 22); ctx.fillRect(b.x + 19, groundY - 22, 5, 22);
+          ctx.fillStyle = '#b45309'; ctx.fillRect(b.x - 28, groundY - 28, 56, 8);
+        });
+        FOOD_TABLES.forEach((t, i) => {
+          ctx.fillStyle = '#475569'; ctx.fillRect(t - 36, groundY - 46, 6, 46); ctx.fillRect(t + 30, groundY - 46, 6, 46);
+          ctx.fillStyle = '#d6b48a'; ctx.fillRect(t - 46, groundY - 54, 92, 9);
+          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'salt')) drawShaker(t - 10, groundY - 54, '#f8fafc', 'С');
+          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'pepper')) drawShaker(t + 10, groundY - 54, '#3f3f46', 'П');
+          if (nearbyId === 'table_' + i) drawNameTag(t, groundY - 108, 'Стол', true, gameState.seasoning ? '[E] Положить на место' : '[E] Взять соль или перец');
+        });
+        const seat = FOOD_BENCHES.find(b => b.id === nearbyId);
+        if (seat) drawNameTag(seat.x, groundY - 46, 'Лавочка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
+        if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
+      }
+
+      // --- ВНУТРИ КАБИНЕТОВ ---
+      function drawWallFrame(x, y, w, h, title, paper) {
+        ctx.fillStyle = '#5a3210'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+        ctx.fillStyle = paper; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = paper === '#1d4ed8' ? '#dbeafe' : '#0f172a';
+        ctx.font = 'bold 9px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(title, x + w / 2, y + 12, w - 8);
+      }
+      function drawReport(x, y) {
+        drawWallFrame(x, y, 110, 78, 'ПРОИЗВОДИТЕЛЬНОСТЬ', '#f8fafc');
+        [28, 40, 34, 48, 55].forEach((v, i) => { ctx.fillStyle = i === 4 ? '#16a34a' : '#2563eb'; ctx.fillRect(x + 12 + i * 19, y + 72 - v, 12, v); });
+      }
+      function drawWagonPhoto(x, y) {
+        drawWallFrame(x, y, 120, 78, 'ПОЛУВАГОН 12-132', '#bae6fd');
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x, y + 66, 120, 12);
+        ctx.save(); ctx.translate(x + 8, y + 70); ctx.scale(0.5, 0.5); drawWagon(0, 0); ctx.restore();
+      }
+      function drawBlueprint(x, y) {
+        drawWallFrame(x, y, 120, 78, 'ЧЕРТЁЖ: ТЕЛЕЖКА', '#1d4ed8');
+        ctx.strokeStyle = '#dbeafe'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(x + 22, y + 32, 76, 16);
+        [34, 86].forEach(cx => { ctx.beginPath(); ctx.arc(x + cx, y + 56, 11, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x + cx, y + 56, 3, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.beginPath(); ctx.moveTo(x + 22, y + 24); ctx.lineTo(x + 98, y + 24); ctx.moveTo(x + 22, y + 20); ctx.lineTo(x + 22, y + 28); ctx.moveTo(x + 98, y + 20); ctx.lineTo(x + 98, y + 28); ctx.stroke();
+      }
+      // сотрудник сидит за компьютером: сначала человек, потом стол перед ним
+      function drawSeated(x, groundY, look) {
+        drawSitter(x + 40, groundY, -1, look);
+        drawDesk(x, groundY, true);
+      }
+
+      function drawRoom(groundY) {
+        const scene = gameState.scene;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, roomW(), groundY);
+        ctx.fillStyle = '#e7e2d6'; ctx.fillRect(0, groundY - 240, roomW(), 240);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, groundY - 46, roomW(), 46);
+        ctx.fillStyle = '#78552f'; ctx.fillRect(0, groundY, roomW(), 180);
+
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        ctx.fillStyle = '#5a3210'; ctx.fillRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
+        ctx.strokeStyle = nearbyId === 'exit_room' ? '#fbbf24' : '#451a03'; ctx.lineWidth = nearbyId === 'exit_room' ? 4 : 2.5;
+        ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
+        if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
+
+        if (scene === 'room_master') {
+          drawReport(190, groundY - 220);
+          drawBlueprint(620, groundY - 220);
+          if (seat) drawSitter(330, groundY, -1, { pantsColor: '#3f444c', longHair: '#c2410c', workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' });
+          else drawChair(334, groundY, -1);
+          drawDesk(290, groundY, true);
+          if (mug.where === 'desk') drawSmallMug(256, groundY - 48, mug.fill, mug.steam);
+          drawDesk(420, groundY, false);
+          drawKettle(groundY, nearbyId === 'kettle');
+          drawWaterBottle(905, groundY);
+          drawPrinter(420, groundY - 48);
+          react(fixedTarget('master', 690).key, 690, () => drawTeaMan(master, groundY, { workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' }, 690));
+          if (nearbyId === 'pc') drawNameTag(290, groundY - 102, 'Стол Иванны', true, '[E] Сесть');
+          if (nearbyId === 'printer') drawNameTag(420, groundY - 128, 'Принтер LP01', true, '[E] Проверить');
+          if (nearbyId === 'master') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
+        } else if (scene === 'room_econ') {
+          drawReport(330, groundY - 220);
+          drawWagonPhoto(590, groundY - 220);
+          react(fixedTarget('economist', 394).key, 394, () => drawSeated(360, groundY, { jacketColor: '#7e22ce', accentColor: '#e9d5ff', pantsColor: '#1e293b', isOffice: true, longHair: '#4a2c14', glasses: true }));
+          react(fixedTarget('storekeeper', 650).key, 650, () => drawSeated(650, groundY, { jacketColor: '#166534', accentColor: '#fde047', pantsColor: '#1f2937', isOffice: true, mustache: true }));
+          // стеллаж кладовщика
+          ctx.fillStyle = '#475569'; ctx.fillRect(760, groundY - 140, 8, 140); ctx.fillRect(852, groundY - 140, 8, 140);
+          [140, 95, 50].forEach(sh => {
+            ctx.fillStyle = '#475569'; ctx.fillRect(760, groundY - sh, 100, 6);
+            ctx.fillStyle = '#b45309'; ctx.fillRect(774, groundY - sh - 26, 30, 26); ctx.fillRect(812, groundY - sh - 20, 34, 20);
+          });
+          if (nearbyId === 'economist') drawNameTag(394, groundY - 108, 'Экономист', true, '[E] Поговорить');
+          if (nearbyId === 'storekeeper') drawNameTag(684, groundY - 108, 'Кладовщик', true, '[E] Склад');
+        } else {
+          drawReport(230, groundY - 220);
+          drawWagonPhoto(390, groundY - 220);
+          drawBlueprint(560, groundY - 220);
+          drawReport(730, groundY - 220);
+          drawBossRoom(groundY, nearbyId);
+          if (nearbyId === 'boss') {
+            const hint = (gameState.playerOutfit === 'work' && gameState.heldDrinks.length > 0 && gameState.questStage !== 0 && !(gameState.questStage === 2 && !gameState.hasBossSignature)) ? '[E] Угостить' : '[E] Поговорить';
+            drawNameTag(chief.x, groundY - 122, 'Евгений Викторович', true, hint);
+          }
+        }
+      }
+
+      // --- ХОЛЛ СБО (БАНЯ) ---
+      function drawSboHall(groundY) {
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, SBO_HALL_WIDTH, groundY);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, groundY - 110, SBO_HALL_WIDTH, 110);
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, groundY - 114, SBO_HALL_WIDTH, 6);
+        const fGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 180);
+        fGrad.addColorStop(0, '#94a3b8'); fGrad.addColorStop(1, '#475569');
+        ctx.fillStyle = fGrad; ctx.fillRect(0, groundY, SBO_HALL_WIDTH, 180);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1;
+        for (let tx = 0; tx < SBO_HALL_WIDTH; tx += 48) { ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        // Кофеаппарат СБО внутри холла между туалетом и выходом
+        drawVendingMachine(SBO_HALL_VENDING_X, groundY);
+        if (nearbyId === 'vending_machine_sbo') {
+          drawNameTag(SBO_HALL_VENDING_X, groundY - 134, 'Кофеаппарат СБО', true, '[E] Выбрать напиток');
+        }
+
+        // Дверь в туалет (слева)
+        ctx.fillStyle = '#334155'; ctx.fillRect(240 - 38, groundY - 122, 76, 122);
+        ctx.strokeStyle = nearbyId === 'to_sbo_toilet' ? '#fbbf24' : '#64748b';
+        ctx.lineWidth = nearbyId === 'to_sbo_toilet' ? 4 : 2.5;
+        ctx.strokeRect(240 - 38, groundY - 122, 76, 122);
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(240 - 44, groundY - 156, 88, 26, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WC ТУАЛЕТ', 240, groundY - 139);
+        if (nearbyId === 'to_sbo_toilet') drawNameTag(240, groundY - 170, 'Туалет СБО', true, '[E] Войти');
+
+        // Выход на улицу (по центру)
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(SBO_HALL_WIDTH / 2 - 46, groundY - 126, 92, 126);
+        ctx.strokeStyle = nearbyId === 'to_yard_from_sbo' ? '#fbbf24' : '#38bdf8';
+        ctx.lineWidth = nearbyId === 'to_yard_from_sbo' ? 4 : 2.5;
+        ctx.strokeRect(SBO_HALL_WIDTH / 2 - 46, groundY - 126, 92, 126);
+        ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.roundRect(SBO_HALL_WIDTH / 2 - 42, groundY - 156, 84, 24, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.fillText('ВЫХОД', SBO_HALL_WIDTH / 2, groundY - 140);
+        if (nearbyId === 'to_yard_from_sbo') drawNameTag(SBO_HALL_WIDTH / 2, groundY - 170, 'Выход на улицу', true, '[E] Выйти');
+
+        // Дверь в мужскую раздевалку (справа)
+        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(760 - 40, groundY - 122, 80, 122);
+        ctx.strokeStyle = nearbyId === 'to_sbo_men' ? '#fbbf24' : '#93c5fd';
+        ctx.lineWidth = nearbyId === 'to_sbo_men' ? 4 : 2.5;
+        ctx.strokeRect(760 - 40, groundY - 122, 80, 122);
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(760 - 52, groundY - 156, 104, 26, 5); ctx.fill();
+        ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.fillText('МУЖСКАЯ ♂', 760, groundY - 139);
+        if (nearbyId === 'to_sbo_men') drawNameTag(760, groundY - 170, 'Мужская раздевалка', true, '[E] Войти');
+
+        // Лестница на 2 этаж (женская раздевалка)
+        drawStaircase(SBO_HALL_WIDTH - 110, groundY, true, nearbyId === 'to_sbo_women', '▲ 2 ЭТ. ЖЕН.');
+        if (nearbyId === 'to_sbo_women') drawNameTag(SBO_HALL_WIDTH - 110, groundY - 180, 'Женская раздевалка (2 эт.)', true, '[E] Подняться');
+      }
+
+      // --- ТУАЛЕТ СБО ---
+      function drawSboToilet(groundY) {
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(0, 0, SBO_TOILET_WIDTH, groundY);
+        ctx.fillStyle = '#bae6fd'; ctx.fillRect(0, groundY - 120, SBO_TOILET_WIDTH, 120);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(0, groundY, SBO_TOILET_WIDTH, 180);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+        for (let tx = 0; tx < SBO_TOILET_WIDTH; tx += 36) { ctx.beginPath(); ctx.moveTo(tx, groundY - 120); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        ctx.fillStyle = '#334155'; ctx.fillRect(140 - 38, groundY - 122, 76, 122);
+        ctx.strokeStyle = nearbyId === 'to_sbo_hall_from_toilet' ? '#fbbf24' : '#64748b';
+        ctx.lineWidth = nearbyId === 'to_sbo_hall_from_toilet' ? 4 : 2.5;
+        ctx.strokeRect(140 - 38, groundY - 122, 76, 122);
+        if (nearbyId === 'to_sbo_hall_from_toilet') drawNameTag(140, groundY - 144, '◂ В холл СБО', true, '[E] Выйти');
+
+        // Скамейка в туалете
+        prop(254, groundY, 38, true, '#92400e', () => {
+ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
+        ctx.fillStyle = '#334155'; ctx.fillRect(222, groundY - 16, 6, 16); ctx.fillRect(280, groundY - 16, 6, 16);
+        });
+        if (nearbyId === 'bench_toilet') drawNameTag(254, groundY - 46, 'Скамейка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
+
+        [320, 460].forEach(sx => {
+          ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+          ctx.fillRect(sx - 28, groundY - 124, 56, 52); ctx.strokeRect(sx - 28, groundY - 124, 56, 52);
+          ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.roundRect(sx - 24, groundY - 62, 48, 18, 4); ctx.fill(); ctx.stroke();
+          ctx.fillRect(sx - 8, groundY - 44, 16, 44);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx - 3, groundY - 72, 6, 12);
+        });
+        [620, 740].forEach((cx, i) => {
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+          ctx.fillRect(cx - 38, groundY - 134, 76, 134); ctx.strokeRect(cx - 38, groundY - 134, 76, 134);
+          ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(cx + 22, groundY - 66, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#334155'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('WC #' + (i + 1), cx, groundY - 110);
+        });
+      }
+
+      // --- РАЗДЕВАЛКА СБО (МУЖСКАЯ / ЖЕНСКАЯ) ---
+      function drawSboLockerRoom(groundY, isWomen) {
+        const lockers = isWomen ? SBO_WOMEN_LOCKERS : SBO_MEN_LOCKERS;
+        const npcs = isWomen ? sboWomenNPCs : sboMenNPCs;
+
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, SBO_LOCKER_WIDTH, groundY);
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, groundY - 46, SBO_LOCKER_WIDTH, 46);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, groundY, SBO_LOCKER_WIDTH, 180);
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1;
+        for (let tx = 0; tx < SBO_LOCKER_WIDTH; tx += 44) { ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        // Вход в холл (слева)
+        ctx.fillStyle = '#334155'; ctx.fillRect(120 - 38, groundY - 122, 76, 122);
+        const backId = isWomen ? 'to_sbo_hall_from_women' : 'to_sbo_hall_from_men';
+        ctx.strokeStyle = nearbyId === backId ? '#fbbf24' : '#64748b';
+        ctx.lineWidth = nearbyId === backId ? 4 : 2.5;
+        ctx.strokeRect(120 - 38, groundY - 122, 76, 122);
+        if (nearbyId === backId) drawNameTag(120, groundY - 144, isWomen ? '▼ В холл (1 эт.)' : '◂ В холл СБО', true, '[E] Выйти');
+
+        // Окна над шкафчиками
+        [360, 680, 1020].forEach(wx => {
+          ctx.fillStyle = '#bae6fd'; ctx.fillRect(wx, groundY - 214, 96, 70); rainPane(wx, groundY - 214, 96, 70);
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(wx, groundY - 214, 96, 70);
+          ctx.beginPath();
+          ctx.moveTo(wx + 32, groundY - 214); ctx.lineTo(wx + 32, groundY - 144);
+          ctx.moveTo(wx + 64, groundY - 214); ctx.lineTo(wx + 64, groundY - 144);
+          ctx.moveTo(wx, groundY - 180); ctx.lineTo(wx + 96, groundY - 180);
+          ctx.stroke();
+        });
+
+        // 12 жёлтых шкафчиков с именными табличками
+        lockers.forEach((l, idx) => {
+          const lx = getLockerX(idx);
+          const isNear = nearbyId === ('locker_' + (isWomen ? 'women_' : 'men_') + l.num);
+          const isPlayerL = Boolean(l.isPlayerLocker);
+          ctx.fillStyle = '#64748b'; ctx.fillRect(lx - 35, groundY - 165, 70, 165);
+          ctx.fillStyle = isPlayerL ? '#facc15' : '#eab308'; ctx.fillRect(lx - 30, groundY - 160, 60, 155);
+          if (isNear) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.strokeRect(lx - 35, groundY - 165, 70, 165); }
+          // Вентиляция
+          ctx.fillStyle = '#854d0e';
+          for (let v = 0; v < 4; v++) ctx.fillRect(lx - 18, groundY - 151 + v * 6, 36, 2);
+          // Номер
+          ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.fillText('№ ' + l.num, lx, groundY - 113);
+          // Ручка
+          ctx.fillStyle = '#334155'; ctx.fillRect(lx + 19, groundY - 82, 5, 16);
+          // Табличка: цех и имя
+          const [dept, person] = l.label.split('. ');
+          ctx.fillStyle = isPlayerL ? '#0f172a' : '#ffffff';
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(lx - 26, groundY - 58, 52, 26, 3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = isPlayerL ? '#fde047' : '#0f172a';
+          ctx.font = 'bold 8.5px Inter, sans-serif';
+          ctx.fillText(dept + '.', lx, groundY - 47, 48);
+          ctx.fillText(person.split(' ')[0], lx, groundY - 36, 48);
+          // Нижняя планка
+          ctx.fillStyle = '#f1f5f9'; ctx.fillRect(lx - 30, groundY - 10, 60, 5);
+          if (isNear) {
+            drawNameTag(lx, groundY - 176, 'Шкафчик №' + l.num + ' — ' + l.label, true, isPlayerL ? '[E] Открыть свой шкафчик' : '[E] Осмотреть табличку');
+          }
+        });
+
+        // Дверь в душевую (справа)
+        const shDoorX = SBO_LOCKER_WIDTH - 120;
+        const shDoorId = isWomen ? 'to_sbo_women_shower' : 'to_sbo_men_shower';
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(shDoorX - 40, groundY - 122, 80, 122);
+        ctx.strokeStyle = nearbyId === shDoorId ? '#fbbf24' : '#bae6fd';
+        ctx.lineWidth = nearbyId === shDoorId ? 4 : 2.5;
+        ctx.strokeRect(shDoorX - 40, groundY - 122, 80, 122);
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(shDoorX - 48, groundY - 156, 96, 26, 5); ctx.fill();
+        ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🚿 ДУШЕВАЯ', shDoorX, groundY - 139);
+        if (nearbyId === shDoorId) drawNameTag(shDoorX, groundY - 170, 'Душевая', true, '[E] Войти');
+
+        // Живые NPC в раздевалке
+        npcs.filter(n => n.room === 'locker').forEach(npc => react(npc, npc.x, () => drawSboCharacter(npc, groundY)));
+      }
+
+      // --- ДУШЕВАЯ СБО (МУЖСКАЯ / ЖЕНСКАЯ) ---
+      function drawSboShower(groundY, isWomen, timeSec) {
+        const npcs = isWomen ? sboWomenNPCs : sboMenNPCs;
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, SBO_SHOWER_WIDTH, groundY);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        for (let tx = 26; tx < SBO_SHOWER_WIDTH; tx += 28) { ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, groundY); ctx.stroke(); }
+        for (let ty = groundY - 28; ty > 0; ty -= 28) { ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(SBO_SHOWER_WIDTH, ty); ctx.stroke(); }
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, SBO_SHOWER_WIDTH, groundY - 190);
+        ctx.fillRect(0, groundY, SBO_SHOWER_WIDTH, 180);
+        // Окно
+        ctx.fillStyle = '#bae6fd'; ctx.fillRect(518, groundY - 182, 112, 34); rainPane(518, groundY - 182, 112, 34);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(518, groundY - 182, 112, 34);
+        // Деревянная полка на стене
+        ctx.fillStyle = '#d6c3a5'; ctx.fillRect(866, groundY - 150, 44, 44);
+        ctx.strokeStyle = '#78350f'; ctx.strokeRect(866, groundY - 150, 44, 44);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(866, groundY - 138, 44, 4); ctx.fillRect(866, groundY - 118, 44, 4);
+
+        const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning && !gameState.isPlayerShowering) ? getNearbyInteractable() : null;
+        const nearbyId = nearby ? nearby.id : null;
+
+        // Выход в раздевалку
+        const exitId = isWomen ? 'to_sbo_women_from_shower' : 'to_sbo_men_from_shower';
+        ctx.fillStyle = '#334155'; ctx.fillRect(120 - 38, groundY - 122, 76, 122);
+        ctx.strokeStyle = nearbyId === exitId ? '#fbbf24' : '#94a3b8';
+        ctx.lineWidth = nearbyId === exitId ? 4 : 2.5;
+        ctx.strokeRect(120 - 38, groundY - 122, 76, 122);
+        if (nearbyId === exitId) drawNameTag(120, groundY - 144, '◂ В раздевалку', true, '[E] Выйти');
+
+        // 4 душевые кабинки
+        for (let i = 0; i < 4; i++) {
+          const sx = 238 + i * 112;
+          const headX = getShowerHeadX(i);
+          // Стойка кабинки
+          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx, groundY - 140, 8, 140);
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.strokeRect(sx, groundY - 140, 8, 140);
+          // Красная и синяя трубы, основание
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(sx + 24, groundY - 122, 5, 70);
+          ctx.fillStyle = '#2563eb'; ctx.fillRect(sx + 34, groundY - 122, 5, 70);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx + 22, groundY - 52, 20, 6);
+          // Лейка
+          ctx.fillStyle = '#64748b'; ctx.fillRect(sx + 31, groundY - 142, 4, 20); ctx.fillRect(sx + 31, groundY - 142, 24, 5);
+          ctx.fillStyle = '#475569'; ctx.fillRect(sx + 48, groundY - 137, 12, 5);
+          const npcActive = npcs.some(n => n.room === 'shower' && n.showerIdx === i && n.state === 'showering');
+          const playerActive = isWomen && gameState.isPlayerShowering && gameState.playerShowerIdx === i;
+          const isActive = npcActive || playerActive;
+          if (isActive) {
+            ctx.strokeStyle = 'rgba(186,230,253,0.9)'; ctx.lineWidth = 1.6;
+            for (let d = 0; d < 7; d++) {
+              const offset = ((timeSec * 120 + d * 18) % 108);
+              const dx = sx + 54 + (d - 3) * 3.5;
+              ctx.beginPath(); ctx.moveTo(dx, groundY - 130 + offset); ctx.lineTo(dx, groundY - 120 + offset); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath(); ctx.arc(headX, groundY - 40 - ((timeSec * 18 + i * 13) % 45), 14, 0, Math.PI * 2); ctx.fill();
+          }
+          if (isWomen && nearbyId === 'shower_head_' + i) {
+            const occupied = npcs.some(n => n.room === 'shower' && n.showerIdx === i && (n.state === 'showering' || n.state === 'to_shower_head'));
+            drawNameTag(headX, groundY - 160, 'Душ #' + (i + 1), true, occupied ? 'Занято' : '[E] Купаться');
+          }
+        }
+
+        // Скамейка в душевой
+        const bx = SBO_SHOWER_WIDTH - 160;
+        const bId = isWomen ? 'bench_women_shower' : 'bench_men_shower';
+        prop(bx, groundY, 75, true, '#92400e', () => {
+ctx.fillStyle = '#78350f'; ctx.fillRect(bx - 75, groundY - 26, 150, 8);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(bx - 60, groundY - 18, 7, 18); ctx.fillRect(bx + 55, groundY - 18, 7, 18);
+        });
+        if (nearbyId === bId) drawNameTag(bx, groundY - 46, 'Скамейка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
+
+        // NPC в душевой
+        npcs.filter(n => n.room === 'shower').forEach(npc => react(npc, npc.x, () => drawSboCharacter(npc, groundY)));
+      }
+

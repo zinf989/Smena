@@ -1,0 +1,30 @@
+// Склеивает части игры по порядку и запускает их как один скрипт
+(function () {
+  const PARTS = [
+    '01_start',
+    '02_data_tree',
+    '03_zhenya_kick',
+    '04_npc_lockers',
+    '05_queue_weather_sounds',
+    '06_phone_coffee_quest',
+    '07_dialogs_sap_pc',
+    '08_extinguishers_map',
+    '09_zhenya_talk_safety',
+    '10_interact_controls',
+    '11_draw_characters',
+    '12_street_bus_locations',
+    '13_workshop_shop',
+    '14_rooms_sbo',
+    '15_fight_loop',
+    '16_tea_desk_loop',
+    '17_main_menu'
+  ];
+  Promise.all(PARTS.map(name => fetch('js/game/' + name + '.js', { cache: 'no-cache' }).then(r => {
+    if (!r.ok) throw new Error('Не найден файл js/game/' + name + '.js');
+    return r.text();
+  }))).then(texts => {
+    const script = document.createElement('script');
+    script.textContent = '(function () {\n' + texts.join('\n') + '\n})();\n//# sourceURL=game.js';
+    document.body.appendChild(script);
+  }).catch(e => alert('Игра не загрузилась: ' + e.message));
+})();
