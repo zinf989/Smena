@@ -9,7 +9,7 @@
       const PIT_W = 100, PIT_Y = 150; // ширина провала и глубина, на которой лежит героиня
       const FALL_DOWN = 0.35, FALL_LIE = 1, FALL_CLIMB = 2;
       const FALL_LIE3 = 2, HOP_TIME = 0.55; // 3D: лежит дольше и выбирается двумя прыжками
-      const PIT_EYE = [-1.6, 0, 1.7];       // высота глаз: дно ямы, выступ, рампа
+      const PIT_EYE = [-1.6, -0.4, 1.7];       // высота глаз: дно ямы, выступ, рампа
       const CRUMBLE_TIME = 0.8;             // сколько трескается кирпич под ногами
       // провалы вдоль рампы через равные промежутки; shaky — кирпичи трясутся и падают под ногами
       const COKE_PITS = [[1690], [2420, true], [3150], [3885, true], [4620], [5350, true], [6080]];
@@ -51,7 +51,7 @@
 
       // открывает 1, 2 или 3 соседние двери в кадре; long — долгое мигание, можно успеть пробежать
       function cokeOpenDoors() {
-        const viewW = innerWidth * 820 / innerHeight, count = 1 + Math.floor(Math.random() * 3), starts = [];
+        const viewW = innerWidth * 820 / innerHeight / czZoom(), count = 1 + Math.floor(Math.random() * 3), starts = [];
         const free = i => {
           const x = COKE_FIRST + i * COKE_STEP;
           return i >= CZ_FIRST_DOOR && i < COKE_DOORS && x > cameraX + 30 && x < cameraX + viewW - 30 && !coke.fire.has(i) && !(coke.cool.get(i) > coke.time);
@@ -78,11 +78,11 @@
         if (isTransitioning || gameState.modalOpen || activeDialogue) return;
         coke.time += dt;
         if (czUpdate(dt)) { coke.hit -= dt; return; } coke.hit -= dt; coke.crush -= dt; coke.burn -= dt;
-        if (coke.moving) {
+        if (coke.moving && !coke.drop) { // во время прыжка-катсцены ДСМ ждёт
           coke.speed += (dsmSpeed() - coke.speed) * Math.min(1, dt * 2);
           coke.dsm = Math.min(COKE_WIDTH - 200, coke.dsm + coke.speed * dt);
           if (coke.dsm >= COKE_WIDTH - 200) coke.moving = false;
-          if (gameState.playerX < coke.dsm + 20 && (!coke.down || coke.side < CZ_DSM_SIDE)) {
+          if (!coke.drop && gameState.playerX < coke.dsm + 34 && (!coke.down || coke.side < CZ_DSM_SIDE)) {
             czDie('crush'); return;
           }
         }
@@ -130,7 +130,9 @@
         const f = coke.fall;
         if (f) { // упала
           f.t += dt;
-          const at = [f.x, f.x + 32, f.x + PIT_W / 2 + 26]; // дно, выступ, рампа впереди
+          // поднявшись, отступает на шаг назад, чтобы видеть ступеньку
+          const stand = coke3On ? f.x - 30 * Math.max(0, Math.min(1, (f.t - FALL_DOWN - FALL_LIE3) / 0.4)) : f.x;
+          const at = [stand, f.x + 32, f.x + PIT_W / 2 + 26]; // дно, ступенька, рампа впереди
           if (coke3On) { // выбирается сама прыжками (кнопка «Прыжок»)
             if (f.hop >= 0) {
               f.hop += dt;
@@ -158,7 +160,7 @@
         }
         coke.moved = Math.abs(gameState.playerX - coke.px) > 1 || Math.abs(coke.side - oldSide) > 0.02;
         if (coke.moved) coke.run += dt * 13;
-        if (!coke.down || coke.side < CZ_DSM_SIDE) gameState.playerX = Math.max(gameState.playerX, coke.dsm + 30); // сквозь ДСМ не пройти
+        if (!coke.moving && (!coke.down || coke.side < CZ_DSM_SIDE)) gameState.playerX = Math.max(gameState.playerX, coke.dsm + 36); // сквозь стоящую ДСМ не пройти
         coke.px = gameState.playerX;
         if (coke.jump >= 0 || coke.down || coke.drop) return;
         const pit = coke.pits.find(h => h.open && Math.abs(gameState.playerX - h.x) < PIT_W / 2 - 6);
@@ -193,6 +195,7 @@
       // героиня: прыжок, падение, подъём и бег
       function drawCokeHero(g, drink) {
         if (coke.dead) { czDrawBody2(g); return; }
+        if (coke.drop) return; // прыжок рисуется поверх перил
         g = cokeG(g);
         const x = gameState.playerX, f = coke.fall;
         const opts = { facing: gameState.facing, isPlayer: true, walkPhase: 0, drinksCount: gameState.heldDrinks.length, drinkingOffset: drink, playerOutfit: gameState.playerOutfit };
@@ -328,6 +331,7 @@
         cokeRect(left, g - 500, w, 62, '#2b2624'); cokeRect(left, g - 500, w, 8, '#514a45'); // верх батареи
         cokeRect(left, g - 486, w, 24, '#4b4f54'); cokeRect(left, g - 484, w, 6, '#777d83'); // газопровод
         cokeRail(Math.floor(left / 36) * 36, g - 500, Math.ceil(w / 36) * 36 + 36);
+        czDrawRoof2(g);
         cokeRect(left, g - 30, w, 30, '#6d655d'); cokeRect(left, g - 30, w, 5, '#9a9086'); // уступ под дверями
         // верхний уровень: рампа обслуживания дверей
         cokeRect(left, g, w, 16, '#8b847b'); cokeRect(left, g, w, 4, '#b7b0a5');
@@ -337,7 +341,7 @@
           cokeRect(x + 45, g + 80, 50, 36, '#342f2b');
         }
         cokeRect(left, g + 140, w, 7, '#b9932a'); cokeRect(left, g + 156, w, 5, '#4b4f54'); // трубы
-        if (coke) drawCokePits(g);
+        if (coke && !coke.down) drawCokePits(g);
         // нижний уровень: пол, шпалы и рельс ДСМ
         const f = g + COKE_DROP;
         cokeRect(left, f, w, 600, '#4a4540');
@@ -351,11 +355,15 @@
         const x = px - 520;
         [x + 60, x + 360].forEach(bx => { // ходовые тележки
           cokeBox(bx, g - 62, 120, 30, '#4b4743', '#6b665f', '#2e2b28', 18);
-          [bx + 28, bx + 92].forEach(wx => {
-            ctx.fillStyle = '#1c1a19'; ctx.beginPath(); ctx.arc(wx, g - 25, 25, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#8a8580'; ctx.beginPath(); ctx.arc(wx, g - 25, 10, 0, Math.PI * 2); ctx.fill();
-            const a = moving ? t * 4 : 0;
-            cokeLine('#8a8580', 4, wx - Math.cos(a) * 20, g - 25 - Math.sin(a) * 20, wx + Math.cos(a) * 20, g - 25 + Math.sin(a) * 20);
+          [bx + 28, bx + 92].forEach(wx => { // колесо как у вагона: реборда, обод, спицы
+            const disc = (color, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(wx, g - 27, r, 0, Math.PI * 2); ctx.fill(); };
+            disc('#55595d', 29); disc('#c9ced3', 25); disc('#3a3d40', 22); disc('#1c1a19', 16);
+            const a = px / 27;
+            for (let k = 0; k < 4; k++) {
+              const u = a + k * Math.PI / 4;
+              cokeLine('#8d9094', 3, wx - Math.cos(u) * 17, g - 27 - Math.sin(u) * 17, wx + Math.cos(u) * 17, g - 27 + Math.sin(u) * 17);
+            }
+            disc('#c9ced3', 6); disc('#1c1a19', 2);
           });
         });
         cokeBox(x + 20, g - 190, 470, 128, '#8d9094', '#b4b8bc', '#5d6064', 34); // главная рама
@@ -437,6 +445,7 @@
         ctx.save(); ctx.translate(coke.dsm, f); ctx.scale(DSM_SCALE, DSM_SCALE); ctx.translate(-coke.dsm, -f);
         drawDSM(coke.dsm, f, coke.time, coke.moving);
         ctx.restore();
+        czDrawDrop2(g);
         czDraw2(g, true);
       }
 
@@ -447,7 +456,7 @@
         ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 18px Inter, sans-serif';
         ctx.fillText('❤️'.repeat(coke.lives), cw / 2, msg ? 78 : 36);
         if (!msg && !coke.down && !coke.dead && coke.time < 9) {
-          ctx.fillStyle = '#fde047'; ctx.fillText(touch3 ? 'Спрыгнуть с рампы: свайп вниз' : 'Спрыгнуть с рампы: ↓ или S', cw / 2, 62);
+          ctx.fillStyle = '#fde047'; ctx.fillText(touch3 ? 'Спрыгнуть с рампы: свайп вниз' : 'Спрыгнуть с рампы: ↓ или S', cw / 2, 100);
         }
         if (!msg) { ctx.restore(); return; }
         cokeRect(cw / 2 - 110, 14, 220, 40, 'rgba(0,0,0,.75)');
@@ -537,8 +546,9 @@
         el.addEventListener('pointermove', e => {
           if (e.pointerType === 'mouse') {
             if (document.pointerLockElement !== el && !e.buttons) return;
+            if (coke && coke.fall) return;
             look3.yaw -= e.movementX * 0.003; look3.pitch = clamp3(look3.pitch - e.movementY * 0.003, 1.2);
-          } else if (e.pointerId === look3.id) {
+          } else if (e.pointerId === look3.id && !(coke && coke.fall)) {
             look3.yaw -= (e.clientX - look3.x) * 0.008;
             look3.pitch = clamp3(look3.pitch - (e.clientY - look3.y) * 0.005, 1.2);
             look3.x = e.clientX; look3.y = e.clientY;
@@ -566,23 +576,26 @@
         [...COKE_PITS.map(p => [(p[0] - PIT_W / 2) / 50, (p[0] + PIT_W / 2) / 50]), [end + 10, 0]].forEach(([a, b]) => {
           box('#8b847b', 0, -0.2, -(from + a) / 2, 3.4, 0.4, a - from); from = b;
         });
+        const holes = [], covers = []; // ямы и «заплатки», которые показываются, когда героиня внизу
         const bricks = COKE_PITS.map(([x, shaky]) => {
-          const z = -x / 50, l = PIT_W / 50;
-          box('#140f0c', 0, -3.4, z, 3.4, 0.2, l);
-          [-1.75, 1.75].forEach(x => box('#6b3a26', x, -1.9, z, 0.1, 3, l));          // стенки ямы
-          [-1, 1].forEach(s => box('#7a3f2a', 0, -1.9, z + s * (l / 2 + 0.05), 3.4, 3, 0.1));
-          box('#a4522f', 0, -1.85, z - l / 2 + 0.3, 3.4, 0.3, 0.6);                   // выступ, чтобы выбраться
-          [-1.2, -0.4, 0.4, 1.2].forEach(x => box('#8f4426', x, -1.85, z - l / 2 + 0.31, 0.04, 0.32, 0.61));
-          [-1, 1].forEach(s => box('#a4522f', 0, -0.05, z + s * (l / 2 + 0.1), 3.4, 0.12, 0.2)); // край из кирпича
+          const z = -x / 50, l = PIT_W / 50, hole = new T.Group(); scene.add(hole); holes.push(hole);
+          covers.push(box('#8b847b', 0, -0.2, z, 3.4, 0.4, l));
+          box('#140f0c', 0, -3.4, z, 3.4, 0.2, l, hole);
+          [-1.75, 1.75].forEach(x => box('#6b3a26', x, -1.9, z, 0.1, 3, l, hole));          // стенки ямы
+          [-1, 1].forEach(s => box('#7a3f2a', 0, -1.9, z + s * (l / 2 + 0.05), 3.4, 3, 0.1, hole));
+          box('#a4522f', 0, -2.25, z - l / 2 + 0.3, 3.4, 0.3, 0.6, hole);                   // ступенька, чтобы выбраться
+          box('#facc15', 0, -2.11, z - l / 2 + 0.58, 3.4, 0.06, 0.06, hole);                // жёлтый край, чтобы было видно
+          [-1.2, -0.4, 0.4, 1.2].forEach(x => box('#8f4426', x, -2.25, z - l / 2 + 0.31, 0.04, 0.32, 0.61, hole));
+          [-1, 1].forEach(s => box('#a4522f', 0, -0.05, z + s * (l / 2 + 0.1), 3.4, 0.12, 0.2, hole)); // край из кирпича
           if (!shaky) return null;
-          const g = new T.Group(); g.position.z = z; scene.add(g);
+          const g = new T.Group(); g.position.z = z; hole.add(g);
           for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) box((i + k) % 2 ? '#a4522f' : '#8f4426', -1.4 + i * 0.56, -0.1, -0.75 + k * 0.5, 0.52, 0.2, 0.46, g);
           return g;
         });
 
         // нижний путь, рельсы, ограждение, батарея
         box('#4a4540', 3, -4.8, mid, 14, 0.2, len);
-        [2.6, 4.6].forEach(x => box('#9ca3af', x, -4.6, mid, 0.15, 0.2, len));
+        [-1.6, 1.6, 4.8].forEach(x => box('#9ca3af', x, -4.6, mid, 0.15, 0.2, len));
         box('#6f665d', -1.9, -2.5, mid, 0.4, 4.6, len);
         box('#facc15', 1.65, 1, mid, 0.07, 0.07, len); box('#ca8a04', 1.65, 0.55, mid, 0.05, 0.05, len);
         for (let z = 0; z > -end; z -= 1.5) box('#eab308', 1.65, 0.5, z, 0.07, 1, 0.07);
@@ -609,6 +622,21 @@
         box('#c9a227', 3.6, 1.2, 1.4, 1.8, 2.2, 1.8, dsm);
         box('#bfe3f5', 3.6, 1.7, 0.45, 1.4, 0.8, 0.1, dsm);
         for (let k = 0; k < 8; k++) box(k % 2 ? '#111111' : '#facc15', -1.5 + k * 0.45, 0.6, 0, 0.45, 0.6, 0.4, dsm);
+        // железнодорожные колёса под каждой стойкой: обод, реборда, ступица, спицы
+        const disc = new T.CylinderGeometry(1, 1, 1, 20), wheels = [];
+        const round = (color, r, width, x, p) => {
+          const m = new T.Mesh(disc, mat(color)); m.rotation.z = Math.PI / 2; m.position.x = x; m.scale.set(r, width, r); p.add(m);
+        };
+        [-1.6, 1.6, 4.8].forEach(x => [0.3, 5, 9].forEach(z => {
+          const w = new T.Group(); w.position.set(x, -4.05, z); dsm.add(w); wheels.push(w);
+          round('#3a3d40', 0.45, 0.24, 0, w);
+          round('#8d9094', 0.55, 0.07, -0.14, w);
+          [-0.19, 0.13].forEach(o => {
+            round('#1c1a19', 0.3, 0.02, o, w); round('#c9ced3', 0.11, 0.08, o, w);
+            box('#c9ced3', o, 0, 0, 0.04, 0.74, 0.09, w); box('#c9ced3', o, 0, 0, 0.04, 0.09, 0.74, w);
+          });
+          box('#4b4743', x, -3.45, z, 0.62, 0.3, 0.8, dsm); // букса
+        }));
         const sign = label('ДСМ', 2.4, 1.2, '#e5e7eb', '#111827');
         sign.position.set(0, 2, -0.25); sign.rotation.y = Math.PI; dsm.add(sign);
         const lamp = box(new T.MeshBasicMaterial(), 0, 3.3, -0.1, 0.45, 0.45, 0.45, dsm);
@@ -618,7 +646,7 @@
         geo.setAttribute('position', new T.BufferAttribute(drops, 3));
         const rain = new T.LineSegments(geo, new T.LineBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.55 }));
         rain.frustumCulled = false; scene.add(rain);
-        return { T, r, el, scene, cam, hemi, doors, bricks, dsm, lamp, flames, rain, drops, w: 0, h: 0 };
+        return { T, r, el, scene, cam, hemi, doors, bricks, holes, covers, wheels, dsm, lamp, flames, rain, drops, w: 0, h: 0 };
       }
 
       function drawCoke3(v) {
@@ -638,6 +666,11 @@
         } else if (coke.jump >= 0) { const j = coke.jump / JUMP_TIME; y += 6.2 * j * (1 - j); }
         else if (coke.moved) y += Math.abs(Math.sin(coke.run)) * 0.1;
         y += CZ_FLOOR * czLevel() + 1.2 * czArc();
+        if (f) { // в яме камера сама смотрит на ступеньку, крутить нельзя
+          const up = f.t > FALL_DOWN + FALL_LIE3, want = !up ? 0 : f.hop >= 0 || f.stage ? 0.45 : -0.5;
+          look3.yaw = Math.atan2(Math.sin(look3.yaw), Math.cos(look3.yaw)) * 0.8;
+          look3.pitch += (want - look3.pitch) * 0.15;
+        }
         cam.position.set(coke.side, y, -gameState.playerX / 50);
         cam.rotation.set(clamp3(look3.pitch + tilt, 1.4), look3.yaw, 0, 'YXZ');
 
@@ -657,6 +690,7 @@
             p.scale.set(size, size, 1);
           });
         });
+        v.holes.forEach((h, i) => { h.visible = !coke.down; v.covers[i].visible = coke.down; });
         coke.pits.forEach((h, i) => {
           const g = v.bricks[i];
           if (!g) return;
@@ -670,6 +704,7 @@
           });
         });
         v.dsm.position.z = -coke.dsm / 50;
+        v.wheels.forEach(w => { w.rotation.x = -coke.dsm / 50 / 0.45; });
         v.lamp.material.color.set(coke.moving && Math.floor(t * 4) % 2 ? '#ff2d1a' : '#7f1d1d');
 
         const w = WEATHER[gameState.weather], n = Math.min(600, w.drops), sky = scene.background;

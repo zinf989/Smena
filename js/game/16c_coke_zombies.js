@@ -4,7 +4,8 @@
       const CZ_FLOOR = -4.7;                   // высота дороги в 3D, метры
       const CZ_SIDE_MIN = -1.2, CZ_SIDE_MAX = 12; // ширина дороги (вбок), метры
       const CZ_DSM_SIDE = 5.2;                 // правый край ДСМ: правее неё не давит
-      const CZ_DROP_TIME = 0.7;
+      const CZ_DROP_TIME = 1.7;            // прыжок через перила — короткая катсцена
+      const CZ_ROOF_X = 1430;                  // где на крыше батареи стоит стрелок
       const CZ_MAX_DRAWN = 30;                 // сколько зомби максимум рисуется в 3D (для телефона)
 
       // оружие в коксовом цеху внизу: кого достаём
@@ -43,8 +44,8 @@
       }, true);
 
       // высота героини: 0 — на рампе, 1 — на дороге
-      const czLevel = () => !coke ? 0 : coke.drop ? Math.min(1, coke.drop.t / CZ_DROP_TIME) ** 2 : coke.down ? 1 : 0;
-      const czArc = () => coke && coke.drop ? Math.sin(Math.PI * Math.min(1, coke.drop.t / CZ_DROP_TIME)) : 0;
+      const czLevel = () => !coke ? 0 : coke.drop ? Math.max(0, Math.min(1, (coke.drop.t / CZ_DROP_TIME - 0.6) / 0.3)) : coke.down ? 1 : 0;
+      const czArc = () => 0;
       function cokeG(groundY) { // линия ног героини в 2D
         if (gameState.scene !== 'coke' || !coke) return groundY;
         return groundY + czLevel() * (COKE_DROP + coke.side * 3) - czArc() * 60;
@@ -211,7 +212,7 @@
         [7, 9].forEach(i => { p[i].ox -= fx * 0.03 + 0.008; p[i].oz -= fz * 0.03; });
         coke.dead = { kind, t: 0, p, sticks, gy, fx, fz, x: gameState.playerX };
         if (kind === 'zombie') czSpots();
-        coke.moving = false;
+        coke.moving = kind === 'zombie' && down && coke.moving; // после зомби ДСМ едет дальше и переедет тело
         coke.lives = 0; coke.jump = -1; coke.drop = null; coke.fall = null; coke.auto = false;
         coke.fire.clear(); sprayHeldDown = false; firing = 0; swing = null; sawSound(false);
         look3.pitch = -0.4;
@@ -250,10 +251,19 @@
       // весь «особый» ход: прыжок вниз, зомби, смерть. true — обычное обновление не нужно
       function czUpdate(dt) {
         gameState.depth = 0;
+        czUpdateRoof(dt);
         czUi();
         if (coke.dead) {
           gameState.playerX = coke.px = coke.dead.x;
           czDeathStep(dt); czUpdateZombies(dt);
+          if (coke.moving) {
+            coke.dsm += DSM_SPEED * dt;
+            const hip = coke.dead.p[2], x = -hip.z * 50;
+            if (hip.x < CZ_DSM_SIDE && x < coke.dsm + 10) { // наехала на лежащую
+              coke.dead = null; coke.side = hip.x; gameState.playerX = coke.px = x; czDie('crush');
+              return true;
+            }
+          }
           if (coke.dead.kind === 'zombie' && coke.dead.t > 6.5) czRespawn();
           return true;
         }
@@ -307,7 +317,7 @@
       }
       function czDraw2(g, front) {
         if (!coke) return;
-        const floor = g + COKE_DROP, viewW = innerWidth * 820 / innerHeight;
+        const floor = g + COKE_DROP, viewW = innerWidth * 820 / innerHeight / czZoom();
         const seen = x => x > cameraX - 80 && x < cameraX + viewW + 80; // рисуем только то, что в кадре
         if (!front) coke.stains.forEach(s => {
           if (!seen(s.x)) return;
@@ -363,7 +373,7 @@
         const add = (geo, c, x, y, z, w, h, d, p) => { const m = new T.Mesh(geo, mat(c)); m.position.set(x, y, z); m.scale.set(w, h, d); p.add(m); return m; };
         const box = (c, x, y, z, w, h, d, p = scene) => add(cube, c, x, y, z, w, h, d, p);
         const ball = (c, x, y, z, w, h, d, p = scene) => add(sph, c, x, y, z, w, h, d, p);
-        const pool = Array.from({ length: CZ_MAX_DRAWN }, () => {
+        const person = () => {
           const g = new T.Group(), body = new T.Group(); g.add(body); scene.add(g); g.visible = false;
           const shirt = box('#4b5563', 0, 1.1, 0, 0.34, 0.66, 0.56, body);
           box('#f8fafc', 0, 0.98, 0, 0.36, 0.07, 0.58, body);
@@ -380,8 +390,9 @@
           ball('#86a873', 0, 0, 0, 0.21, 0.23, 0.2, head);
           ball('#dc2626', 0, 0.17, 0, 0.25, 0.15, 0.25, head); box('#dc2626', 0.05, 0.14, 0, 0.52, 0.05, 0.48, head);
           [-0.08, 0.08].forEach(z => ball('#bef264', 0.2, 0.02, z, 0.03, 0.035, 0.035, head));
-          return { g, body, shirt, legs, arms, head };
-        });
+          return { g, body, shirt, legs, arms, head, helmet: head.children.slice(1, 3) };
+        };
+        const pool = Array.from({ length: CZ_MAX_DRAWN }, person);
         // дорога: широкий пол, забор справа, пятна и куски
         box('#4a4540', 9, -4.8, -(COKE_WIDTH / 100), 22, 0.19, COKE_WIDTH / 50 + 20);
         box('#57504a', 13.2, -3.9, -(COKE_WIDTH / 100), 0.3, 1.8, COKE_WIDTH / 50 + 20);
@@ -393,7 +404,8 @@
         const head = [ball('#000000', 0, 0, 0, 0.16, 0.18, 0.16), ball('#000000', 0, 0, 0, 0.17, 0.2, 0.17), ball('#000000', 0, 0, 0, 0.2, 0.12, 0.2)];
         scene.add(cam);
         const hand = new T.Group(); cam.add(hand);
-        return { pool, stains, bits, limbs, head, hand, held: null, box, ball, mat, frustum: new T.Frustum(), pm: new T.Matrix4(), sphere: new T.Sphere(new T.Vector3(), 1.2), up: new T.Vector3() };
+        const palm = ball('#f8d5b8', 0, 0, 0, 0.11, 0.08, 0.13); palm.visible = false;
+        return { palm, person, pool, stains, bits, limbs, head, hand, held: null, box, ball, mat, frustum: new T.Frustum(), pm: new T.Matrix4(), sphere: new T.Sphere(new T.Vector3(), 1.2), up: new T.Vector3() };
       }
       function czWeaponModel(k, name) { // оружие в руке от первого лица
         const g = k.hand;
@@ -414,8 +426,16 @@
         b('#f8d5b8', 0, -0.16, 0.05, 0.11, 0.11, 0.14);
       }
       function czDraw3(v) {
-        const k = v.cz || (v.cz = czBuild3(v)), { T, cam } = v, d = coke.dead;
-        if (d) { // камера отдаляется, крутится вокруг тела
+        const k = v.cz || (v.cz = czBuild3(v)), { T, cam } = v;
+        let d = coke.dead;
+        czRoof3(k);
+        if (coke.drop) { // катсцена прыжка: рука на перилах → ноги через поручень → приземление
+          const q = Math.min(1, coke.drop.t / CZ_DROP_TIME), z0 = -coke.px / 50;
+          d = { kind: 'jump', fx: 0, fz: -1, p: czVault(q, coke.drop.from).map(([x, y, z]) => ({ x, y, z: z0 + z })) };
+          if (q < 0.3) { cam.position.set(2.35, 1.55, z0 - 0.85); cam.lookAt(1.6, 1.02, z0 - 0.12); } // крупно: рука ложится на поручень
+          else if (q < 0.68) { cam.position.set(4.3, 1.25, z0 - 1.9); cam.lookAt(1.75, 0.95, z0); }
+          else { cam.position.set(7, -2.2, z0 - 3); cam.lookAt(d.p[2].x, d.p[2].y, z0); }
+        } else if (d) { // камера отдаляется, крутится вокруг тела
           const q = Math.min(1, d.t / (d.kind === 'fire' ? 1.2 : 0.7)), e = q * q * (3 - 2 * q);
           const tx = d.p[2].x, ty = d.p[2].y + 0.2, tz = d.p[2].z, dist = 0.2 + e * 3.8;
           const c = Math.cos(look3.pitch), x = tx + Math.sin(look3.yaw) * c * dist, z = tz + Math.cos(look3.yaw) * c * dist;
@@ -432,6 +452,8 @@
           m.lookAt(B.x, B.y, B.z);
           m.scale.set(b.widths[i], b.widths[i], Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) + 0.05);
         });
+        k.palm.visible = !!coke.drop;
+        if (coke.drop) k.palm.position.set(d.p[6].x, d.p[6].y, d.p[6].z); // ладонь на поручне
         k.head.forEach((m, i) => {
           m.visible = !!d;
           if (!d) return;
@@ -447,6 +469,8 @@
         coke.zs.forEach(z => {
           const dx = z.s - cam.position.x, dz = -z.x / 50 - cam.position.z, dist = dx * dx + dz * dz;
           if (dist > 45 * 45) return;
+          // под ямой зомби не рисуем, иначе голова торчит из дна
+          if (!coke.down && z.s < 2.3 && COKE_PITS.some(([x]) => Math.abs(z.x - x) < PIT_W)) return;
           k.sphere.center.set(z.s, CZ_FLOOR + 1, -z.x / 50);
           if (k.frustum.intersectsSphere(k.sphere)) seen.push({ z, dist });
         });
@@ -480,10 +504,125 @@
           if (q) { m.material = k.mat(q.color); m.position.set(q.x, q.y, q.z); m.scale.setScalar(q.size); m.rotation.set(q.y * 3, q.x * 3, 0); }
         });
 
-        const name = coke.down && !d ? weapon : null;
+        const name = coke.down && !coke.dead ? weapon : null;
         if (name !== k.held) { k.held = name; czWeaponModel(k, name); }
         k.hand.visible = !!name;
         const p = swing ? Math.sin(Math.min(1, swing.t / swing.dur) * Math.PI) : 0;
         k.hand.position.set(Math.min(0.38, 0.22 * cam.aspect), -0.28, -0.6 + (flash > 0 ? 0.12 : 0));
         k.hand.rotation.set(-p * 1.5 - (reload ? 0.6 : 0), 0, p * 0.6);
+      }
+
+      // --- ПРЫЖОК ЧЕРЕЗ ПЕРИЛА: позы по ключевым кадрам ---
+      function czBlend(keys, q) {
+        let i = 1; while (i < keys.length - 1 && keys[i][0] < q) i++;
+        const [ta, a] = keys[i - 1], [tb, b] = keys[i], u = Math.max(0, Math.min(1, (q - ta) / (tb - ta))), e = u * u * (3 - 2 * u);
+        return a.map((point, j) => point.map((v, n) => v + (b[j][n] - v) * e));
+      }
+      // 3D, точки [вбок, высота, вперёд(-)]: голова, грудь, таз, локоть/кисть Л и П, колено/стопа Л и П
+      function czVault(q, from) {
+        const stand = x => CZ_POSE.map(([r, y]) => [x + r, y, 0]);
+        const hand = [1.65, 1.04, -0.15]; // правая рука на поручне
+        const lean = [[1.25, 1.66, -0.05], [1.3, 1.34, 0], [1.15, 0.86, 0.05], [0.95, 1.1, 0.1], [0.85, 0.82, 0],
+          [1.55, 1.25, -0.2], hand, [1.05, 0.45, 0.1], [1, 0.06, 0.15], [1.3, 0.45, -0.05], [1.3, 0.06, 0]];
+        const over = [[1.05, 1.85, 0.3], [1.25, 1.58, 0.22], [1.65, 1.35, 0.12], [0.9, 1.5, 0.45], [0.65, 1.7, 0.5],
+          [1.55, 1.38, -0.05], hand, [2.1, 1.55, -0.1], [2.5, 1.3, -0.3], [2.05, 1.4, 0.3], [2.4, 1.15, 0.35]];
+        const clear = [[1.95, 1.8, 0.1], [2.05, 1.5, 0.05], [2.25, 1, 0], [1.75, 1.6, 0.3], [1.6, 1.85, 0.35],
+          [1.8, 1.3, -0.15], hand, [2.45, 0.65, -0.15], [2.5, 0.2, -0.25], [2.45, 0.65, 0.15], [2.55, 0.25, 0.15]];
+        const at = (x, y) => CZ_POSE.map(([r, h], j) => [x + r, y + h + (j === 4 || j === 6 ? 0.7 : 0), 0]);
+        const crouch = [[2.85, -3.45, -0.05], [2.8, -3.75, 0], [2.8, -4.15, 0.1], [2.4, -3.95, -0.1], [2.3, -4.2, -0.2],
+          [3.2, -3.95, -0.1], [3.3, -4.2, -0.2], [2.62, -4.3, -0.3], [2.62, -4.64, 0], [2.98, -4.3, -0.3], [2.98, -4.64, 0]];
+        return czBlend([[0, stand(from)], [0.24, lean], [0.46, over], [0.6, clear], [0.82, at(2.75, -4.2)], [0.9, crouch], [1, stand(2.8).map(([x, y, z]) => [x, y + CZ_FLOOR, z])]], q);
+      }
+      // 2D, точки [вперёд, высота от рампы] в пикселях
+      function czDrawDrop2(groundY) {
+        if (!coke || !coke.drop) return;
+        const low = -(COKE_DROP + coke.drop.to * 3);
+        const stand = y => [[0, 86], [0, 68], [0, 43], [-12, 55], [-14, 40], [12, 55], [14, 40], [-6, 22], [-8, 2], [6, 22], [8, 2]].map(([x, h]) => [x, h + y]);
+        const lean = [[16, 82], [12, 64], [2, 43], [-4, 52], [-6, 36], [20, 46], [22, 30], [-5, 23], [-10, 2], [8, 23], [10, 2]];
+        const over = [[-22, 76], [-14, 66], [4, 54], [-30, 70], [-40, 82], [10, 46], [22, 30], [26, 68], [46, 66], [22, 54], [42, 48]];
+        const clear = [[6, 72], [8, 54], [16, 30], [-4, 66], [-8, 84], [18, 42], [22, 30], [26, 14], [28, -8], [34, 18], [40, -4]];
+        const crouch = [[34, 64], [30, 48], [26, 24], [14, 34], [12, 20], [44, 34], [48, 22], [18, 14], [18, 2], [40, 14], [38, 2]].map(([x, y]) => [x, y + low]);
+        const end = stand(low).map(([x, y]) => [x + 28, y]);
+        const air = end.map(([x, y], j) => [x, y + 40 + (j === 4 || j === 6 ? 40 : 0)]);
+        const pts = czBlend([[0, stand(0)], [0.24, lean], [0.46, over], [0.6, clear], [0.82, air], [0.9, crouch], [1, end]], Math.min(1, coke.drop.t / CZ_DROP_TIME));
+        const to = ([x, y]) => [gameState.playerX + x * gameState.facing, groundY - y];
+        const b = czBody({ kind: 'jump' });
+        ctx.lineCap = 'round';
+        CZ_BONES.forEach(([i, j], n) => cokeLine(b.colors[n], b.widths[n] * 52, ...to(pts[i]), ...to(pts[j])));
+        const [x, y] = to(pts[0]);
+        const circle = (color, cx, cy, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); };
+        circle(b.hair, x - gameState.facing * 6, y + 2, 10); circle(b.head, x, y, 11); circle(b.helmet, x, y - 7, 10);
+        const [hx, hy] = to(pts[6]); circle(b.head, hx, hy, 4.5);
+      }
+
+      // --- СТРЕЛОК НА КРЫШЕ БАТАРЕИ: на героиню не влияет, только картинка ---
+      function czUpdateRoof(dt) {
+        const r = coke.roof || (coke.roof = { zs: [], next: 0.3, cool: 0.5, flash: 0 });
+        r.flash -= dt; r.cool -= dt; r.next -= dt;
+        if (r.next <= 0 && r.zs.filter(z => !z.dead).length < 2) {
+          r.next = 1.2 + Math.random() * 1.5;
+          r.zs.push({ x: CZ_ROOF_X + 430 + Math.random() * 80, speed: 55 + Math.random() * 30, stop: CZ_ROOF_X + 130 + Math.random() * 180, dead: 0, phase: Math.random() * 6 });
+        }
+        r.zs.forEach(z => {
+          if (z.dead) { z.dead += dt; return; }
+          z.phase += dt * 6; z.x = Math.max(CZ_ROOF_X + 110, z.x - z.speed * dt);
+          if (z.x <= z.stop && r.cool <= 0) { z.dead = 0.001; r.cool = 0.7; r.flash = 0.1; czShot(); }
+        });
+        r.zs = r.zs.filter(z => z.dead < 1.2);
+      }
+      function czShot() { // тихий хлопок пистолета, слышен только у старта
+        if (!audioCtx || gameState.playerX > 2300) return;
+        const n = Math.floor(audioCtx.sampleRate * 0.14), buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), data = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+        const src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
+        src.buffer = buf; gain.gain.value = 0.12; src.connect(gain); gain.connect(audioCtx.destination); src.start();
+      }
+      // у старта камера чуть дальше, чтобы стрелок помещался в кадр; дальше плавно возвращается
+      function czZoom() {
+        if (!coke || coke.down || coke.drop || coke.dead) return 1;
+        const near = Math.max(0, Math.min(1, (2400 - gameState.playerX) / 600));
+        return 1 - 0.18 * near;
+      }
+      function czDrawRoof2(g) {
+        const r = coke && coke.roof;
+        if (!r) return;
+        const y = g - 500, who = { helmetColor: '#f8fafc', jacketColor: '#4b5563', accentColor: '#dc2626', pantsColor: '#3f444c', mustache: false };
+        r.zs.forEach(z => {
+          ctx.save(); ctx.translate(z.x, y);
+          ctx.globalAlpha = Math.max(0, Math.min(1, (1.2 - z.dead) * 2));
+          ctx.rotate(z.dead ? Math.min(1, z.dead * 3) * 1.55 : -0.13 - Math.sin(z.phase) * 0.07);
+          drawCharacter(0, 0, { ...who, helmetColor: '#dc2626', facing: -1, walkPhase: z.phase });
+          ctx.fillStyle = '#86a873'; ctx.fillRect(-30, -58, 8, 7); ctx.fillStyle = '#4b5563'; ctx.fillRect(-23, -57, 22, 6);
+          ctx.restore();
+        });
+        drawCharacter(CZ_ROOF_X, y, { ...who, facing: 1, walkPhase: 0 });
+        cokeRect(CZ_ROOF_X + 4, y - 57, 24, 7, '#4b5563'); cokeRect(CZ_ROOF_X + 27, y - 58, 7, 8, '#f8d5b8');
+        cokeRect(CZ_ROOF_X + 32, y - 62, 18, 6, '#111827'); cokeRect(CZ_ROOF_X + 33, y - 57, 5, 8, '#111827');
+        if (r.flash > 0) cokePoly('#fde047', CZ_ROOF_X + 50, y - 59, CZ_ROOF_X + 68, y - 68, CZ_ROOF_X + 62, y - 59, CZ_ROOF_X + 70, y - 51);
+      }
+      function czRoof3(k) {
+        const r = coke.roof;
+        if (!r) return;
+        if (!k.roof) {
+          const make = helmet => { const m = k.person(); m.helmet.forEach(h => { h.material = k.mat(helmet); }); return m; };
+          k.roof = { hero: make('#f8fafc'), zs: [make('#dc2626'), make('#dc2626'), make('#dc2626'), make('#dc2626')] };
+          const h = k.roof.hero;
+          h.head.children[0].material = k.mat('#f8d5b8'); h.head.children.slice(3).forEach(e => { e.material = k.mat('#1e293b'); });
+          h.arms.forEach(a => { a.children[1].material = k.mat('#f8d5b8'); });
+          h.arms[1].rotation.z = 1.55;
+          k.box('#111827', 0.06, -0.72, 0, 0.1, 0.3, 0.09, h.arms[1]);
+          k.roof.flash = k.ball('#fde047', 0, 0, 0, 0.16, 0.12, 0.12);
+        }
+        const place = (m, x) => { m.g.visible = true; m.g.position.set(-1.45, 7.1, -x / 50); };
+        place(k.roof.hero, CZ_ROOF_X); k.roof.hero.g.rotation.y = Math.PI / 2; // лицом вперёд по крыше
+        k.roof.flash.visible = r.flash > 0; k.roof.flash.position.set(-1.08, 8.45, -CZ_ROOF_X / 50 - 0.85);
+        k.roof.zs.forEach((m, i) => {
+          const z = r.zs[i];
+          m.g.visible = !!z;
+          if (!z) return;
+          place(m, z.x); m.g.rotation.y = -Math.PI / 2;
+          m.body.rotation.z = z.dead ? Math.min(1, z.dead * 3) * 1.5 : -0.13 - Math.sin(z.phase) * 0.07;
+          m.legs[0].rotation.z = z.dead ? 0 : Math.sin(z.phase) * 0.45; m.legs[1].rotation.z = -m.legs[0].rotation.z * 0.4;
+          m.arms.forEach(a => { a.rotation.z = 1.5; });
+        });
       }

@@ -741,7 +741,7 @@
           if (view.scene !== realScene) updateOfficeNPCs(dt);
         }
         const showPlayer = gameState.scene === realScene;
-        const zoom = sceneZoom(gameState.scene, cw, ch);
+        const zoom = sceneZoom(gameState.scene, cw, ch) * (gameState.scene === 'coke' ? czZoom() : 1);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
         const focusX = view ? view.x : kick ? kick.x : gameState.playerX;
