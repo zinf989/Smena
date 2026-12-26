@@ -46,10 +46,28 @@
         mm('mm-hero').setAttribute('href', MM_SPRITES[mmOutfit]);
         mm('main-menu').style.display = 'block';
       }
+      function mmPipes(shift) { // трубы с дымом; shift укорачивает их, чтобы верхушки были в кадре
+        mm('mm-pipes').innerHTML = [[712, 120], [852, 70], [1212, 100]].map(([x, base], n) => {
+          const top = base + shift;
+          const anim = (name, from, to, i) => `<animate attributeName="${name}" from="${from}" to="${to}" dur="5s" begin="-${i + n * 0.3}s" repeatCount="indefinite"/>`;
+          const smoke = [0, 1, 2, 3, 4].map(i => `<circle cx="${x}" cy="${top}" r="14" fill="#e5e7eb" opacity="0">${anim('cx', x, x + 80, i)}${anim('cy', top - 8, top - 110, i)}${anim('r', 14, 44, i)}${anim('opacity', 0.95, 0, i)}</circle>`).join('');
+          const stripes = [16, 66, 116].map(d => `<rect x="${x - 16}" y="${top + d}" width="32" height="20" fill="#c62828"/>`).join('');
+          return `${smoke}<path d="M${x - 22} 612L${x - 14} ${top}H${x + 14}L${x + 22} 612Z" fill="#8b929b"/>${stripes}`;
+        }).join('');
+      }
       function mmFit() { // на телефоне вертикально показываем героиню и проходную целиком
         const tall = innerWidth < innerHeight;
         mm('mm-bg').setAttribute('viewBox', tall ? '420 0 800 900' : '0 0 1280 720');
         mm('mm-bg').setAttribute('preserveAspectRatio', tall ? 'xMidYMin slice' : 'xMaxYMax slice');
+        // сколько сцены срезано сверху на широком экране
+        const cut = tall ? 0 : Math.max(0, 720 - 1280 * innerHeight / innerWidth);
+        // героиня опускается, чтобы голова не срезалась; уменьшается только на экранах шире 2,16:1
+        const size = Math.min(1, (720 - cut) / 591), y = tall ? 80 : Math.max(80, 720 - 610 * size);
+        const hero = mm('mm-hero');
+        hero.setAttribute('height', 610 * size); hero.setAttribute('width', 340 * size);
+        hero.setAttribute('x', 600 - 170 * size);
+        hero.setAttribute('y', cut > 0 ? Math.min(y, 110 + (1 - size) * 610) : 80);
+        mmPipes(cut + 20);
       }
       mm('mm-g1').src = MM_SPRITES.civilian; mm('mm-g2').src = MM_SPRITES.work;
       mm('main-menu').addEventListener('click', e => {

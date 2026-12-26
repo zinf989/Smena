@@ -7,13 +7,17 @@
         'Не стой под грузом и не перемещай его над людьми. Сигналы крановщику подаёт один стропальщик.'
       ];
       function drawFactoryWindows(groundY) {
+        // верх кадра камеры: на низком экране окна опускаются и сжимаются, чтобы влезть над вагонами
+        const viewTop = groundY - groundY / sceneZoom('workshop', innerWidth, innerHeight);
+        const y = Math.max(groundY - 330, viewTop + 14), h = Math.min(100, groundY - 142 - y);
+        if (h < 30) return;
         for (let x = 80; x < WORKSHOP_WIDTH - 200; x += 290) {
-          const y = groundY - 330, w = 180, h = 100;
+          const w = 180;
           ctx.fillStyle = '#475569'; ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
           ctx.fillStyle = '#93c5fd'; ctx.fillRect(x, y, w, h); rainPane(x, y, w, h);
           ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.beginPath();
           for (let i = 1; i < 6; i++) { ctx.moveTo(x + i * 30, y); ctx.lineTo(x + i * 30, y + h); }
-          for (let i = 1; i < 3; i++) { ctx.moveTo(x, y + i * 33); ctx.lineTo(x + w, y + i * 33); }
+          for (let i = 1; i < 3; i++) { ctx.moveTo(x, y + i * h / 3); ctx.lineTo(x + w, y + i * h / 3); }
           ctx.stroke();
         }
       }
