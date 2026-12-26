@@ -1,7 +1,8 @@
       // --- КОКСОВЫЙ ЦЕХ. ДСМ — двересъёмная машина (рисунок: drawDSM, управление: toggleDSM) ---
       const COKE_STEP = 130, COKE_FIRST = 960, COKE_DOORS = 45, COKE_TOP_NUM = 49;
       const COKE_WIDTH = COKE_FIRST + COKE_DOORS * COKE_STEP + 300;
-      const COKE_WARN = 0.8, COKE_FIRE = 0.7;
+      const COKE_WARN = 0.8, COKE_FIRE = 0.7, COKE_COOL = 1.5; // мигание, огонь, пауза двери после огня
+      const COKE_HALF = COKE_STEP / 2; // огонь: своя дверь + половина промежутка с каждой стороны
       const DSM_START = 700, DSM_SPEED = 90; // DSM_START — передний край ДСМ
       const COKE_DROP = 230, DSM_SCALE = 1.13; // рельсы ДСМ ниже рампы на COKE_DROP
       let coke = null;
@@ -20,21 +21,23 @@
 
       function cokeReset() {
         // fire — только сейчас активные двери
-        coke = { fire: new Map(), next: 1, dsm: DSM_START, moving: false, hit: 0, crush: 0, time: 0 };
+        coke = { fire: new Map(), next: 1, dsm: DSM_START, moving: false, hit: 0, crush: 0, burn: 0, lives: 3, time: 0, cool: new Map() };
         gameState.playerX = 880; gameState.facing = 1; cameraX = 0;
       }
 
-      // открывает 1, 2 или 3 соседние двери, только из тех, что в кадре
+      // открывает 1, 2 или 3 соседние двери в кадре; long — долгое мигание, можно успеть пробежать
       function cokeOpenDoors() {
         const viewW = innerWidth * 820 / innerHeight, count = 1 + Math.floor(Math.random() * 3), starts = [];
         const free = i => {
           const x = COKE_FIRST + i * COKE_STEP;
-          return i >= 0 && i < COKE_DOORS && x > cameraX + 30 && x < cameraX + viewW - 30 && !coke.fire.has(i);
+          return i >= 0 && i < COKE_DOORS && x > cameraX + 30 && x < cameraX + viewW - 30 && !coke.fire.has(i) && !(coke.cool.get(i) > coke.time);
         };
-        for (let i = 0; i < COKE_DOORS; i++) if ([...Array(count).keys()].every(k => free(i + k))) starts.push(i);
+        for (let i = 0; i < COKE_DOORS; i++) // соседние группы не слипаются в стену больше трёх
+          if (!coke.fire.has(i - 1) && !coke.fire.has(i + count) && [...Array(count).keys()].every(k => free(i + k))) starts.push(i);
         if (!starts.length) return;
         const first = starts[Math.floor(Math.random() * starts.length)];
-        for (let k = 0; k < count; k++) coke.fire.set(first + k, { t: 0 });
+        const long = Math.random() < 0.5, warn = long ? COKE_WARN + 0.5 * count : COKE_WARN;
+        for (let k = 0; k < count; k++) coke.fire.set(first + k, { t: 0, warn, long });
       }
 
       function updateCoke(dt) {
@@ -46,7 +49,7 @@
         const label = coke.moving ? '1 · ДСМ: стоп' : '1 · ДСМ: поехали';
         if (dsmButton.textContent !== label) dsmButton.textContent = label;
         if (isTransitioning || gameState.modalOpen || activeDialogue) return;
-        coke.time += dt; coke.hit -= dt; coke.crush -= dt;
+        coke.time += dt; coke.hit -= dt; coke.crush -= dt; coke.burn -= dt;
         if (coke.moving) {
           coke.dsm = Math.min(COKE_WIDTH - 200, coke.dsm + DSM_SPEED * dt);
           if (coke.dsm >= COKE_WIDTH - 200) coke.moving = false;
@@ -56,12 +59,17 @@
         const x = gameState.playerX;
         coke.next -= dt;
         if (coke.next <= 0) { coke.next = 0.7 + Math.random() * 0.8; cokeOpenDoors(); }
+        let burned = false;
         coke.fire.forEach((d, i) => {
-          const dx = COKE_FIRST + i * COKE_STEP;
           d.t += dt;
-          if (d.t >= COKE_WARN && d.t < COKE_WARN + COKE_FIRE && Math.abs(x - dx) < 34 && coke.hit <= 0) coke.hit = 1;
-          if (d.t >= COKE_WARN + COKE_FIRE) coke.fire.delete(i);
+          const on = d.t >= d.warn && d.t < d.warn + COKE_FIRE;
+          if (on && Math.abs(x - (COKE_FIRST + i * COKE_STEP)) <= COKE_HALF) burned = true;
+          if (d.t >= d.warn + COKE_FIRE) { coke.fire.delete(i); coke.cool.set(i, coke.time + COKE_COOL); }
         });
+        if (burned && coke.hit <= 0) {
+          coke.hit = 1.3;
+          if (--coke.lives <= 0) { cokeReset(); coke.burn = 2; }
+        }
       }
 
       function cokeRect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
@@ -102,10 +110,10 @@
           if (x < left - COKE_STEP || x > right + COKE_STEP) continue;
           cokeRect(x - 65, g - 440, COKE_STEP, 440, '#201b19');
           const d = coke && coke.fire.get(i);
-          const warn = d && d.t >= 0 && d.t < COKE_WARN, open = d && d.t >= COKE_WARN && d.t < COKE_WARN + COKE_FIRE;
+          const warn = d && d.t < d.warn, open = d && d.t >= d.warn;
           if (warn) { // телеграф
             ctx.save(); ctx.shadowColor = '#ff5a1f'; ctx.shadowBlur = 35;
-            cokeRect(x - 34, g - 404, 68, 370, Math.floor(d.t * 10) % 2 ? '#ff3b12' : '#ff9a1f');
+            cokeRect(x - 34, g - 404, 68, 370, d.long ? (Math.floor(d.t * 4) % 2 ? '#ffd21f' : '#ff9a1f') : (Math.floor(d.t * 10) % 2 ? '#ff1f0a' : '#8f1206'));
             ctx.restore();
           }
           cokeRect(x - 28, g - 398, 56, 360, open ? '#ffb020' : '#35302d');
@@ -189,18 +197,38 @@
         ctx.beginPath(); ctx.arc(x + 460, g - 596, 14, 0, Math.PI * 2); ctx.fill();
       }
 
+      // клуб пламени рисуется один раз и дальше только копируется (без лагов)
+      const cokePuffs = ['220,38,38', '249,115,22', '253,224,71'].map(rgb => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const p = c.getContext('2d'), grad = p.createRadialGradient(32, 32, 4, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(' + rgb + ',1)'); grad.addColorStop(0.55, 'rgba(' + rgb + ',0.8)'); grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+        p.fillStyle = grad; p.fillRect(0, 0, 64, 64);
+        return c;
+      });
+
+      // струя из щели двери по всей высоте: расширяется на выходе и уходит вправо-вниз, на зрителя
+      function drawCokeFlame(x, g, t, grow) {
+        const top = g - 392, h = 350, reach = COKE_HALF * grow;
+        cokePoly('rgba(234,88,12,0.55)', x - 10, top, x + reach, top + 44, x + reach, g + 8, x - reach, g + 8, x - 16, top + h - 20);
+        cokePuffs.forEach((puff, layer) => {
+          const len = [1, 0.75, 0.45][layer];
+          for (let row = 0; row <= 8; row++) for (let k = 0; k < 4; k++) {
+            const s = (k / 4 + t * 1.8 + row * 0.13) % 1; // 0 у двери, 1 на выходе
+            const r = (15 + s * 30) * [1, 0.72, 0.46][layer] * grow;
+            const px = x + s * len * 34 * grow + Math.sin(row * 2.3 + k * 1.7 + t * 9) * s * len * (reach - 34);
+            const py = top + row * h / 8 + s * len * 42 + Math.sin(t * 13 + row + k) * 5;
+            ctx.globalAlpha = 1 - s * 0.35;
+            ctx.drawImage(puff, px - r, py - r, r * 2, r * 2);
+          }
+        });
+        ctx.globalAlpha = 1;
+      }
+
       function drawCokeFront(groundY) { // огонь и ДСМ поверх героини
         if (!coke) return;
-        const g = groundY, now = coke.time * 16;
+        const g = groundY;
         coke.fire.forEach((d, i) => {
-          if (d.t < COKE_WARN || d.t >= COKE_WARN + COKE_FIRE) return;
-          const x = COKE_FIRST + i * COKE_STEP;
-          [['#dc2626', 44], ['#f97316', 31], ['#fde047', 17]].forEach(([color, w], k) => {
-            const p = [x - w, g + 4];
-            for (let j = 0; j <= 6; j++) p.push(x - w + j * w / 3, g - 300 + k * 70 + (j % 2 ? 45 : 0) + Math.sin(now + j + i) * 12);
-            ctx.globalAlpha = 0.8; cokePoly(color, ...p, x + w, g + 4);
-          });
-          ctx.globalAlpha = 1;
+          if (d.t >= d.warn) drawCokeFlame(COKE_FIRST + i * COKE_STEP, g, coke.time + i * 0.37, Math.min(1, 0.4 + (d.t - d.warn) * 6));
         });
         // ограждение по краю рампы (перед героиней)
         const from = Math.floor(cameraX / 60) * 60 - 60, to = cameraX + innerWidth * 2.5;
@@ -215,10 +243,11 @@
 
       function drawCokeHud(cw, ch) {
         if (!coke) return;
-        if (coke.hit > 0.6) cokeRect(0, 0, cw, ch, 'rgba(255,60,0,.25)');
-        const msg = coke.crush > 0 ? 'ДСМ задавила!' : coke.hit > 0 ? 'Горячо!' : '';
-        if (!msg) return;
+        if (coke.hit > 0.9) cokeRect(0, 0, cw, ch, 'rgba(255,60,0,.25)');
+        const msg = coke.crush > 0 ? 'ДСМ задавила!' : coke.burn > 0 ? 'Сгорела! Сначала' : coke.hit > 0.3 ? 'Горячо!' : '';
         ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText('❤️'.repeat(coke.lives), cw / 2, msg ? 78 : 36);
+        if (!msg) { ctx.restore(); return; }
         cokeRect(cw / 2 - 110, 14, 220, 40, 'rgba(0,0,0,.75)');
         ctx.fillStyle = '#fde047'; ctx.fillText(msg, cw / 2, 40); ctx.restore();
       }
