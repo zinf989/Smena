@@ -622,7 +622,7 @@
       window.addEventListener('keydown', e => { if (seat && e.code === 'Escape' && !gameState.modalOpen && !activeDialogue) standUp(); });
 
       function sceneZoom(scene, width, height) {
-        if (scene === 'coke') return height * 0.72 / 560; // вся батарея и ДСМ в кадре
+        if (scene === 'coke') return height / 820; // в кадре батарея, рампа и нижний путь ДСМ
         if (scene === 'yard') {
           // Запас над крышей заводоуправления и верхушками труб.
           const verticalFit = Math.max(.1, (height * .78 - 48) / 340);
@@ -754,7 +754,7 @@
         cameraX += (targetCamX - cameraX) * 0.14;
 
         const outdoor = gameState.scene === 'yard' || gameState.scene === 'checkpoint_street';
-        const screenGround = outdoor ? ch * .78 : groundY;
+        const screenGround = outdoor ? ch * .78 : gameState.scene === 'coke' ? ch * .67 : groundY;
         const viewTop = groundY - screenGround / zoom, viewBottom = viewTop + ch / zoom;
         ctx.clearRect(0, 0, cw, ch);
         ctx.save(); ctx.translate(0, screenGround - groundY * zoom); ctx.scale(zoom, zoom); ctx.translate(-cameraX, 0);

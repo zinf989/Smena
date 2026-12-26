@@ -1,8 +1,9 @@
       // --- КОКСОВЫЙ ЦЕХ. ДСМ — двересъёмная машина (рисунок: drawDSM, управление: toggleDSM) ---
-      const COKE_STEP = 130, COKE_FIRST = 900, COKE_DOORS = 45, COKE_TOP_NUM = 49;
+      const COKE_STEP = 130, COKE_FIRST = 960, COKE_DOORS = 45, COKE_TOP_NUM = 49;
       const COKE_WIDTH = COKE_FIRST + COKE_DOORS * COKE_STEP + 300;
       const COKE_WARN = 0.8, COKE_FIRE = 0.7;
-      const DSM_START = 620, DSM_SPEED = 90; // DSM_START — передний край ДСМ
+      const DSM_START = 700, DSM_SPEED = 90; // DSM_START — передний край ДСМ
+      const COKE_DROP = 230, DSM_SCALE = 1.13; // рельсы ДСМ ниже рампы на COKE_DROP
       let coke = null;
 
       // ДСМ стоит, пока не нажата клавиша 1 (или кнопка на экране); повторное нажатие — стоп
@@ -21,7 +22,7 @@
         const fire = new Map();
         for (let i = 1; i < COKE_DOORS; i += 3) fire.set(i, { t: -1 });
         coke = { fire, dsm: DSM_START, moving: false, hit: 0, crush: 0, time: 0 };
-        gameState.playerX = 800; gameState.facing = 1; cameraX = 0;
+        gameState.playerX = 880; gameState.facing = 1; cameraX = 0;
       }
 
       function updateCoke(dt) {
@@ -112,10 +113,19 @@
         cokeRect(left, g - 486, w, 24, '#4b4f54'); cokeRect(left, g - 484, w, 6, '#777d83'); // газопровод
         cokeRail(Math.floor(left / 36) * 36, g - 500, Math.ceil(w / 36) * 36 + 36);
         cokeRect(left, g - 30, w, 30, '#6d655d'); cokeRect(left, g - 30, w, 5, '#9a9086'); // уступ под дверями
-        // площадка, шпалы и рельс
-        cokeRect(left, g, w, 600, '#57504a');
-        for (let x = Math.floor(left / 44) * 44; x < right; x += 44) cokeRect(x, g + 10, 22, 14, '#3b2f27');
-        cokeRect(left, g, w, 10, '#9ca3af'); cokeRect(left, g, w, 3, '#e5e7eb');
+        // верхний уровень: рампа обслуживания дверей
+        cokeRect(left, g, w, 16, '#8b847b'); cokeRect(left, g, w, 4, '#b7b0a5');
+        cokeRect(left, g + 16, w, COKE_DROP, '#6f665d'); cokeRect(left, g + 16, w, 12, '#3f3934'); // подпорная стена
+        for (let x = Math.floor(left / 130) * 130; x < right; x += 130) {
+          cokeRect(x, g + 28, 16, COKE_DROP - 28, '#59514a');
+          cokeRect(x + 45, g + 80, 50, 36, '#342f2b');
+        }
+        cokeRect(left, g + 140, w, 7, '#b9932a'); cokeRect(left, g + 156, w, 5, '#4b4f54'); // трубы
+        // нижний уровень: пол, шпалы и рельс ДСМ
+        const f = g + COKE_DROP;
+        cokeRect(left, f, w, 600, '#4a4540');
+        for (let x = Math.floor(left / 44) * 44; x < right; x += 44) cokeRect(x, f + 10, 22, 16, '#2f251f');
+        cokeRect(left, f, w, 10, '#9ca3af'); cokeRect(left, f, w, 3, '#e5e7eb');
       }
 
       // ДСМ: px — передний край, колёса стоят на рельсе g
@@ -176,7 +186,15 @@
           });
           ctx.globalAlpha = 1;
         });
-        drawDSM(coke.dsm, g, coke.time, coke.moving);
+        // ограждение по краю рампы (перед героиней)
+        const from = Math.floor(cameraX / 60) * 60 - 60, to = cameraX + innerWidth * 2.5;
+        for (let x = from; x < to; x += 60) cokeRect(x, g - 26, 4, 32, '#eab308');
+        cokeRect(from, g - 28, to - from, 4, '#facc15');
+        // ДСМ стоит колёсами на нижних рельсах, палуба — на уровне рампы
+        const f = g + COKE_DROP;
+        ctx.save(); ctx.translate(coke.dsm, f); ctx.scale(DSM_SCALE, DSM_SCALE); ctx.translate(-coke.dsm, -f);
+        drawDSM(coke.dsm, f, coke.time, coke.moving);
+        ctx.restore();
       }
 
       function drawCokeHud(cw, ch) {
