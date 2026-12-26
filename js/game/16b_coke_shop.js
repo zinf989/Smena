@@ -404,3 +404,193 @@
         cokeRect(cw / 2 - 110, 14, 220, 40, 'rgba(0,0,0,.75)');
         ctx.fillStyle = '#fde047'; ctx.fillText(msg, cw / 2, 40); ctx.restore();
       }
+
+      // --- 3D-ВИД ОТ ПЕРВОГО ЛИЦА (кнопка 4). Игра та же, что и в 2D: здесь только картинка ---
+      let coke3 = null, coke3On = false, coke3Fail = false;
+      const look3 = { yaw: 0, pitch: 0, body: 0, id: null, x: 0, y: 0 };
+      const view3Button = document.createElement('button');
+      view3Button.type = 'button';
+      view3Button.style.cssText = dsmButton.style.cssText;
+      Object.assign(view3Button.style, { left: 'auto', right: '12px', bottom: 'auto', top: '64px', transform: 'none', padding: '8px 14px' });
+      document.body.appendChild(view3Button);
+      const hud3 = document.createElement('div');
+      hud3.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:20;display:none;pointer-events:none;text-align:center;font:700 16px Inter,sans-serif;color:#fde047;text-shadow:0 1px 3px #000;white-space:pre';
+      document.body.appendChild(hud3);
+      function toggleView3() { if (!cokeBusy() && !coke3Fail) { coke3On = !coke3On; look3.yaw = look3.pitch = 0; } }
+      view3Button.addEventListener('pointerdown', e => { e.preventDefault(); toggleView3(); });
+      addEventListener('keydown', e => { if (!e.repeat && (e.code === 'Digit4' || e.code === 'Numpad4')) toggleView3(); });
+      const clamp3 = (v, m) => Math.max(-m, Math.min(m, v));
+
+      function buildCoke3() {
+        const T = THREE, r = new T.WebGLRenderer({ antialias: true }), el = r.domElement;
+        el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;touch-action:none';
+        document.getElementById('gameCanvas').after(el);
+        r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+        // телефон: ведём пальцем; мышь: вид следует за курсором
+        el.addEventListener('pointerdown', e => { look3.id = e.pointerId; look3.x = e.clientX; look3.y = e.clientY; });
+        el.addEventListener('pointermove', e => {
+          if (e.pointerType === 'mouse') {
+            look3.yaw = (0.5 - e.clientX / innerWidth) * 3.6; look3.pitch = (0.5 - e.clientY / innerHeight) * 1.4;
+          } else if (e.pointerId === look3.id) {
+            look3.yaw = clamp3(look3.yaw + (e.clientX - look3.x) * 0.008, 2.6);
+            look3.pitch = clamp3(look3.pitch + (e.clientY - look3.y) * 0.005, 0.8);
+            look3.x = e.clientX; look3.y = e.clientY;
+          }
+        });
+        const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, 0.1, 90);
+        scene.background = new T.Color(); scene.fog = new T.Fog(0, 18, 70);
+        const hemi = new T.HemisphereLight(0xfff0d8, 0x443c36, 2); scene.add(hemi);
+        const sun = new T.DirectionalLight(0xffdfae, 1.5); sun.position.set(6, 9, 4); scene.add(sun);
+        const cube = new T.BoxGeometry(1, 1, 1), mats = {};
+        const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c }));
+        const box = (c, x, y, z, w, h, d, p = scene) => {
+          const m = new T.Mesh(cube, typeof c === 'string' ? mat(c) : c); m.position.set(x, y, z); m.scale.set(w, h, d); p.add(m); return m;
+        };
+        const label = (text, w, h, bg, color) => {
+          const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+          const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 128, 64);
+          g.fillStyle = color; g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 34);
+          return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }));
+        };
+        const end = COKE_WIDTH / 50, mid = -end / 2, len = end + 20;
+
+        // рампа из кусков: на местах провалов — дыры
+        let from = -10;
+        [...COKE_PITS.map(p => [(p[0] - PIT_W / 2) / 50, (p[0] + PIT_W / 2) / 50]), [end + 10, 0]].forEach(([a, b]) => {
+          box('#8b847b', 0, -0.2, -(from + a) / 2, 3.4, 0.4, a - from); from = b;
+        });
+        const bricks = COKE_PITS.map(([x, shaky]) => {
+          const z = -x / 50, l = PIT_W / 50;
+          box('#140f0c', 0, -2.4, z, 3.4, 0.2, l);
+          [-1, 1].forEach(s => box('#a4522f', 0, -0.05, z + s * (l / 2 + 0.1), 3.4, 0.12, 0.2)); // край из кирпича
+          if (!shaky) return null;
+          const g = new T.Group(); g.position.z = z; scene.add(g);
+          for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) box((i + k) % 2 ? '#a4522f' : '#8f4426', -1.4 + i * 0.56, -0.1, -0.75 + k * 0.5, 0.52, 0.2, 0.46, g);
+          return g;
+        });
+
+        // нижний путь, рельсы, ограждение, батарея
+        box('#4a4540', 3, -4.8, mid, 14, 0.2, len);
+        [2.6, 4.6].forEach(x => box('#9ca3af', x, -4.6, mid, 0.15, 0.2, len));
+        box('#6f665d', -1.9, -2.5, mid, 0.4, 4.6, len);
+        box('#facc15', 1.65, 1, mid, 0.07, 0.07, len); box('#ca8a04', 1.65, 0.55, mid, 0.05, 0.05, len);
+        for (let z = 0; z > -end; z -= 1.5) box('#eab308', 1.65, 0.5, z, 0.07, 1, 0.07);
+        box('#201b19', -2.4, 3, mid, 0.4, 6.4, len);
+        box('#2b2624', -2, 6.6, mid, 1.2, 1, len);
+        box('#4b4f54', -1.5, 5.8, mid, 0.4, 0.4, len);
+        const doors = [];
+        for (let i = 0; i < COKE_DOORS; i++) {
+          const z = -(COKE_FIRST + i * COKE_STEP) / 50;
+          const m = new T.MeshLambertMaterial({ color: '#4a423d' });
+          box(m, -2.1, 2.3, z, 0.2, 4.4, 1.2);
+          [0.6, 1.9, 3.4].forEach(y => box('#171311', -1.98, y, z, 0.1, 0.25, 1.4));
+          box('#3f3733', -2, 2.5, z - COKE_STEP / 100, 0.5, 5.4, 0.45);
+          const n = label(COKE_TOP_NUM - i, 1, 0.5, '#f1ece0', '#111');
+          n.position.set(-1.95, 4.9, z); n.rotation.y = Math.PI / 2; scene.add(n);
+          doors.push({ m, z, fire: null });
+        }
+
+        // ДСМ: передняя грань в z = 0 группы
+        const dsm = new T.Group(); scene.add(dsm);
+        [-1.6, 1.6, 4.8].forEach(x => [0.3, 5, 9].forEach(z => box('#73777b', x, 0.6, z, 0.35, 10.6, 0.35, dsm)));
+        [0, 2.8, 5.8].forEach(y => box('#8d9094', 1.6, y - 0.3, 4.6, 6.8, 0.35, 9.4, dsm));
+        box('#5f6367', 1.6, 5.9, 0.3, 7, 0.6, 0.6, dsm);
+        box('#c9a227', 3.6, 1.2, 1.4, 1.8, 2.2, 1.8, dsm);
+        box('#bfe3f5', 3.6, 1.7, 0.45, 1.4, 0.8, 0.1, dsm);
+        for (let k = 0; k < 8; k++) box(k % 2 ? '#111111' : '#facc15', -1.5 + k * 0.45, 0.6, 0, 0.45, 0.6, 0.4, dsm);
+        const sign = label('ДСМ', 2.4, 1.2, '#e5e7eb', '#111827');
+        sign.position.set(0, 2, -0.25); sign.rotation.y = Math.PI; dsm.add(sign);
+        const lamp = box(new T.MeshBasicMaterial(), 0, 3.3, -0.1, 0.45, 0.45, 0.45, dsm);
+
+        const flames = cokePuffs.map(c => new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, opacity: 0.7, depthWrite: false }));
+        const drops = new Float32Array(600 * 6), geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.BufferAttribute(drops, 3));
+        const rain = new T.LineSegments(geo, new T.LineBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.55 }));
+        rain.frustumCulled = false; scene.add(rain);
+        return { T, r, el, scene, cam, hemi, doors, bricks, dsm, lamp, flames, rain, drops, w: 0, h: 0 };
+      }
+
+      function drawCoke3(v) {
+        const { T, r, el, scene, cam, doors } = v, t = Date.now() * 0.001;
+        if (v.w !== el.clientWidth || v.h !== el.clientHeight) {
+          v.w = el.clientWidth; v.h = el.clientHeight;
+          r.setSize(v.w, v.h, false); cam.aspect = v.w / v.h; cam.updateProjectionMatrix();
+        }
+        // глаза героини: бег, прыжок, падение и подъём
+        let y = 1.7, tilt = 0;
+        const f = coke.fall;
+        if (f) {
+          const down = Math.min(1, f.t / FALL_DOWN), up = Math.max(0, Math.min(1, (f.t - FALL_DOWN - FALL_LIE) / FALL_CLIMB));
+          y = 1.7 - 3.2 * down * down * (1 - up); tilt = 1.1 * down * Math.max(0, 1 - up * 2);
+        } else if (coke.jump >= 0) { const j = coke.jump / JUMP_TIME; y += 4.4 * j * (1 - j); }
+        else if (coke.moved) y += Math.abs(Math.sin(coke.run)) * 0.1;
+        let turn = (gameState.facing < 0 && !f ? Math.PI : 0) - look3.body;
+        look3.body += turn * 0.15;
+        cam.position.set(0, y, -gameState.playerX / 50);
+        cam.rotation.set(clamp3(look3.pitch + tilt, 1.4), look3.body + look3.yaw, 0, 'YXZ');
+
+        doors.forEach((d, i) => {
+          const s = coke.fire.get(i), warn = s && s.t < s.warn, on = s && s.t >= s.warn;
+          d.m.color.set(on ? '#ffb020' : warn ? (Math.floor(s.t * (s.long ? 4 : 10)) % 2 ? '#ffd21f' : '#8f1206') : '#4a423d');
+          d.m.emissive.set(on ? '#c25a00' : warn ? '#551000' : '#000000');
+          if (on && !d.fire) {
+            d.fire = new T.Group(); scene.add(d.fire);
+            for (let k = 0; k < 30; k++) d.fire.add(new T.Sprite(v.flames[k % 3]));
+          }
+          if (!d.fire) return;
+          d.fire.visible = !!on;
+          if (on) d.fire.children.forEach((p, k) => {
+            const q = (k * 0.137 + coke.time * 1.8) % 1, size = 0.3 + q * 0.55;
+            p.position.set(-1.9 + q * 2.8, 0.3 + (k % 6) * 0.65 - q * 0.5, d.z + Math.sin(k * 2.3 + coke.time * 9) * q * 1.1);
+            p.scale.set(size, size, 1);
+          });
+        });
+        coke.pits.forEach((h, i) => {
+          const g = v.bricks[i];
+          if (!g) return;
+          const fallen = Math.max(0, h.t - 0.6);
+          g.visible = fallen < 0.6;
+          g.position.y = -9 * fallen * fallen;
+          g.children.forEach((b, k) => { b.position.y = -0.1 + (h.t >= 0 ? Math.sin(h.t * 55 + k * 2) * 0.05 : 0); });
+        });
+        v.dsm.position.z = -coke.dsm / 50;
+        v.lamp.material.color.set(coke.moving && Math.floor(t * 4) % 2 ? '#ff2d1a' : '#7f1d1d');
+
+        const w = WEATHER[gameState.weather], n = Math.min(600, w.drops), sky = scene.background;
+        sky.set(gameState.weather === 'sun' ? '#8fb4d0' : gameState.weather === 'rain' ? '#6b7686' : '#353d4c');
+        if (boltFlash > 0.1) sky.lerp(new T.Color('#e1ebff'), boltFlash);
+        scene.fog.color.copy(sky); v.hemi.intensity = 2 - w.dim + boltFlash * 2;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 7.31) % 14 - 7, z = cam.position.z + (i * 3.77) % 24 - 12;
+          const h = 7 - (i * 1.93 + t * (gameState.weather === 'storm' ? 14 : 9)) % 9;
+          v.drops.set([x, h, z, x + 0.05, h + 0.45, z], i * 6);
+        }
+        v.rain.geometry.attributes.position.needsUpdate = true; v.rain.geometry.setDrawRange(0, n * 2);
+        r.render(scene, cam);
+
+        const gap = Math.max(0, Math.round((gameState.playerX - coke.dsm) / 50));
+        const msg = coke.crush > 0 ? 'ДСМ задавила!' : coke.burn > 0 ? 'Сгорела! Сначала' : coke.hit > 0.3 ? 'Горячо!' : '';
+        const text = '❤️'.repeat(coke.lives) + '\nДСМ сзади: ' + gap + ' м' + (msg ? '\n' + msg : '');
+        if (hud3.textContent !== text) hud3.textContent = text;
+        hud3.style.color = coke.moving && gap < 6 ? '#ff5340' : '#fde047';
+        el.style.filter = coke.hit > 0.9 ? 'sepia(1) saturate(5) hue-rotate(-30deg)' : '';
+      }
+
+      function coke3Frame() {
+        requestAnimationFrame(coke3Frame);
+        const here = gameState.scene === 'coke' && !!coke && !mmOpen;
+        view3Button.style.display = here && !coke3Fail ? 'block' : 'none';
+        const label = coke3On ? '4 · Вид 2D' : '4 · Вид 3D';
+        if (view3Button.textContent !== label) view3Button.textContent = label;
+        let show = here && coke3On && !document.hidden;
+        if (show) {
+          try {
+            if (!coke3) coke3 = buildCoke3();
+            coke3.el.style.display = 'block';
+            drawCoke3(coke3);
+          } catch (e) { console.warn(e); coke3Fail = true; coke3On = show = false; showToast('3D не запустилось на этом устройстве'); }
+        }
+        if (coke3 && !show) coke3.el.style.display = 'none';
+        hud3.style.display = show ? 'block' : 'none';
+      }
+      requestAnimationFrame(coke3Frame);
