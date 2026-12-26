@@ -26,10 +26,21 @@
       function cokeAction() {
         if (cokeBusy() || coke.dead || coke.drop) return;
         if (coke.down) { if (weapon) attack(); else showToast('Возьмите оружие'); return; }
-        if (coke.fall) return;
+        const f = coke.fall;
+        if (f) { if (coke3On && f.hop < 0 && f.t > FALL_DOWN + FALL_LIE3 + 0.3) f.hop = 0; return; }
         if (coke.jump < 0) coke.jump = 0;
         else if (coke.jump > 0.08) czDrop();
       }
+
+      // 2D: спрыгнуть через перила — клавиша вниз или свайп вниз
+      addEventListener('keydown', e => { if (!e.repeat && !coke3On && !cokeBusy() && (e.code === 'ArrowDown' || e.code === 'KeyS')) czDrop(); });
+      let czSwipe = null;
+      addEventListener('pointerdown', e => { czSwipe = e.target instanceof Element && !e.target.closest('button') ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, true);
+      addEventListener('pointerup', e => {
+        const s = czSwipe; czSwipe = null;
+        if (!s || s.id !== e.pointerId || coke3On || cokeBusy()) return;
+        if (e.clientY - s.y > 50 && e.clientY - s.y > Math.abs(e.clientX - s.x) * 1.5) czDrop();
+      }, true);
 
       // высота героини: 0 — на рампе, 1 — на дороге
       const czLevel = () => !coke ? 0 : coke.drop ? Math.min(1, coke.drop.t / CZ_DROP_TIME) ** 2 : coke.down ? 1 : 0;
@@ -64,14 +75,46 @@
       }
 
       // раздавливание ДСМ: куски и красное пятно
-      function czSplat(z) {
-        coke.stains.push({ x: z.x, s: z.s, r: 0.7 + Math.random() * 0.5 });
+      function czSplat(z, floor = CZ_FLOOR) {
+        coke.stains.push({ x: z.x, s: z.s, y: floor, r: 0.7 + Math.random() * 0.5 });
         if (coke.stains.length > 30) coke.stains.shift();
         const colors = ['#4b5563', '#3f444c', '#86a873', '#dc2626', '#7f1d1d'];
-        for (let i = 0; i < 9; i++) coke.bits.push({ x: z.s, y: CZ_FLOOR + 0.3 + Math.random(), z: -z.x / 50,
+        for (let i = 0; i < 9; i++) coke.bits.push({ x: z.s, y: floor + 0.3 + Math.random(), floor, z: -z.x / 50,
           vx: (Math.random() - 0.5) * 7, vy: 2 + Math.random() * 4, vz: -Math.random() * 6,
           size: i === 0 ? 0.36 : 0.12 + Math.random() * 0.2, color: i === 0 ? '#dc2626' : colors[i % 5], t: 0 });
         if (coke.bits.length > 90) coke.bits.splice(0, coke.bits.length - 90);
+      }
+
+      // зомби не проходят друг сквозь друга
+      function czSeparate() {
+        const near = coke.zs.filter(z => z.hp > 0 && Math.abs(z.x - gameState.playerX) < 1500);
+        const depth = coke3On ? 1 : 0.3; // в 2D глубина почти не видна — расходятся вдоль дороги
+        for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+          const a = near[i], b = near[j], dx = (b.x - a.x) / 50;
+          if (dx > 0.85 || dx < -0.85) continue;
+          const ds = (b.s - a.s) * depth, d = Math.hypot(dx, ds);
+          if (d >= 0.85) continue;
+          const ux = d > 0.01 ? dx / d : 1, us = d > 0.01 ? ds / d : 0, push = (0.85 - d) * 0.5;
+          a.x -= ux * push * 50; b.x += ux * push * 50;
+          a.s = Math.max(CZ_SIDE_MIN, a.s - us * push); b.s = Math.min(CZ_SIDE_MAX, b.s + us * push);
+        }
+      }
+      // после смерти: 6 ближайших набрасываются по кругу, ещё 12 стоят вторым рядом
+      function czSpots() {
+        const d = coke.dead, cx = (d.p[1].z + d.p[2].z) * -25, cs = (d.p[1].x + d.p[2].x) / 2;
+        const near = coke.zs.filter(z => z.hp > 0).sort((a, b) => Math.hypot(a.x - cx, (a.s - cs) * 50) - Math.hypot(b.x - cx, (b.s - cs) * 50));
+        // места по кругу раздаются по порядку углов, чтобы никто не лез напролом через других
+        const angle = z => Math.atan2(z.s - cs, (z.x - cx) / 50);
+        const order = [...near.slice(0, 6).sort((a, b) => angle(a) - angle(b)), ...near.slice(6, 18).sort((a, b) => angle(a) - angle(b))];
+        order.forEach((z, i) => {
+          const eat = i < 6, k = eat ? i : i - 6, r = eat ? 1.2 : 2.4;
+          const a = angle(order[eat ? 0 : 6]) + k / (eat ? 6 : 12) * Math.PI * 2;
+          // в 2D — шеренгой по обе стороны от тела
+          const x = coke3On ? cx + Math.cos(a) * r * 50 : cx + (i % 2 ? 1 : -1) * (42 + Math.floor(i / 2) * 44);
+          const s = coke3On ? cs + Math.sin(a) * r : coke.side + (i % 3 - 1) * 0.3;
+          z.spot = { x, s, cx, cs, eat: coke3On ? eat : i < 2, wait: eat ? 0.4 + k * 0.15 : 1 + k * 0.08 };
+          z.chase = true; z.wind = 0;
+        });
       }
 
       function czUpdateZombies(dt) {
@@ -101,13 +144,16 @@
           if (down && dist < 14 + coke.downTime * 2) z.chase = true;
           if (z.air > 0 || Math.abs(z.vx) > 40) return;
           if (z.stun > 0) { z.stun -= dt; return; }
-          if (coke.dead) { // сходятся к телу
-            if (coke.dead.kind !== 'zombie' || !coke.down) return;
-            const bx = coke.dead.p[1].z * -50, bs = coke.dead.p[1].x;
-            const ex = (bx - z.x) / 50, es = bs - z.s, e = Math.hypot(ex, es) || 0.01;
-            z.hx = ex / e; z.hs = es / e; z.chase = true; z.eat = e < 1.1;
-            if (!z.eat) { z.phase += dt * 8; z.x += z.hx * 110 * dt; z.s += z.hs * 2.2 * dt; }
-            else z.phase += dt * 10;
+          if (coke.dead) { // сходятся к телу: каждый на своё место
+            const t = z.spot;
+            if (!t || coke.dead.t < t.wait) { z.phase += dt * 1.5; return; }
+            const ex = (t.x - z.x) / 50, es = t.s - z.s, e = Math.hypot(ex, es);
+            const cx = (t.cx - z.x) / 50, cs = t.cs - z.s, cl = Math.hypot(cx, cs) || 0.01;
+            if (e > 0.15) {
+              const v = Math.min(e, (t.eat ? 3.2 : 1.8) * dt);
+              z.x += ex / e * v * 50; z.s += es / e * v; z.hx = ex / e; z.hs = es / e; z.phase += dt * 9; z.eat = false;
+              if (t.eat && !t.leapt && e < 2) { t.leapt = true; z.vz = 170; } // бросок на добычу
+            } else { z.hx = cx / cl; z.hs = cs / cl; z.eat = t.eat; z.phase += dt * (t.eat ? 7 : 2); }
             return;
           }
           if (z.chase && down) {
@@ -137,10 +183,11 @@
             z.hx = z.way; z.hs = 0;
           } else { z.phase += dt * 1.5; z.hx = z.way; z.hs = 0; }
         });
+        czSeparate();
         coke.zs = coke.zs.filter(z => !z.gone && z.dead < 1.5);
         coke.bits = coke.bits.filter(b => {
           b.t += dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-          if (b.y < CZ_FLOOR + b.size / 2) { b.y = CZ_FLOOR + b.size / 2; b.vx *= 0.8; b.vz *= 0.8; b.vy = 0; }
+          if (b.y < b.floor + b.size / 2) { b.y = b.floor + b.size / 2; b.vx *= 0.8; b.vz *= 0.8; b.vy = 0; }
           return b.t < 6;
         });
       }
@@ -163,15 +210,21 @@
         [0, 1].forEach(i => { p[i].ox += fx * 0.035; p[i].oz += fz * 0.035; });
         [7, 9].forEach(i => { p[i].ox -= fx * 0.03 + 0.008; p[i].oz -= fz * 0.03; });
         coke.dead = { kind, t: 0, p, sticks, gy, fx, fz, x: gameState.playerX };
+        if (kind === 'zombie') czSpots();
         coke.moving = false;
         coke.lives = 0; coke.jump = -1; coke.drop = null; coke.fall = null; coke.auto = false;
         coke.fire.clear(); sprayHeldDown = false; firing = 0; swing = null; sawSound(false);
         look3.pitch = -0.4;
+        if (kind === 'crush') { // тело расплющено, кровь; ДСМ встала в паре метров
+          p.forEach(q => { q.y = gy + 0.12 + (q.y - gy) * 0.12; q.oy = q.y; q.x += (Math.random() - 0.5) * 0.5; q.ox = q.x; q.z += (Math.random() - 0.5) * 0.7; q.oz = q.z; });
+          czSplat({ x: gameState.playerX, s: coke.side }, gy);
+          coke.dsm = gameState.playerX - 110; look3.yaw = Math.PI; look3.pitch = -0.7;
+        }
       }
       function czDeathStep(dt) {
         const d = coke.dead;
         d.t += dt;
-        if (d.t < (d.kind === 'fire' ? 1.3 : 0.7)) return; // сначала отдаляется камера
+        if (d.t < (d.kind === 'fire' ? 1.3 : d.kind === 'crush' ? 0 : 0.7)) return; // сначала отдаляется камера
         const step = Math.min(dt, 1 / 30);
         d.p.forEach(q => {
           const vx = (q.x - q.ox) * 0.99, vy = (q.y - q.oy) * 0.99, vz = (q.z - q.oz) * 0.99;
@@ -219,7 +272,7 @@
       czShade.style.cssText = 'position:fixed;inset:0;z-index:19;pointer-events:none;display:none';
       const czButton = document.createElement('button');
       czButton.type = 'button';
-      czButton.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:45;margin-bottom:56px;display:none;padding:14px 24px;border-radius:14px;border:2px solid #facc15;background:#1e293b;color:#fde047;font:700 18px Inter,sans-serif';
+      czButton.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:45;display:none;padding:14px 24px;border-radius:14px;border:2px solid #facc15;background:#1e293b;color:#fde047;font:700 18px Inter,sans-serif';
       const czCross = document.createElement('div');
       czCross.textContent = '+';
       czCross.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;display:none;pointer-events:none;color:#fff;font:28px monospace';
@@ -227,12 +280,12 @@
       czButton.addEventListener('click', () => {
         czButton.blur();
         if (!coke || !coke.dead) return;
-        if (coke.dead.kind === 'fire') cokeReset(); else czRespawn();
+        if (coke.down) czRespawn(); else cokeReset();
       });
       function czUi() {
         const d = coke && gameState.scene === 'coke' && !mmOpen ? coke.dead : null;
-        const show = !!d && (d.kind === 'zombie' || d.t > 2.8);
-        const label = d && d.kind === 'fire' ? '↩ В начало уровня' : 'Пропустить ⏭';
+        const show = !!d && (d.kind === 'zombie' || d.t > (d.kind === 'fire' ? 2.8 : 1.5));
+        const label = !d || d.kind === 'zombie' ? 'Пропустить ⏭' : coke.down ? '↩ Назад на рампу' : '↩ В начало уровня';
         if (czButton.textContent !== label) czButton.textContent = label;
         if (show && czButton.style.display === 'none' && document.pointerLockElement) document.exitPointerLock();
         czButton.style.display = show ? 'block' : 'none';
@@ -246,6 +299,12 @@
       function czHide() { czButton.style.display = czShade.style.display = czCross.style.display = 'none'; }
 
       // --- 2D ---
+      let czViewNow = 0.67; // где на экране линия рампы: ниже неё — дорога и ямы, поэтому кадр плавно поднимается
+      function czView() {
+        const want = !coke ? 0.67 : coke.dead && coke.down ? 0.44 : coke.down || coke.drop ? 0.5 : coke.fall ? 0.52 : 0.67;
+        czViewNow += (want - czViewNow) * 0.12;
+        return czViewNow;
+      }
       function czDraw2(g, front) {
         if (!coke) return;
         const floor = g + COKE_DROP, viewW = innerWidth * 820 / innerHeight;
@@ -402,17 +461,18 @@
           m.g.rotation.y = yaw;
           const toHero = Math.atan2(gameState.playerX / 50 - z.x / 50, coke.side - z.s) - yaw;
           m.head.rotation.y = z.look && !z.chase ? Math.max(-1.3, Math.min(1.3, Math.atan2(Math.sin(toHero), Math.cos(toHero)))) : 0;
-          m.body.rotation.z = z.hp <= 0 ? Math.min(1, z.dead * 3) * 1.5 : z.eat ? -0.9 - Math.sin(z.phase) * 0.15 : moving ? -0.13 - Math.sin(z.phase) * 0.07 : 0;
+          m.body.position.y = z.eat ? -0.4 : 0; // присел на колени
+          m.body.rotation.z = z.hp <= 0 ? Math.min(1, z.dead * 3) * 1.5 : z.eat ? -0.55 - Math.sin(z.phase * 0.5) * 0.12 : moving ? -0.13 - Math.sin(z.phase) * 0.07 : 0;
           m.body.rotation.x = moving ? Math.sin(z.phase * 0.5) * 0.09 : Math.sin(z.phase) * 0.035;
           const step = moving && !z.eat ? Math.sin(z.phase) * 0.45 : 0;
-          m.legs[0].rotation.z = step; m.legs[1].rotation.z = -step * 0.4;
-          m.arms.forEach((a, j) => a.rotation.z = z.wind > 0 ? 2.6 : z.chase ? 1.5 + Math.sin(z.phase * 1.3 + j * 3) * 0.15 : Math.sin(z.phase + j * 3) * 0.08);
+          m.legs[0].rotation.z = z.eat ? 1.4 : step; m.legs[1].rotation.z = z.eat ? 0.2 : -step * 0.4;
+          m.arms.forEach((a, j) => a.rotation.z = z.eat ? 1.1 + Math.sin(z.phase + j * Math.PI) * 0.55 : z.wind > 0 ? 2.6 : z.chase ? 1.5 + Math.sin(z.phase * 1.3 + j * 3) * 0.15 : Math.sin(z.phase + j * 3) * 0.08);
           m.shirt.material = k.mat(z.hit ? '#fecaca' : z.burn > 0 ? '#f97316' : '#4b5563');
         });
         k.stains.forEach((m, i) => {
           const s = coke.stains[i];
           m.visible = !!s;
-          if (s) { m.position.set(s.s, CZ_FLOOR + 0.02 + i * 0.0005, -s.x / 50); m.scale.setScalar(s.r); }
+          if (s) { m.position.set(s.s, s.y + 0.02 + i * 0.0005, -s.x / 50); m.scale.setScalar(s.r); }
         });
         k.bits.forEach((m, i) => {
           const q = coke.bits[i];
