@@ -302,7 +302,7 @@
       }
 
       function updateWorkshopChat(dt) {
-        if (gameState.scene !== 'workshop' || !workshopChat) return;
+        if (gameState.scene !== 'workshop' || !workshopChat || isZhdcInfected()) return;
         workshopChat.nodPhase += dt * 7;
         if (workshopChat.leaving) {
           workshopChat.x1 += 90 * dt; workshopChat.x2 += 90 * dt;

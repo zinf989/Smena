@@ -2,7 +2,6 @@
       // Только картинка поверх старой отрисовки. Координаты, двери и механики не меняются.
       // false — вернуть старый вид мирного цеха
       const ZHDC_PEACE_ART = true;
-      const zhdcPeaceOn = () => ZHDC_PEACE_ART && !isZhdcInfected();
 
       // «случайное» число, одинаковое в каждом кадре
       const zhdcRnd = n => { const s = Math.sin(n * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };

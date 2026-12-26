@@ -117,7 +117,7 @@
             break;
           case 'office_2f': add(officeNPCs2F); break;
           case 'workshop':
-            if (workshopChat) list.push({ key: workshopChat.w1, x: workshopChat.x1, a: workshopChat.leaveAlpha }, { key: workshopChat.w2, x: workshopChat.x2, a: workshopChat.leaveAlpha });
+            if (workshopChat && !isZhdcInfected()) list.push({ key: workshopChat.w1, x: workshopChat.x1, a: workshopChat.leaveAlpha }, { key: workshopChat.w2, x: workshopChat.x2, a: workshopChat.leaveAlpha });
             break;
           case 'room_master': list.push(fixedTarget('master', 690)); break;
           case 'room_econ': list.push(fixedTarget('economist', 394), fixedTarget('storekeeper', 650)); break;
