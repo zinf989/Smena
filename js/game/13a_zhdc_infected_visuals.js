@@ -14,7 +14,7 @@
 
       // --- мелкие помощники (zhdcRnd, zhdcSpan, zhdcBox, zhdcOval, zhdcDot — в 13b) ---
       const ZHDC_LAMPS = ['on', 'off', 'flicker', 'off', 'on', 'off', 'flicker', 'off']; // лампы слева направо
-      // аварийные фонари: x и высота над полом
+      // красные аварийные отсветы (без самих лампочек): x и высота над полом
       const ZHDC_ALARMS = [[52, 196], [440, 200], [660, 200], [1240, 160], [1690, 160], [2060, 150], [2320, 150]];
 
       let zhdcGlows = {};
@@ -159,15 +159,12 @@
           if (!p) return;
           zhdcGlow(x, groundY - 110, 100, 170, '110,150,200', 0.2 * p); zhdcGlow(x, groundY + 16, 120, 26, '130,170,220', 0.28 * p);
         });
-        // аварийные красные фонари: плавная пульсация
+        // красные отсветы: плавная пульсация
         ZHDC_ALARMS.forEach(([x, dy], i) => {
           const a = 0.7 + 0.3 * Math.sin(t * 2.6 + i);
           zhdcGlow(x, groundY - dy, 120, 120, '220,38,38', 0.36 * a); zhdcGlow(x, groundY + 14, 110, 24, '220,38,38', 0.3 * a);
         });
         ctx.restore();
-        ZHDC_ALARMS.forEach(([x, dy]) => {
-          zhdcBox(x - 10, groundY - dy + 4, 20, 5, '#1e293b'); zhdcOval(x, groundY - dy + 2, 7, 7, '#ef4444'); zhdcDot(x - 2, groundY - dy, 2, '#fecaca');
-        });
         // дым из открытой дверцы тепловоза и пар из трубы
         for (const [sx, sy, rgb] of [[1274, 112, '100,116,139'], [1690, 58, '203,213,225']])
           for (let i = 0; i < 6; i++) {

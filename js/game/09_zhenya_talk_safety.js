@@ -142,6 +142,7 @@
       }
 
       function sendInspector(scene) {
+        if (isZhdcInfected()) return; // после заражения охраны труда нет
         const pool = SAFETY_PEOPLE.filter(p => !(scene === 'sbo_women' && !p.woman) && !(scene === 'sbo_men' && p.woman));
         const who = pool[Math.floor(Math.random() * pool.length)];
         const width = sceneWidth(scene);
@@ -160,6 +161,11 @@
       }
 
       function updateSafety(dt) {
+        if (isZhdcInfected()) { // после заражения инспектора убираем во всех локациях; охранник проходной остаётся
+          inspector = null;
+          if (escort && !escort.guard) escort = null;
+          if (!escort) return;
+        }
         const busy = activeDialogue || gameState.modalOpen || isTransitioning;
         if (escort) {
           if (!busy && gameState.scene !== 'room_chief') switchScene('room_chief', 440);
