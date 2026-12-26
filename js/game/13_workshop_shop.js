@@ -353,6 +353,7 @@
 
       function updateZombies(dt) {
         weaponBtn.style.display = hammerFrom !== null || owned.size ? '' : 'none';
+        if (cheats.ammo) for (const k in WEAPONS) if (WEAPONS[k].ammo) ammo[k] = WEAPONS[k].ammo;
         const label = '🔧 ' + (weapon ? WEAPONS[weapon].name + (WEAPONS[weapon].ammo ? ' · ' + (weapon === 'shotgun' ? shells + '/' + (ammo.shotgun - shells) : Math.ceil(ammo[weapon])) : '') : 'Без оружия') + ' [Q]';
         if (weaponBtn.textContent !== label) weaponBtn.textContent = label;
         if (activeDialogue || gameState.modalOpen || isTransitioning) { firing = 0; sawSound(false); return; }

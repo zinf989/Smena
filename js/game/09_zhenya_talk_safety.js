@@ -246,6 +246,7 @@
       }
 
       // --- МЕНЮ ---
+      let menuPage = 'main'; // 'main' или 'disp' (расположение персонажей)
       function renderMenu() {
         const rows = Object.keys(DISP_BASE).map(who => `
           <div style="margin-bottom:10px">
@@ -258,17 +259,22 @@
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
           btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' +
           btn('🔥 Коксовый цех', 'coke') + '</div>' +
-          '<div style="color:#fbbf24;margin-bottom:8px">Расположение</div>' + rows +
+          btn('👥 Расположение', 'page', 'disp') +
+          '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
+          btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
+        if (menuPage === 'disp') document.getElementById('menu-body').innerHTML =
+          btn('← Назад', 'page', 'main') + '<div style="color:#fbbf24;margin:12px 0 8px">Расположение</div>' + rows +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Начальник −10', 'disp', 'boss', -10) + btn('Начальник +10', 'disp', 'boss', 10) +
-          btn('Женя −10', 'disp', 'zhenya', -10) + btn('Женя +10', 'disp', 'zhenya', 10) +
-          btn('Вызвать охрану труда', 'safety') + btn('Перезарядить огнетушители', 'ext') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
+          btn('Женя −10', 'disp', 'zhenya', -10) + btn('Женя +10', 'disp', 'zhenya', 10) + '</div>';
       }
 
       function openMenu() {
         if (activeDialogue || gameState.modalOpen || isTransitioning || gameState.isPlayerChanging) return;
         stopSpray();
         gameState.modalOpen = true;
+        menuPage = 'main';
         renderMenu();
         document.getElementById('menu-modal').style.display = 'flex';
       }
@@ -295,7 +301,8 @@
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }
         else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); }
-        else if (act === 'ext') { resetExtinguishers(); updateExtUI(); closeMenu(); showToast('Огнетушители на местах и заряжены'); }
+        else if (act === 'page') { menuPage = who; renderMenu(); }
+        else if (act === 'god' || act === 'ammo') { cheats[act] = !cheats[act]; renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
         else if (act === 'weather') {
           const kinds = Object.keys(WEATHER);

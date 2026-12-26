@@ -83,7 +83,6 @@
       mm('main-menu').addEventListener('keydown', e => e.stopPropagation());
       addEventListener('resize', mmFit);
       addEventListener('pagehide', mmSave);
-      mm('mm-open').addEventListener('click', () => { mm('menu-modal').style.display = 'none'; mmShow(); });
       mmFit(); mmShow();
 
       document.getElementById('ext-drop').addEventListener('click', e => { e.currentTarget.blur(); dropExtinguisher(); });

@@ -72,6 +72,7 @@
         if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead || coke.fall) return;
         let spot = gameState.playerX;
         coke.pits.forEach(h => { if (Math.abs(spot - h.x) < PIT_W / 2 + 15) spot = h.x - PIT_W / 2 - 20; });
+        if (spot > DEBRIS_A - 20 && spot < DEBRIS_B + 20) spot = gameState.playerX = coke.px = DEBRIS_B + 25; // не в завал
         coke.spot = spot; coke.jump = -1;
         coke.drop = { t: 0, from: coke.side, to: Math.max(2.8, coke.side) };
       }
@@ -173,7 +174,7 @@
               z.wind -= dt;
               if (z.wind <= 0) {
                 z.cd = 1.2;
-                if (dist < 1.3 && coke.hit <= 0) { coke.hit = 1.3; if (--coke.lives <= 0) czDie('zombie'); }
+                if (dist < 1.3 && coke.hit <= 0 && !cheats.god) { coke.hit = 1.3; if (--coke.lives <= 0) czDie('zombie'); }
               }
               return;
             }
@@ -685,7 +686,7 @@
         LINKS.forEach(l => [[l.a, l.b, l.via, 'up'], [l.b, l.a, [...l.via].reverse(), 'down']].forEach(([from, to, via, dir]) => {
           if (from.level !== level || Math.abs(gameState.playerX - from.x) > 70) return;
           if (coke3On && level !== 'roof' && Math.abs(coke.side - from.side) > 2) return;
-          out[dir] = { to, via };
+          out[dir] = { from, to, via };
         }));
         return out;
       }
@@ -697,27 +698,68 @@
         const h = level === 'road' ? roadH(side) : level === 'roof' ? ROOF_H : 0;
         const y = level === 'road' ? CZ_FLOOR : level === 'roof' ? ROOF_Y : 0;
         const end = o.to.level === 'road' ? { ...o.to, h: roadH(o.to.side) } : o.to;
-        coke.climb = { pts: [pt(gameState.playerX, h, y, side), ...o.via, end], seg: 0, t: 0, h2: h, y3: y, to: end };
-        coke.down = coke.top = false; coke.auto = false; coke.moving = coke.moving && !coke.dead;
+        const from = { level, x: gameState.playerX };
+        coke.climb = { pts: [pt(gameState.playerX, h, y, side), ...o.via, end], seg: 0, t: 0, h2: h, y3: y, from, to: end, dir, face: null, turn: 0 };
+        coke.down = coke.top = false; coke.auto = false; coke.ladder = null;
+        climbFace(coke.climb);
+      }
+      // в 3D камера доворачивается по ходу пролёта
+      function climbFace(c) {
+        const a = c.pts[c.seg], b = c.pts[c.seg + 1], along = (b.x - a.x) / 50, across = b.side - a.side;
+        if (Math.abs(along) > 2) { c.face = Math.atan2(-across, along); c.turn = 0.6; }
+      }
+      const pad3 = () => Math.max(-1, Math.min(1, (keys3.has('KeyW') || keys3.has('ArrowUp') ? 1 : 0) - (keys3.has('KeyS') || keys3.has('ArrowDown') ? 1 : 0) - stick3.y));
+      // 3D: заходим на лестницу, когда шагаем в её сторону (вниз — ещё и «смотрю вниз + вперёд»)
+      function climbTry3(fwd, along, across) {
+        if (coke.hold) { if (Math.abs(pad3()) > 0.2) return true; coke.hold = false; } // после схода на рампу отпусти W
+        const moving = Math.hypot(along, across);
+        if (moving < 0.3) return false;
+        const o = climbOptions(), level = cokeLevel();
+        // на рампе посреди вертикальной лестницы: следующее нажатие W ведёт дальше в ту же сторону
+        if (coke.ladder && Math.abs(gameState.playerX - LAD_X) > 30) coke.ladder = null;
+        if (coke.ladder && fwd > 0.5 && o[coke.ladder]) { climbStart(coke.ladder); return true; }
+        const order = look3.pitch < -0.35 ? ['down', 'up'] : ['up', 'down'];
+        for (const dir of order) {
+          if (!o[dir]) continue;
+          const w = o[dir].via[0], ladder = w.x === LAD_X;
+          if (Math.abs(gameState.playerX - o[dir].from.x) > 45) continue;
+          if (level === 'ramp' && !ladder && dir === 'down' && coke.side < 0.9) continue;
+          if (level !== 'roof' && Math.abs(coke.side - o[dir].from.side) > (level === 'ramp' && !ladder ? 0.8 : 1.3)) continue;
+          const dx = (w.x - gameState.playerX) / 50, ds = w.side - coke.side, d = Math.hypot(dx, ds) || 1;
+          const toward = (along * dx + across * ds) / d / moving > (ladder ? 0.65 : 0.5);
+          if (toward || (dir === 'down' && look3.pitch < -0.5 && fwd > 0.5)) { climbStart(dir); return true; }
+        }
+        return false;
       }
       function climbStep(dt) {
         const c = coke.climb, a = c.pts[c.seg], b = c.pts[c.seg + 1];
         const len = Math.max(30, Math.hypot(b.x - a.x, b.h - a.h), Math.abs(b.side - a.side) * 50);
-        c.t = Math.min(1, c.t + CLIMB_SPEED * dt / len);
-        const mix = k => a[k] + (b[k] - a[k]) * c.t;
+        const v = coke3On ? pad3() : 1; // в 3D идёт только пока жмёшь, в 2D — сама
+        c.t += CLIMB_SPEED * dt * v / len;
+        const q = Math.max(0, Math.min(1, c.t)), mix = k => a[k] + (b[k] - a[k]) * q;
         gameState.playerX = coke.px = mix('x'); coke.side = mix('side'); c.h2 = mix('h'); c.y3 = mix('y');
         if (Math.abs(b.x - a.x) > 5) gameState.facing = b.x > a.x ? 1 : -1;
-        coke.moved = true; coke.run += dt * 9;
-        if (c.t < 1) return;
-        c.t = 0;
-        if (++c.seg < c.pts.length - 1) return;
-        const to = c.to;
+        coke.moved = Math.abs(v) > 0.1; if (coke.moved) coke.run += dt * 9;
+        if (coke3On && c.turn > 0 && c.face !== null) {
+          c.turn -= dt;
+          look3.yaw += Math.atan2(Math.sin(c.face - look3.yaw), Math.cos(c.face - look3.yaw)) * Math.min(1, dt * 7);
+        }
+        if (c.t >= 1) {
+          if (c.seg < c.pts.length - 2) { c.seg++; c.t = 0; climbFace(c); }
+          else climbEnd(c.to, c.dir);
+        } else if (c.t < 0) {
+          if (c.seg > 0) { c.seg--; c.t = 1; }
+          else climbEnd(c.from, null);
+        }
+      }
+      function climbEnd(to, dir) {
         coke.climb = null; coke.down = to.level === 'road'; coke.top = to.level === 'roof';
         if (coke.down) { coke.downTime = 0; coke.wave = 2; }
         if (to.level === 'ramp') coke.spot = to.x;
+        if (coke3On && to.level === 'ramp' && to.x === LAD_X) { coke.ladder = dir; coke.hold = true; }
       }
 
-      // кнопки «Подняться / Спуститься» и клавиши (2D: ↑ ↓, везде: R F)
+      // кнопки «Подняться / Спуститься» и клавиши ↑ ↓ — только в 2D (в 3D лезут шагом)
       const climbButtons = ['up', 'down'].map(dir => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -729,18 +771,18 @@
       });
       function climbHide() { climbButtons.forEach(b => { b.style.display = 'none'; }); }
       function climbUi() {
-        const o = gameState.scene === 'coke' && !mmOpen && !gameState.modalOpen && !activeDialogue ? climbOptions() : {};
+        const o = gameState.scene === 'coke' && !coke3On && !mmOpen && !gameState.modalOpen && !activeDialogue ? climbOptions() : {};
         ['up', 'down'].forEach((dir, i) => {
-          const b = climbButtons[i], key = touch3 ? '' : dir === 'up' ? (coke3On ? 'R · ' : '↑ · ') : (coke3On ? 'F · ' : '↓ · ');
+          const b = climbButtons[i], key = touch3 ? '' : dir === 'up' ? '↑ · ' : '↓ · ';
           const label = key + (dir === 'up' ? '⬆ Подняться' : '⬇ Спуститься');
           if (b.textContent !== label) b.textContent = label;
           b.style.display = o[dir] ? 'block' : 'none';
         });
       }
       addEventListener('keydown', e => {
-        if (e.repeat || cokeBusy()) return;
-        if (e.code === 'KeyR' || (!coke3On && (e.code === 'ArrowUp' || e.code === 'KeyW'))) climbStart('up');
-        if (e.code === 'KeyF' || (!coke3On && (e.code === 'ArrowDown' || e.code === 'KeyS'))) climbStart('down');
+        if (e.repeat || coke3On || cokeBusy()) return;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') climbStart('up');
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') climbStart('down');
       });
 
       // --- лестницы 2D: такие же пролёты, как на ДСМ ---
@@ -809,4 +851,44 @@
         [1.75, 2.25].forEach(s => box('#facc15', s, (CZ_FLOOR + ROOF_Y + 1) / 2, -LAD_X / 50, 0.09, ROOF_Y + 1 - CZ_FLOOR, 0.09));
         for (let y = CZ_FLOOR + 0.3; y < ROOF_Y + 0.6; y += 0.4) box('#a8adb2', 2, y, -LAD_X / 50, 0.5, 0.06, 0.07);
         deck(LAD_X, ROOF_Y, -2, 1.2);
+      }
+
+      // --- ЗАВАЛ НА ДОРОГЕ сразу за стартовой лестницей: понизу не пройти, только по рампе ---
+      const DEBRIS_A = 1130, DEBRIS_B = 1430; // края завала
+      let debrisToast = 0;
+      function cokeDebrisStop() {
+        if (!coke.down) return;
+        const before = coke.px < (DEBRIS_A + DEBRIS_B) / 2;
+        const pad = coke3On ? 80 : 0; // в 3D останавливаем чуть раньше, чтобы куча не лезла в камеру
+        const x = before ? Math.min(gameState.playerX, DEBRIS_A - pad) : Math.max(gameState.playerX, DEBRIS_B + pad);
+        if (x !== gameState.playerX) {
+          gameState.playerX = x; coke.auto = false;
+          if (coke.time > debrisToast || coke.time < debrisToast - 5) { debrisToast = coke.time + 4; showToast('Завал! Понизу не пройти — лезь на рампу'); }
+        }
+      }
+      function drawDebris2(g) {
+        if (DEBRIS_B < cameraX - 100 || DEBRIS_A > cameraX + innerWidth * 3) return;
+        const f = g + COKE_DROP + 34, x = DEBRIS_A;
+        cokePoly('#3d3630', x, f, x + 35, f - 120, x + 100, f - 205, x + 170, f - 235, x + 235, f - 180, x + 300, f);
+        // обломки: сдвиг, высота центра, ширина, высота, цвет
+        [[0, 24, 80, 48, '#8d877e'], [72, 20, 90, 40, '#6f685f'], [160, 28, 84, 56, '#9a9086'], [228, 20, 70, 40, '#7a3f2a'],
+          [18, 70, 72, 46, '#7a3f2a'], [96, 66, 76, 52, '#9a9086'], [180, 74, 86, 40, '#59514a'], [40, 116, 84, 40, '#59514a'],
+          [128, 112, 70, 48, '#8d877e'], [200, 118, 52, 36, '#a4522f'], [76, 158, 60, 44, '#8d877e'], [146, 160, 80, 38, '#6f685f'],
+          [110, 200, 54, 36, '#7a3f2a'], [168, 198, 40, 30, '#a4522f']].forEach(([dx, h0, w, h, c]) => cokeBox(x + dx, f - h0 - h / 2, w, h, c, '#b0a89c', '#3a342f', 14));
+        cokeLine('#b9932a', 16, x + 4, f - 160, x + 280, f - 60); cokeLine('#4b4f54', 18, x + 30, f - 10, x + 190, f - 262);
+        cokeLine('#8b9095', 8, x + 120, f - 200, x + 292, f - 214); cokeLine('#2b1a12', 6, x + 60, f - 60, x + 4, f - 140);
+        for (let k = 0; k < 6; k++) { // дым
+          const q = (Date.now() / 2600 + k / 6) % 1;
+          ctx.fillStyle = 'rgba(70,66,62,' + 0.45 * (1 - q) + ')'; ctx.beginPath(); ctx.arc(x + 150 + Math.sin(k * 2.7) * 70 + q * 30, f - 220 - q * 170, 12 + q * 32, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      function buildDebris3(box) {
+        const z = -(DEBRIS_A + DEBRIS_B) / 100, colors = ['#8d877e', '#6f685f', '#7a3f2a', '#9a9086', '#59514a', '#a4522f'];
+        const rnd = i => (Math.sin(i * 127.1) * 43758.5453) % 1;
+        for (let i = 0; i < 136; i++) { // куча поперёк всей дороги, ниже уровня рампы
+          const x = -1.7 + (i % 17) * 0.9 + rnd(i) * 0.5, level = Math.floor(i / 17), y = CZ_FLOOR + 0.35 + level * 0.37 + rnd(i + 3) * 0.2;
+          const m = box(colors[i % 6], x, y, z + rnd(i + 7) * (1.4 - level * 0.11), 0.7 + Math.abs(rnd(i + 1)), 0.45 + Math.abs(rnd(i + 2)) * 0.5, 0.5 + Math.abs(rnd(i + 4)) * 0.5);
+          m.rotation.set(rnd(i + 5) * 0.6, rnd(i + 6), rnd(i + 8) * 0.6);
+        }
+        [[2, -2, 0.5, '#b9932a'], [6, -2.6, -0.4, '#4b4f54'], [10, -2.2, 0.7, '#4b4f54']].forEach(([x, y, tilt, c]) => { box(c, x, y, z, 0.25, 4.6, 0.25).rotation.z = tilt; });
       }

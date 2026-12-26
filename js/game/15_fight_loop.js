@@ -31,6 +31,7 @@
         hud.style.boxShadow = hurtT > 0 ? 'inset 0 0 90px #dc2626' : 'none';
       }
       function hurt(n) {
+        if (cheats.god) return;
         if (hp <= 0) return;
         hp = Math.max(0, hp - n); hurtT = .35;
         if (!hp) { zombies = zombies.filter(z => z.scene !== 'workshop'); switchScene('room_econ', 600); showToast('Иванна без сил. Очнулась у кладовщика'); }
