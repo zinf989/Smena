@@ -290,11 +290,12 @@
 
       // Функции отрисовки, чьи предметы в 3D стоят отдельно: пока w3Items задан, они не рисуются на стене, а запоминаются
       function w3Hook(fn, box) {
-        return function (...a) {
+        return function self(...a) {
           if (!w3Items) return fn.apply(this, a);
+          if (w3Scene === 'room_master' && self !== drawNameTag && self !== drawSpeechBubble) return;
           if (!box) return gameState.scene === 'workshop' ? undefined : fn.apply(this, a);
           const [x, y, half, up] = box(a), m = w3Base.multiply(ctx.getTransform());
-          w3Items.push({ fn, a, m, half, up, x: m.a * x + m.e, y: m.d * y + m.f, top: fn === drawNameTag || fn === drawSpeechBubble, flat: fn === drawAnnex || fn === drawFoodAnnex });
+          w3Items.push({ fn, a, m, half, up, x: m.a * x + m.e, y: m.d * y + m.f, top: self === drawNameTag || self === drawSpeechBubble, flat: self === drawAnnex || self === drawFoodAnnex });
         };
       }
       drawCharacter = w3Hook(drawCharacter, a => [a[0], a[1], 60, 160]);
@@ -313,6 +314,9 @@
       drawAnnex = w3Hook(drawAnnex, a => [340, a[0], 310, 200]);
       drawFoodAnnex = w3Hook(drawFoodAnnex, a => [FOOD_DOOR_X, a[0], 110, 200]);
       drawLocomotive = w3Hook(drawLocomotive);
+      drawTeaMan = w3Hook(drawTeaMan, a => [a[0].x, a[1], 60, 160]);
+      drawKettle = w3Hook(drawKettle, a => [KETTLE_X, a[0], 40, 100]);
+      drawSmallMug = w3Hook(drawSmallMug, a => [a[0], a[1], 15, 30]);
       drawWagon = w3Hook(drawWagon);
 
       // в 3D «рядом» значит: близко к предмету и смотришь в его сторону
@@ -376,7 +380,7 @@
       }
       function w3Build(scene) {
         const world = new THREE.Group(); w3.scene.add(world);
-        Object.assign(w3, { world, solids: [], sprites: [], wall: null });
+        Object.assign(w3, { world, solids: [], sprites: [], wall: null, anim: null });
         const shop = scene === 'workshop', len = sceneWidth(scene) / 50;
         const zBack = shop ? -14 : WALL_Z - .05, zFront = shop ? 6 : 4, H = shop ? 7 : 4.8, wall = shop ? 0x334155 : 0xd6d0c2;
         w3.bounds = [.4, len - .4, shop ? zBack + .4 : -1.9, zFront - .4];
@@ -392,11 +396,13 @@
           w3Train();
         } else {
           w3.wall = w3Plane(w3Canvas(len * 100, 480), len, 4.8, world); w3.wall.position.set(len / 2, 2.4, WALL_Z);
+          if (scene === 'room_master') w3MasterRoom();
           if (scene === 'room_food') for (const t of FOOD_TABLES) { w3Box(0x92400e, t / 50, .8, -1.4, 1.8, .1, .9); w3Box(0x451a03, t / 50, .4, -1.4, .15, .8, .15); }
         }
       }
       function w3Capture(groundY) { // рисуем 2D-сцену в холсты и раздаём их объёмным плоскостям
         const scene = gameState.scene, main = ctx, shop = scene === 'workshop';
+        w3.anim?.();
         const wall = w3.wall ? w3.wall.material.map.image : w3.junk || (w3.junk = w3Canvas(2, 2));
         const g = wall.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wall.width, wall.height);
@@ -429,6 +435,7 @@
             const floor = far ? 0 : (groundY - it.y) / 50;
             s.flat = it.flat; s.mesh.visible = true;
             s.mesh.position.set(it.x / 50, floor + (up + 10) / 100 - .2, it.flat ? WALL_Z + .01 : far ? TRACK_Z + 2 : -1.9 + i * .004);
+            const sc = it.top ? 160 : 75; s.mesh.scale.set(cw / sc, ch / sc, 1); if (it.top) s.mesh.position.y -= .2;
             s.mesh.material.depthTest = !it.top; s.mesh.renderOrder = it.top ? 10 : 0;
           });
           for (let i = list.length; i < w3.sprites.length; i++) w3.sprites[i].mesh.visible = false;
@@ -509,3 +516,142 @@
           r.render(scene, cam);
         } catch (err) { console.error(err); w3On = false; }
       };
+
+      // ----- модели кабинета мастера -----
+      function w3Mesh(geo, color, x, y, z, parent, extra) {
+        const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, emissive: new THREE.Color(color).multiplyScalar(.22), ...extra }));
+        m.position.set(x, y, z); parent.add(m); return m;
+      }
+      const w3B = (p, c, x, y, z, w, h, d) => w3Mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
+      const w3C = (p, c, x, y, z, r, h, r2 = r, extra) => w3Mesh(new THREE.CylinderGeometry(r, r2, h, 20), c, x, y, z, p, extra);
+      const w3S = (p, c, x, y, z, r) => w3Mesh(new THREE.SphereGeometry(r, 20, 14), c, x, y, z, p);
+      function w3Group(x, y, z, parent = w3.world) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+      function w3Rod(p, c, a, b, r) { // цилиндр между двумя точками: руки, ноги
+        const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+        const m = w3C(p, c, 0, 0, 0, r, d.length()); m.position.copy(A).addScaledVector(d, .5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); w3S(p, c, ...b, r);
+      }
+      function w3Desk(x, pc) {
+        const g = w3Group(x, 0, -1.9);
+        w3B(g, 0x9a5b25, 0, .77, 0, 1.6, .06, .8);
+        w3B(g, 0x5a2d0c, -.75, .37, 0, .06, .74, .72); w3B(g, 0x5a2d0c, .2, .37, 0, .04, .74, .72);
+        w3B(g, 0x78350f, .48, .5, 0, .54, .48, .72); w3B(g, 0x5a2d0c, .75, .37, 0, .04, .74, .72);
+        for (const y of [.38, .62]) { w3B(g, 0x8a4a1c, .48, y, .365, .48, .2, .02); w3B(g, 0xd1d5db, .48, y, .385, .16, .025, .02); }
+        w3Solid(x - .8, x + .8, -2.45, -1.5);
+        if (!pc) return;
+        const m = w3Group(-.45, .8, -.05, g); m.rotation.y = .9;
+        w3B(m, 0x1f2937, 0, .02, 0, .26, .03, .18); w3C(m, 0x374151, 0, .13, -.02, .025, .2);
+        w3B(m, 0x111827, 0, .38, 0, .66, .42, .045);
+        const c = w3Canvas(256, 160), k = c.getContext('2d');
+        k.fillStyle = '#e0f2fe'; k.fillRect(0, 0, 256, 160); k.fillStyle = '#1d4ed8'; k.fillRect(0, 0, 256, 28);
+        k.fillStyle = '#fff'; k.font = 'bold 18px sans-serif'; k.fillText('SAP · IW31', 10, 20);
+        k.fillStyle = '#64748b'; for (let i = 0; i < 6; i++) { k.fillRect(12, 40 + i * 19, 60, 8); k.fillRect(84, 40 + i * 19, 150 - i * 12, 8); }
+        w3Plane(c, .61, .37, m).position.set(0, .38, .025);
+        const kb = w3Group(-.05, .81, .12, g); kb.rotation.y = 1.2;
+        w3B(kb, 0x374151, 0, 0, 0, .46, .025, .17);
+        for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) w3B(kb, 0xe5e7eb, -.2 + i * .044, .018, -.055 + j * .037, .035, .012, .028);
+        const mouse = w3S(g, 0x1f2937, .03, .815, -.2, .045); mouse.scale.set(1.2, .5, .8);
+        w3B(g, 0x111827, -.55, .24, -.1, .22, .46, .45); w3S(g, 0x22c55e, -.55, .4, .13, .015);
+      }
+      function w3Chair(x) {
+        const g = w3Group(x, 0, -1.9);
+        w3B(g, 0x334155, 0, .47, 0, .48, .09, .48); w3B(g, 0x334155, .25, .86, 0, .07, .52, .44);
+        w3B(g, 0x1f2937, .25, .57, 0, .05, .2, .08); w3C(g, 0x94a3b8, 0, .27, 0, .035, .34);
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * .4, px = Math.cos(a) * .3, pz = Math.sin(a) * .3;
+          w3Rod(g, 0x1f2937, [0, .11, 0], [px, .08, pz], .025); w3S(g, 0x0f172a, px, .05, pz, .05);
+        }
+      }
+      function w3Mug(x, y, z) {
+        const g = w3Group(x, y, z);
+        w3C(g, 0xf8fafc, 0, .06, 0, .05, .12); w3C(g, 0x6b3f1d, 0, .121, 0, .04, .004);
+        w3Mesh(new THREE.TorusGeometry(.035, .01, 8, 16), 0xf8fafc, .06, .06, 0, g);
+        return g;
+      }
+      function w3Printer(x) {
+        const g = w3Group(x, .8, -1.95);
+        w3B(g, 0x475569, 0, .14, 0, .6, .28, .48); w3B(g, 0xe2e8f0, 0, .32, -.02, .56, .09, .44);
+        w3B(g, 0x0f172a, -.06, .2, .245, .34, .035, .01); w3B(g, 0x38bdf8, .2, .375, .1, .1, .015, .08);
+        w3S(g, 0x22c55e, .23, .12, .245, .015); w3B(g, 0x334155, -.06, .1, .28, .4, .025, .12);
+        const paper = w3B(g, 0xffffff, -.06, .52, -.2, .34, .34, .012); paper.rotation.x = -.25;
+        return paper;
+      }
+      function w3Kettle(x) {
+        const g = w3Group(x, 0, -1.9);
+        w3B(g, 0x6e3b23, 0, .74, 0, .8, .07, .55);
+        for (const a of [-.35, .35]) for (const b of [-.22, .22]) w3B(g, 0x4a2a18, a, .35, b, .06, .7, .06);
+        w3C(g, 0x1f2937, 0, .8, 0, .16, .05);
+        const steel = [[0, 0], [.15, 0], [.165, .08], [.14, .24], [.1, .31], [0, .32]].map(p => new THREE.Vector2(...p));
+        w3Mesh(new THREE.LatheGeometry(steel, 24), 0xcbd5e1, 0, .82, 0, g);
+        w3S(g, 0x1f2937, 0, 1.16, 0, .035);
+        w3Rod(g, 0xcbd5e1, [-.12, .98, 0], [-.26, 1.13, 0], .03);
+        w3Mesh(new THREE.TorusGeometry(.1, .022, 10, 20, Math.PI), 0x1f2937, .14, .99, 0, g).rotation.z = -Math.PI / 2;
+        const lamp = w3S(g, 0x475569, 0, .8, .16, .02);
+        const steam = [0, 1, 2].map(() => w3Mesh(new THREE.SphereGeometry(.045, 10, 8), 0xffffff, -.28, 1.2, 0, g, { transparent: true, opacity: .4 }));
+        w3Solid(x - .4, x + .4, -2.45, -1.6);
+        return { lamp, steam };
+      }
+      function w3Cooler(x) {
+        const g = w3Group(x, 0, -1.95), water = { transparent: true, opacity: .6 };
+        w3C(g, 0x60a5fa, 0, .5, 0, .34, .96, .34, water);
+        w3C(g, 0x60a5fa, 0, 1.06, 0, .11, .18, .34, water);
+        for (const y of [.25, .75]) w3Mesh(new THREE.TorusGeometry(.345, .025, 8, 28), 0x3b82f6, 0, y, 0, g).rotation.x = Math.PI / 2;
+        w3C(g, 0x3b82f6, 0, 1.2, 0, .14, .1); w3C(g, 0xd1d5db, 0, 1.39, 0, .13, .28); w3C(g, 0x3b82f6, 0, 1.6, 0, .08, .15, .13);
+        w3Rod(g, 0x2563eb, [-.1, 1.42, 0], [-.3, 1.42, 0], .025); w3Rod(g, 0x2563eb, [-.3, 1.42, 0], [-.3, 1.32, 0], .025);
+        w3B(g, 0xf8fafc, 0, .6, .345, .36, .2, .01);
+        w3Solid(x - .35, x + .35, -2.45, -1.6);
+      }
+      // человек лицом вдоль +x; поза сидя или стоя
+      function w3Man(sit) {
+        const g = w3Group(0, 0, -1.9), skin = 0xf2c29f, robe = 0x4b5563, pants = 0x374151, hip = sit ? .58 : .9, legs = [];
+        for (const z of [-.12, .12]) {
+          const l = w3Group(0, hip, z, g), knee = sit ? [.42, 0, 0] : [0, -.42, 0], foot = sit ? [.46, -.48, 0] : [0, -.82, 0];
+          w3Rod(l, pants, [0, 0, 0], knee, .095); w3Rod(l, pants, knee, foot, .075);
+          w3B(l, 0x111827, foot[0] + .06, foot[1] - .03, 0, .27, .11, .15); legs.push(l);
+        }
+        const t = w3Group(0, hip, 0, g);
+        w3C(t, robe, 0, .34, 0, .22, .6, .18).scale.x = .7;
+        w3C(t, 0xdc2626, 0, .46, 0, .222, .07, .215).scale.x = .71;
+        w3C(t, pants, 0, .03, 0, .185, .09).scale.x = .72;
+        for (const z of [-.27, .27]) {
+          const elbow = sit ? [.14, .26, z] : [.02, .24, z], hand = sit ? [.46, .26, z * .7] : [.08, -.04, z];
+          w3Rod(t, robe, [0, .57, z * .85], elbow, .07); w3Rod(t, robe, elbow, hand, .058); w3S(t, skin, ...hand, .062);
+        }
+        w3C(t, skin, 0, .68, 0, .065, .1);
+        w3S(t, skin, 0, .86, 0, .17);
+        for (const z of [-.065, .065]) { w3S(t, 0xffffff, .148, .9, z, .032); w3S(t, 0x1f2937, .175, .9, z, .017); w3B(t, 0x6b4f3a, .16, .95, z, .02, .018, .07); w3S(t, skin, 0, .86, z * 2.6, .04); }
+        w3S(t, 0xe8a988, .175, .84, 0, .032); w3B(t, 0x6b4f3a, .165, .8, 0, .025, .028, .12); w3B(t, 0x9f5f4f, .155, .76, 0, .02, .014, .07);
+        w3Mesh(new THREE.SphereGeometry(.19, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0xf8fafc, 0, .94, 0, t);
+        w3C(t, 0xf8fafc, .02, .945, 0, .215, .025);
+        return { g, legs };
+      }
+      function w3Door(x) {
+        const g = w3Group(x, 0, WALL_Z + .06);
+        for (const s of [-.78, .78]) w3B(g, 0x451a03, s, 1.22, 0, .12, 2.44, .14);
+        w3B(g, 0x451a03, 0, 2.48, 0, 1.68, .12, .14); w3B(g, 0x8b5a2b, 0, 1.21, 0, 1.44, 2.42, .08);
+        for (const y of [.62, 1.75]) { w3B(g, 0x6e4420, 0, y, .045, 1, .8, .02); w3B(g, 0xa06a35, 0, y, .06, .84, .64, .02); }
+        w3S(g, 0xfbbf24, .55, 1.15, .14, .055); w3B(g, 0xfbbf24, .45, 1.15, .14, .2, .035, .035);
+      }
+      function w3MasterRoom() {
+        w3.bounds[2] = -.6; // не подходить вплотную: иначе не видно подсказку
+        w3Door(ROOM_EXIT_X / 50);
+        w3Desk(290 / 50, true); w3Chair(334 / 50 + .25); w3Desk(420 / 50, false); w3Desk(690 / 50, true); w3Chair(734 / 50 + .15);
+        const paper = w3Printer(420 / 50), kt = w3Kettle(KETTLE_X / 50);
+        w3Cooler(905 / 50);
+        const myMug = w3Mug(256 / 50 + .35, .8, -1.65), hisMug = w3Mug(690 / 50 + .15, .8, -1.65), sitting = w3Man(true), standing = w3Man(false);
+        w3Solid(734 / 50 - .2, 734 / 50 + .6, -2.45, -1.5);
+        w3.anim = () => {
+          const t = Date.now() / 1000, sit = master.state === 'sit', man = sit ? sitting : standing;
+          sitting.g.visible = sit; standing.g.visible = !sit;
+          man.g.position.x = master.x / 50 + (sit ? .15 : 0);
+          man.g.rotation.y = master.facing < 0 ? Math.PI : 0;
+          man.g.position.z = sit ? -1.9 : -1.6;
+          if (!sit) standing.legs.forEach((l, i) => l.rotation.z = master.state === 'pour' ? 0 : Math.sin(t * 9 + i * Math.PI) * .4);
+          paper.material.color.set(gameState.questStage === 2 ? 0xfef08a : 0xffffff);
+          myMug.visible = mug.where === 'desk'; hisMug.visible = sit;
+          const hot = kettle.state === 'heating' || kettle.state === 'done';
+          kt.lamp.material.color.set(kettle.state === 'heating' ? 0xf97316 : 0x475569);
+          kt.steam.forEach((p, i) => { const k = (t * .6 + i / 3) % 1; p.visible = hot; p.position.y = 1.16 + k * .4; p.scale.setScalar(.5 + k); });
+        };
+        w3.anim();
+      }
