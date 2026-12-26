@@ -142,6 +142,7 @@
       }
 
       function sendInspector(scene) {
+        if (scene === 'coke') return; // на рампе охраны труда нет
         const pool = SAFETY_PEOPLE.filter(p => !(scene === 'sbo_women' && !p.woman) && !(scene === 'sbo_men' && p.woman));
         const who = pool[Math.floor(Math.random() * pool.length)];
         const width = sceneWidth(scene);

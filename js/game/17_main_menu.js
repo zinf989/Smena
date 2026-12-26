@@ -92,7 +92,8 @@
       let skipClick = false;
       ui.btnAction.addEventListener('pointerdown', e => {
         skipClick = false;
-        if (canSprayNow()) { e.preventDefault(); skipClick = true; sprayHeldDown = true; startSpray(); }
+        if (gameState.scene === 'coke' && !activeDialogue) { e.preventDefault(); skipClick = true; cokeJump(); } // прыжок сразу, даже когда держишь стрелку
+        else if (canSprayNow()) { e.preventDefault(); skipClick = true; sprayHeldDown = true; startSpray(); }
         else if (canAttack()) { e.preventDefault(); skipClick = true; sprayHeldDown = true; attack(); }
       });
       ui.btnAction.addEventListener('contextmenu', e => e.preventDefault());

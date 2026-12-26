@@ -709,7 +709,7 @@
         updateZombies(dt);
         updateCoke(dt);
         const actionLabel = ui.btnAction.querySelector('span');
-        const actionText = canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
+        const actionText = gameState.scene === 'coke' ? 'Прыжок' : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
         if (actionLabel.textContent !== actionText) actionLabel.textContent = actionText;
         updateWeather(dt);
         updateVendingQueue(dt);
@@ -784,7 +784,8 @@
         const nearExt = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const dOff = gameState.drinkAnimTimer > 0 ? Math.sin((gameState.drinkAnimTimer / 28) * Math.PI) : 0;
         if (showPlayer) {
-        if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
+        if (gameState.scene === 'coke' && coke) drawCokeHero(groundY, dOff);
+        else if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
           facing: gameState.facing * spinFacing(), isPlayer: true, walkPhase: gameState.walkPhase,
           drinksCount: gameState.heldDrinks.length, drinkingOffset: dOff,
           playerOutfit: gameState.playerOutfit,
@@ -821,7 +822,7 @@
           drawNameTag(gameState.playerX, groundY - 96, 'Сидит', false, '[←/→] или [E] Встать');
         }
         ctx.restore();
-        if (outdoor) drawWeather(cw, ch, screenGround);
+        if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround);
         gameState.scene = realScene;
         drawKickCloseup(cw, ch, groundY, zoom);
         if (gameState.scene === 'coke') drawCokeHud(cw, ch);
