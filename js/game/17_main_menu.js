@@ -83,6 +83,7 @@
       mm('main-menu').addEventListener('keydown', e => e.stopPropagation());
       addEventListener('resize', mmFit);
       addEventListener('pagehide', mmSave);
+      mm('mm-open')?.remove(); // кнопка «Главное меню» в игровом меню не нужна
       mmFit(); mmShow();
 
       document.getElementById('ext-drop').addEventListener('click', e => { e.currentTarget.blur(); dropExtinguisher(); });
