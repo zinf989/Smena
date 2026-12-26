@@ -1,0 +1,429 @@
+      // --- КОКСОВЫЙ ЦЕХ: зомби на нижней дороге, прыжок через перила, смерть героини ---
+      const CZ_START_X = 1200;                 // старт героини: 10 м от ДСМ, у двери №47
+      const CZ_FIRST_DOOR = 4;                 // двери №49–46 (позади старта) не загораются
+      const CZ_FLOOR = -4.7;                   // высота дороги в 3D, метры
+      const CZ_SIDE_MIN = -1.2, CZ_SIDE_MAX = 12; // ширина дороги (вбок), метры
+      const CZ_DSM_SIDE = 5.2;                 // правый край ДСМ: правее неё не давит
+      const CZ_DROP_TIME = 0.7;
+      const CZ_MAX_DRAWN = 30;                 // сколько зомби максимум рисуется в 3D (для телефона)
+
+      // оружие в коксовом цеху внизу: кого достаём
+      function cokeAhead() {
+        if (!coke || !coke.down || coke.dead || !weapon) return [];
+        const w = WEAPONS[weapon], range = Math.max(w.range, 90) / 50;
+        const c = Math.cos(look3.yaw), n = Math.sin(look3.yaw);
+        const info = z => {
+          const dx = (z.x - gameState.playerX) / 50, ds = z.s - coke.side, dist = Math.hypot(dx, ds);
+          let ok = dist <= range;
+          if (coke3On) ok = ok && (dist < 1 || (c * dx - n * ds) / dist > (w.type === 'gun' ? 0.95 : 0.6));
+          else ok = ok && dx * gameState.facing > -0.3 && Math.abs(ds) < 2;
+          return { z, dist, ok };
+        };
+        return coke.zs.filter(z => z.hp > 0).map(info).filter(i => i.ok).sort((a, b) => a.dist - b.dist).map(i => i.z);
+      }
+
+      // кнопка действия / пробел / клик: наверху прыжок (второй раз в прыжке — через перила), внизу удар
+      function cokeAction() {
+        if (cokeBusy() || coke.dead || coke.drop) return;
+        if (coke.down) { if (weapon) attack(); else showToast('Возьмите оружие'); return; }
+        if (coke.fall) return;
+        if (coke.jump < 0) coke.jump = 0;
+        else if (coke.jump > 0.08) czDrop();
+      }
+
+      // высота героини: 0 — на рампе, 1 — на дороге
+      const czLevel = () => !coke ? 0 : coke.drop ? Math.min(1, coke.drop.t / CZ_DROP_TIME) ** 2 : coke.down ? 1 : 0;
+      const czArc = () => coke && coke.drop ? Math.sin(Math.PI * Math.min(1, coke.drop.t / CZ_DROP_TIME)) : 0;
+      function cokeG(groundY) { // линия ног героини в 2D
+        if (gameState.scene !== 'coke' || !coke) return groundY;
+        return groundY + czLevel() * (COKE_DROP + coke.side * 3) - czArc() * 60;
+      }
+
+      function czZombie(x, s, chase) {
+        const r = Math.random();
+        return { x, s, hp: ZOMBIE_HP, walk: r < 0.5, look: Math.random() < 0.35, way: Math.random() < 0.7 ? -1 : 1,
+          phase: Math.random() * 6, speed: 30 + Math.random() * 20, hx: 0, hs: 0, chase, zombie: true,
+          d: 0, vx: 0, vz: 0, air: 0, hit: 0, dead: 0, stun: 0, burn: 0, burnDps: 0, cd: 0, wind: 0 };
+      }
+      function czSpawnAll() {
+        coke.zs = []; coke.bits = []; coke.stains = [];
+        for (let x = 1400; x < COKE_WIDTH - 150; x += 35 + Math.random() * 50)
+          coke.zs.push(czZombie(x, CZ_SIDE_MIN + 0.5 + Math.random() * (CZ_SIDE_MAX - CZ_SIDE_MIN - 1), false));
+      }
+
+      function czDrop() {
+        if (!coke || coke.down || coke.drop || coke.dead || coke.fall) return;
+        let spot = gameState.playerX;
+        coke.pits.forEach(h => { if (Math.abs(spot - h.x) < PIT_W / 2 + 15) spot = h.x - PIT_W / 2 - 20; });
+        coke.spot = spot; coke.jump = -1;
+        coke.drop = { t: 0, from: coke.side, to: Math.max(2.8, coke.side) };
+      }
+      function czLand() {
+        coke.drop = null; coke.down = true; coke.downTime = 0; coke.wave = 2; coke.hit = 1;
+        if (!weapon) { coke.lent = hammerFrom === null && !owned.size; weapon = hammerFrom !== null || coke.lent ? 'hammer' : [...owned][0]; }
+      }
+
+      // раздавливание ДСМ: куски и красное пятно
+      function czSplat(z) {
+        coke.stains.push({ x: z.x, s: z.s, r: 0.7 + Math.random() * 0.5 });
+        if (coke.stains.length > 30) coke.stains.shift();
+        const colors = ['#4b5563', '#3f444c', '#86a873', '#dc2626', '#7f1d1d'];
+        for (let i = 0; i < 9; i++) coke.bits.push({ x: z.s, y: CZ_FLOOR + 0.3 + Math.random(), z: -z.x / 50,
+          vx: (Math.random() - 0.5) * 7, vy: 2 + Math.random() * 4, vz: -Math.random() * 6,
+          size: i === 0 ? 0.36 : 0.12 + Math.random() * 0.2, color: i === 0 ? '#dc2626' : colors[i % 5], t: 0 });
+        if (coke.bits.length > 90) coke.bits.splice(0, coke.bits.length - 90);
+      }
+
+      function czUpdateZombies(dt) {
+        const px = gameState.playerX, down = coke.down && !coke.dead;
+        if (down) {
+          coke.downTime += dt; coke.wave -= dt;
+          if (coke.wave <= 0) { // волны всё больше и чаще
+            coke.wave = Math.max(0.9, 3.5 - coke.downTime * 0.1);
+            const alive = coke.zs.filter(z => z.chase && z.hp > 0).length;
+            for (let i = 0, k = Math.min(45 - alive, 2 + Math.floor(coke.downTime / 5)); i < k; i++) {
+              const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 4;
+              const x = px + Math.cos(a) * r * 50;
+              const s = Math.max(CZ_SIDE_MIN, Math.min(CZ_SIDE_MAX, coke.side + Math.sin(a) * r));
+              if (x > coke.dsm + 100 && x < COKE_WIDTH - 50) coke.zs.push(czZombie(x, s, true));
+            }
+          }
+        }
+        coke.zs.forEach(z => {
+          if (coke.moving && z.s < CZ_DSM_SIDE && z.x < coke.dsm + 10 && z.x > coke.dsm - 560) { czSplat(z); z.gone = true; return; }
+          if (z.hp <= 0) { z.dead += dt; return; }
+          z.hit = Math.max(0, z.hit - dt);
+          if (z.burn > 0) { z.burn -= dt; damageZombie(z, z.burnDps * dt); }
+          z.x += z.vx * dt; z.vx *= Math.exp(-7 * dt);
+          z.air = Math.max(0, z.air + z.vz * dt);
+          z.vz = z.air > 0 ? z.vz - 900 * dt : Math.max(0, z.vz);
+          const dx = (px - z.x) / 50, ds = coke.side - z.s, dist = Math.hypot(dx, ds) || 0.01;
+          if (down && dist < 14 + coke.downTime * 2) z.chase = true;
+          if (z.air > 0 || Math.abs(z.vx) > 40) return;
+          if (z.stun > 0) { z.stun -= dt; return; }
+          if (coke.dead) { // сходятся к телу
+            if (coke.dead.kind !== 'zombie' || !coke.down) return;
+            const bx = coke.dead.p[1].z * -50, bs = coke.dead.p[1].x;
+            const ex = (bx - z.x) / 50, es = bs - z.s, e = Math.hypot(ex, es) || 0.01;
+            z.hx = ex / e; z.hs = es / e; z.chase = true; z.eat = e < 1.1;
+            if (!z.eat) { z.phase += dt * 8; z.x += z.hx * 110 * dt; z.s += z.hs * 2.2 * dt; }
+            else z.phase += dt * 10;
+            return;
+          }
+          if (z.chase && down) {
+            z.hx = dx / dist; z.hs = ds / dist;
+            z.cd = Math.max(0, z.cd - dt);
+            if (z.wind > 0) {
+              z.wind -= dt;
+              if (z.wind <= 0) {
+                z.cd = 1.2;
+                if (dist < 1.3 && coke.hit <= 0) { coke.hit = 1.3; if (--coke.lives <= 0) czDie('zombie'); }
+              }
+              return;
+            }
+            if (dist < 1.05 && !z.cd && !z.hit) { z.wind = 0.45; return; }
+            if (dist > 0.9) {
+              z.phase += dt * 8;
+              const go = Math.min(290, 90 + coke.downTime * 6) * (0.5 + 0.5 * Math.abs(Math.sin(z.phase))) * dt;
+              z.x += z.hx * go; z.s += z.hs * go / 50;
+            }
+            return;
+          }
+          if (z.walk) { // идёт вперёд, пошатываясь
+            z.phase += dt * 4;
+            z.x += z.way * z.speed * dt;
+            z.s = Math.max(CZ_SIDE_MIN, Math.min(CZ_SIDE_MAX, z.s + Math.sin(z.phase * 0.5) * 0.25 * dt));
+            if (z.x < 1350) z.way = 1; else if (z.x > COKE_WIDTH - 100) z.way = -1;
+            z.hx = z.way; z.hs = 0;
+          } else { z.phase += dt * 1.5; z.hx = z.way; z.hs = 0; }
+        });
+        coke.zs = coke.zs.filter(z => !z.gone && z.dead < 1.5);
+        coke.bits = coke.bits.filter(b => {
+          b.t += dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+          if (b.y < CZ_FLOOR + b.size / 2) { b.y = CZ_FLOOR + b.size / 2; b.vx *= 0.8; b.vz *= 0.8; b.vy = 0; }
+          return b.t < 6;
+        });
+      }
+
+      // --- смерть и регдолл. Точки: голова, грудь, таз, локоть/кисть Л и П, колено/стопа Л и П ---
+      const CZ_POSE = [[0, 1.68, 0], [0, 1.35, 0], [0, 0.85, 0],
+        [-0.34, 1.08, 0], [-0.4, 0.8, 0.05], [0.34, 1.08, 0], [0.4, 0.8, 0.05],
+        [-0.16, 0.45, 0.03], [-0.18, 0.06, 0], [0.16, 0.45, 0.03], [0.18, 0.06, 0]];
+      const CZ_BONES = [[0, 1], [1, 2], [1, 3], [3, 4], [1, 5], [5, 6], [2, 7], [7, 8], [2, 9], [9, 10]];
+      function czDie(kind) {
+        if (coke.dead) return;
+        const down = coke.down, gy = down ? CZ_FLOOR : 0;
+        const fx = coke3On ? -Math.sin(look3.yaw) : 0, fz = coke3On ? -Math.cos(look3.yaw) : -gameState.facing;
+        const p = CZ_POSE.map(([r, y, f]) => {
+          const x = coke.side - fz * r + fx * f, z = -gameState.playerX / 50 + fx * r + fz * f, py = gy + y;
+          return { x, y: py, z, ox: x, oy: py, oz: z };
+        });
+        const sticks = CZ_BONES.concat([[0, 2], [3, 5], [7, 9]]).map(([a, b]) => [a, b, Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y, p[a].z - p[b].z)]);
+        // толчок: грудь назад, колени вперёд — тело складывается и падает
+        [0, 1].forEach(i => { p[i].ox += fx * 0.035; p[i].oz += fz * 0.035; });
+        [7, 9].forEach(i => { p[i].ox -= fx * 0.03 + 0.008; p[i].oz -= fz * 0.03; });
+        coke.dead = { kind, t: 0, p, sticks, gy, fx, fz, x: gameState.playerX };
+        coke.moving = false;
+        coke.lives = 0; coke.jump = -1; coke.drop = null; coke.fall = null; coke.auto = false;
+        coke.fire.clear(); sprayHeldDown = false; firing = 0; swing = null; sawSound(false);
+        look3.pitch = -0.4;
+      }
+      function czDeathStep(dt) {
+        const d = coke.dead;
+        d.t += dt;
+        if (d.t < (d.kind === 'fire' ? 1.3 : 0.7)) return; // сначала отдаляется камера
+        const step = Math.min(dt, 1 / 30);
+        d.p.forEach(q => {
+          const vx = (q.x - q.ox) * 0.99, vy = (q.y - q.oy) * 0.99, vz = (q.z - q.oz) * 0.99;
+          q.ox = q.x; q.oy = q.y; q.oz = q.z;
+          q.x += vx; q.y += vy - 9.8 * step * step; q.z += vz;
+        });
+        for (let k = 0; k < 8; k++) {
+          d.sticks.forEach(([a, b, len]) => {
+            const A = d.p[a], B = d.p[b], x = B.x - A.x, y = B.y - A.y, z = B.z - A.z, l = Math.hypot(x, y, z) || 0.001, m = (l - len) / l * 0.5;
+            A.x += x * m; A.y += y * m; A.z += z * m; B.x -= x * m; B.y -= y * m; B.z -= z * m;
+          });
+          d.p.forEach(q => { if (q.y < d.gy + 0.1) { q.y = d.gy + 0.1; q.ox += (q.x - q.ox) * 0.3; q.oz += (q.z - q.oz) * 0.3; } });
+        }
+      }
+      function czRespawn() { // после зомби: на рампе, там где спрыгнула
+        const spot = coke.spot, dsm = coke.dsm, lent = coke.lent;
+        cokeReset();
+        if (lent) weapon = null;
+        gameState.playerX = coke.px = spot;
+        coke.dsm = Math.min(dsm, Math.max(DSM_START, spot - 500));
+      }
+
+      // весь «особый» ход: прыжок вниз, зомби, смерть. true — обычное обновление не нужно
+      function czUpdate(dt) {
+        gameState.depth = 0;
+        czUi();
+        if (coke.dead) {
+          gameState.playerX = coke.px = coke.dead.x;
+          czDeathStep(dt); czUpdateZombies(dt);
+          if (coke.dead.kind === 'zombie' && coke.dead.t > 6.5) czRespawn();
+          return true;
+        }
+        if (coke.drop) {
+          const d = coke.drop;
+          d.t += dt;
+          coke.side = d.from + (d.to - d.from) * Math.min(1, d.t / CZ_DROP_TIME);
+          gameState.playerX = coke.px;
+          if (d.t >= CZ_DROP_TIME) czLand();
+        }
+        return false;
+      }
+
+      // --- затемнение, кнопки и прицел ---
+      const czShade = document.createElement('div');
+      czShade.style.cssText = 'position:fixed;inset:0;z-index:19;pointer-events:none;display:none';
+      const czButton = document.createElement('button');
+      czButton.type = 'button';
+      czButton.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:45;margin-bottom:56px;display:none;padding:14px 24px;border-radius:14px;border:2px solid #facc15;background:#1e293b;color:#fde047;font:700 18px Inter,sans-serif';
+      const czCross = document.createElement('div');
+      czCross.textContent = '+';
+      czCross.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;display:none;pointer-events:none;color:#fff;font:28px monospace';
+      document.body.append(czShade, czButton, czCross);
+      czButton.addEventListener('click', () => {
+        czButton.blur();
+        if (!coke || !coke.dead) return;
+        if (coke.dead.kind === 'fire') cokeReset(); else czRespawn();
+      });
+      function czUi() {
+        const d = coke && gameState.scene === 'coke' && !mmOpen ? coke.dead : null;
+        const show = !!d && (d.kind === 'zombie' || d.t > 2.8);
+        const label = d && d.kind === 'fire' ? '↩ В начало уровня' : 'Пропустить ⏭';
+        if (czButton.textContent !== label) czButton.textContent = label;
+        if (show && czButton.style.display === 'none' && document.pointerLockElement) document.exitPointerLock();
+        czButton.style.display = show ? 'block' : 'none';
+        czShade.style.display = d && d.kind === 'zombie' ? 'block' : 'none';
+        if (d && d.kind === 'zombie') {
+          const k = Math.max(0, Math.min(1, (d.t - 2.5) / 3)), end = Math.max(0, Math.min(1, (d.t - 5) / 1.5));
+          czShade.style.background = 'radial-gradient(circle, rgba(140,0,0,' + (k * 0.55 + end * 0.45) + ') 20%, rgba(60,0,0,' + (k * 0.9 + end * 0.1) + ') 80%)';
+        }
+        czCross.style.display = coke && coke.down && !coke.dead && coke3On && gameState.scene === 'coke' && !mmOpen ? 'block' : 'none';
+      }
+      function czHide() { czButton.style.display = czShade.style.display = czCross.style.display = 'none'; }
+
+      // --- 2D ---
+      function czDraw2(g, front) {
+        if (!coke) return;
+        const floor = g + COKE_DROP, viewW = innerWidth * 820 / innerHeight;
+        const seen = x => x > cameraX - 80 && x < cameraX + viewW + 80; // рисуем только то, что в кадре
+        if (!front) coke.stains.forEach(s => {
+          if (!seen(s.x)) return;
+          ctx.fillStyle = 'rgba(127,10,10,.8)'; ctx.beginPath(); ctx.ellipse(s.x, floor + s.s * 3, s.r * 45, s.r * 9, 0, 0, Math.PI * 2); ctx.fill();
+        });
+        coke.zs.filter(z => (z.s > CZ_DSM_SIDE) === front && seen(z.x)).sort((a, b) => a.s - b.s).forEach(z => {
+          const dir = (z.hx || (z.look && gameState.playerX < z.x ? -1 : z.way)) < 0 ? -1 : 1;
+          const moving = z.walk || z.chase, a = Math.sin(z.phase * 1.3) * (moving ? 3 : 1);
+          ctx.save();
+          ctx.translate(z.x, floor + z.s * 3 - z.air + (z.eat ? 14 : 0));
+          ctx.rotate(dir * (z.hp <= 0 ? -Math.min(1, z.dead * 3) * 1.55 : z.eat ? 0.7 + Math.sin(z.phase) * 0.15 : moving ? 0.13 + Math.sin(z.phase) * 0.08 : Math.sin(z.phase) * 0.03));
+          ctx.globalAlpha = Math.max(0, Math.min(1, (1.5 - z.dead) * 2));
+          drawCharacter(0, 0, { facing: dir, walkPhase: moving ? z.phase || 0.1 : 0, helmetColor: '#dc2626', jacketColor: z.hit ? '#fecaca' : '#4b5563',
+            accentColor: '#dc2626', pantsColor: '#3f444c', mustache: false });
+          if (z.chase || z.wind > 0) {
+            ctx.fillStyle = '#4b5563'; ctx.fillRect(dir > 0 ? 2 : -24, -58 + a, 22, 6); ctx.fillRect(dir > 0 ? 0 : -20, -50 - a, 20, 6);
+            ctx.fillStyle = '#86a873'; ctx.fillRect(dir > 0 ? 24 : -30, -59 + a, 6, 8); ctx.fillRect(dir > 0 ? 20 : -26, -51 - a, 6, 8);
+          }
+          ctx.fillStyle = '#bef264'; ctx.fillRect(dir * 3 - 1, -80, 3, 3); ctx.fillRect(dir * 8 - 1, -80, 3, 3);
+          ctx.restore();
+        });
+        if (front) coke.bits.forEach(b => {
+          const x = -b.z * 50;
+          if (seen(x)) cokeRect(x - b.size * 25, floor - (b.y - CZ_FLOOR) * 52 + b.x * 3 - b.size * 25, b.size * 50, b.size * 50, b.color);
+        });
+      }
+      function czBody(d) { // цвета частей тела; после огня — обугленное
+        const burnt = d.kind === 'fire', c = (normal, black) => burnt ? black : normal;
+        return {
+          colors: ['#f8d5b8', '#4b5563', '#4b5563', '#f8d5b8', '#4b5563', '#f8d5b8', '#3f444c', '#111827', '#3f444c', '#111827'].map((v, i) => c(v, i % 2 ? '#171310' : '#221a15')),
+          widths: [0.14, 0.36, 0.15, 0.11, 0.15, 0.11, 0.19, 0.15, 0.19, 0.15],
+          head: c('#f8d5b8', '#1d1612'), hair: c('#c2410c', '#0f0b09'), helmet: c('#f8fafc', '#2a2724')
+        };
+      }
+      function czDrawBody2(groundY) {
+        const d = coke.dead, b = czBody(d), level = groundY + (coke.down ? COKE_DROP + coke.side * 3 : 0);
+        const at = i => [-d.p[i].z * 50, level - (d.p[i].y - d.gy) * 52];
+        CZ_BONES.forEach(([i, j], k) => { ctx.lineCap = 'round'; cokeLine(b.colors[k], b.widths[k] * 52, ...at(i), ...at(j)); });
+        const [x, y] = at(0);
+        const circle = (color, cx, cy, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); };
+        circle(b.hair, x - gameState.facing * 6, y + 2, 10); circle(b.head, x, y, 11); circle(b.helmet, x, y - 7, 10);
+        if (d.kind === 'fire') for (let i = 0; i < 8; i++) {
+          const q = d.p[i + 1], f = (Date.now() / 700 + i * 0.37) % 1;
+          circle('rgba(90,85,80,' + (0.5 * (1 - f)) + ')', -q.z * 50 + Math.sin(i * 5) * 6, level - (q.y - d.gy) * 52 - f * 55, 3 + f * 8);
+          if (i % 2) circle('#ea580c', -q.z * 50, level - (q.y - d.gy) * 52, 2);
+        }
+      }
+
+      // --- 3D ---
+      function czBuild3(v) {
+        const { T, scene, cam } = v, cube = new T.BoxGeometry(1, 1, 1), sph = new T.SphereGeometry(1, 10, 8), mats = {};
+        const mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c }));
+        const add = (geo, c, x, y, z, w, h, d, p) => { const m = new T.Mesh(geo, mat(c)); m.position.set(x, y, z); m.scale.set(w, h, d); p.add(m); return m; };
+        const box = (c, x, y, z, w, h, d, p = scene) => add(cube, c, x, y, z, w, h, d, p);
+        const ball = (c, x, y, z, w, h, d, p = scene) => add(sph, c, x, y, z, w, h, d, p);
+        const pool = Array.from({ length: CZ_MAX_DRAWN }, () => {
+          const g = new T.Group(), body = new T.Group(); g.add(body); scene.add(g); g.visible = false;
+          const shirt = box('#4b5563', 0, 1.1, 0, 0.34, 0.66, 0.56, body);
+          box('#f8fafc', 0, 0.98, 0, 0.36, 0.07, 0.58, body);
+          [-0.19, 0.19].forEach(z => box('#dc2626', 0, 1.29, z, 0.36, 0.3, 0.14, body));
+          const legs = [], arms = [];
+          [-1, 1].forEach(s => {
+            const leg = new T.Group(); leg.position.set(0, 0.76, s * 0.15); body.add(leg);
+            box('#3f444c', 0, -0.33, 0, 0.23, 0.66, 0.22, leg); box('#111827', 0.05, -0.7, 0, 0.34, 0.13, 0.24, leg);
+            const arm = new T.Group(); arm.position.set(0, 1.36, s * 0.37); body.add(arm);
+            box('#4b5563', 0, -0.25, 0, 0.17, 0.5, 0.15, arm); ball('#86a873', 0, -0.55, 0, 0.08, 0.1, 0.08, arm);
+            legs.push(leg); arms.push(arm);
+          });
+          const head = new T.Group(); head.position.set(0, 1.64, 0); body.add(head);
+          ball('#86a873', 0, 0, 0, 0.21, 0.23, 0.2, head);
+          ball('#dc2626', 0, 0.17, 0, 0.25, 0.15, 0.25, head); box('#dc2626', 0.05, 0.14, 0, 0.52, 0.05, 0.48, head);
+          [-0.08, 0.08].forEach(z => ball('#bef264', 0.2, 0.02, z, 0.03, 0.035, 0.035, head));
+          return { g, body, shirt, legs, arms, head };
+        });
+        // дорога: широкий пол, забор справа, пятна и куски
+        box('#4a4540', 9, -4.8, -(COKE_WIDTH / 100), 22, 0.19, COKE_WIDTH / 50 + 20);
+        box('#57504a', 13.2, -3.9, -(COKE_WIDTH / 100), 0.3, 1.8, COKE_WIDTH / 50 + 20);
+        const disc = new T.CircleGeometry(1, 14), blood = new T.MeshBasicMaterial({ color: '#7f0a0a' });
+        const stains = Array.from({ length: 30 }, () => { const m = new T.Mesh(disc, blood); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; });
+        const bits = Array.from({ length: 90 }, () => { const m = box('#7f1d1d', 0, 0, 0, 0.1, 0.1, 0.1); m.visible = false; return m; });
+        // тело героини для смерти
+        const limbs = CZ_BONES.map(() => box('#222222', 0, 0, 0, 0.1, 0.1, 0.1));
+        const head = [ball('#000000', 0, 0, 0, 0.16, 0.18, 0.16), ball('#000000', 0, 0, 0, 0.17, 0.2, 0.17), ball('#000000', 0, 0, 0, 0.2, 0.12, 0.2)];
+        scene.add(cam);
+        const hand = new T.Group(); cam.add(hand);
+        return { pool, stains, bits, limbs, head, hand, held: null, box, ball, mat, frustum: new T.Frustum(), pm: new T.Matrix4(), sphere: new T.Sphere(new T.Vector3(), 1.2), up: new T.Vector3() };
+      }
+      function czWeaponModel(k, name) { // оружие в руке от первого лица
+        const g = k.hand;
+        while (g.children.length) g.remove(g.children[0]);
+        const b = (c, x, y, z, w, h, d) => k.box(c, x, y, z, w, h, d, g);
+        if (name === 'hammer' || name === 'wrench' || name === 'sledge') {
+          const long = name === 'sledge' ? 0.65 : 0.45;
+          b(name === 'wrench' ? '#9aa4a8' : '#8a5a36', 0, 0, 0, 0.05, long, 0.05);
+          b('#9aa4a8', 0, long / 2, 0, name === 'sledge' ? 0.3 : 0.18, name === 'sledge' ? 0.18 : 0.1, 0.1);
+        } else if (name === 'shotgun') {
+          [-0.035, 0.035].forEach(x => b('#252b30', x, 0.02, -0.25, 0.06, 0.06, 0.7));
+          b('#7c4a21', 0, -0.06, 0.15, 0.13, 0.11, 0.35);
+        } else if (name) {
+          b(name === 'flamer' ? '#b91c1c' : '#d97706', 0, -0.05, 0, 0.18, 0.18, 0.4);
+          b('#334155', 0, 0, -0.35, 0.07, 0.07, 0.4);
+          if (name === 'grinder') b('#cbd5e1', 0, 0, -0.55, 0.02, 0.3, 0.3);
+        }
+        b('#f8d5b8', 0, -0.16, 0.05, 0.11, 0.11, 0.14);
+      }
+      function czDraw3(v) {
+        const k = v.cz || (v.cz = czBuild3(v)), { T, cam } = v, d = coke.dead;
+        if (d) { // камера отдаляется, крутится вокруг тела
+          const q = Math.min(1, d.t / (d.kind === 'fire' ? 1.2 : 0.7)), e = q * q * (3 - 2 * q);
+          const tx = d.p[2].x, ty = d.p[2].y + 0.2, tz = d.p[2].z, dist = 0.2 + e * 3.8;
+          const c = Math.cos(look3.pitch), x = tx + Math.sin(look3.yaw) * c * dist, z = tz + Math.cos(look3.yaw) * c * dist;
+          cam.position.set(Math.max(-1.5, x), Math.max(d.gy + 0.35, ty - Math.sin(look3.pitch) * dist), z);
+          cam.lookAt(tx, ty, tz);
+        }
+        const b = d && czBody(d);
+        k.limbs.forEach((m, i) => {
+          m.visible = !!d;
+          if (!d) return;
+          const [a, c] = CZ_BONES[i], A = d.p[a], B = d.p[c];
+          m.material = k.mat(b.colors[i]);
+          m.position.set((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+          m.lookAt(B.x, B.y, B.z);
+          m.scale.set(b.widths[i], b.widths[i], Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) + 0.05);
+        });
+        k.head.forEach((m, i) => {
+          m.visible = !!d;
+          if (!d) return;
+          const h = d.p[0], n = d.p[1], ux = (h.x - n.x) * 0.45, uy = (h.y - n.y) * 0.45, uz = (h.z - n.z) * 0.45, q = [0, -0.3, 1][i];
+          m.material = k.mat([b.head, b.hair, b.helmet][i]);
+          m.position.set(h.x + ux * q - (i === 1 ? d.fx * 0.07 : 0), h.y + uy * q, h.z + uz * q - (i === 1 ? d.fz * 0.07 : 0));
+        });
+
+        // рисуем только зомби, которых видит камера
+        cam.updateMatrixWorld();
+        k.frustum.setFromProjectionMatrix(k.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        const seen = [];
+        coke.zs.forEach(z => {
+          const dx = z.s - cam.position.x, dz = -z.x / 50 - cam.position.z, dist = dx * dx + dz * dz;
+          if (dist > 45 * 45) return;
+          k.sphere.center.set(z.s, CZ_FLOOR + 1, -z.x / 50);
+          if (k.frustum.intersectsSphere(k.sphere)) seen.push({ z, dist });
+        });
+        seen.sort((a, b) => a.dist - b.dist);
+        k.pool.forEach((m, i) => {
+          const z = seen[i] && seen[i].z;
+          m.g.visible = !!z;
+          if (!z) return;
+          const moving = z.walk || z.chase;
+          m.g.position.set(z.s, CZ_FLOOR + z.air / 50, -z.x / 50);
+          const yaw = Math.atan2(z.hx, z.hs); // (вбок, вперёд) → поворот модели
+          m.g.rotation.y = yaw;
+          const toHero = Math.atan2(gameState.playerX / 50 - z.x / 50, coke.side - z.s) - yaw;
+          m.head.rotation.y = z.look && !z.chase ? Math.max(-1.3, Math.min(1.3, Math.atan2(Math.sin(toHero), Math.cos(toHero)))) : 0;
+          m.body.rotation.z = z.hp <= 0 ? Math.min(1, z.dead * 3) * 1.5 : z.eat ? -0.9 - Math.sin(z.phase) * 0.15 : moving ? -0.13 - Math.sin(z.phase) * 0.07 : 0;
+          m.body.rotation.x = moving ? Math.sin(z.phase * 0.5) * 0.09 : Math.sin(z.phase) * 0.035;
+          const step = moving && !z.eat ? Math.sin(z.phase) * 0.45 : 0;
+          m.legs[0].rotation.z = step; m.legs[1].rotation.z = -step * 0.4;
+          m.arms.forEach((a, j) => a.rotation.z = z.wind > 0 ? 2.6 : z.chase ? 1.5 + Math.sin(z.phase * 1.3 + j * 3) * 0.15 : Math.sin(z.phase + j * 3) * 0.08);
+          m.shirt.material = k.mat(z.hit ? '#fecaca' : z.burn > 0 ? '#f97316' : '#4b5563');
+        });
+        k.stains.forEach((m, i) => {
+          const s = coke.stains[i];
+          m.visible = !!s;
+          if (s) { m.position.set(s.s, CZ_FLOOR + 0.02 + i * 0.0005, -s.x / 50); m.scale.setScalar(s.r); }
+        });
+        k.bits.forEach((m, i) => {
+          const q = coke.bits[i];
+          m.visible = !!q;
+          if (q) { m.material = k.mat(q.color); m.position.set(q.x, q.y, q.z); m.scale.setScalar(q.size); m.rotation.set(q.y * 3, q.x * 3, 0); }
+        });
+
+        const name = coke.down && !d ? weapon : null;
+        if (name !== k.held) { k.held = name; czWeaponModel(k, name); }
+        k.hand.visible = !!name;
+        const p = swing ? Math.sin(Math.min(1, swing.t / swing.dur) * Math.PI) : 0;
+        k.hand.position.set(Math.min(0.38, 0.22 * cam.aspect), -0.28, -0.6 + (flash > 0 ? 0.12 : 0));
+        k.hand.rotation.set(-p * 1.5 - (reload ? 0.6 : 0), 0, p * 0.6);
+      }

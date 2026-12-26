@@ -154,6 +154,7 @@
         return b3Active ? Math.max(w / 2 - 900, Math.min(w / 2 + 900, x)) : Math.max(30, Math.min(w - 30, x));
       }
       function zombiesAhead() {
+        if (gameState.scene === 'coke') return cokeAhead();
         if (b3Active) {
           const w = WEAPONS[weapon], aim = lock ? angleTo(lock) : gameState.heading || 0, cone = w && w.type === 'gun' ? .35 : 1;
           const exact = !touch && w && w.type === 'gun', onSight = z => { const y = 1.65 + Math.tan(pitch) * distTo(z) / 50; return angleGap(angleTo(z), aim) < Math.atan2(28, distTo(z)) && y > -.1 && y < 2.2; };

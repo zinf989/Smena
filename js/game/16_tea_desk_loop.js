@@ -709,7 +709,7 @@
         updateZombies(dt);
         updateCoke(dt);
         const actionLabel = ui.btnAction.querySelector('span');
-        const actionText = gameState.scene === 'coke' ? 'Прыжок' : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
+        const actionText = gameState.scene === 'coke' ? (coke && coke.down ? 'Удар' : 'Прыжок') : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
         if (actionLabel.textContent !== actionText) actionLabel.textContent = actionText;
         updateWeather(dt);
         updateVendingQueue(dt);
@@ -754,7 +754,7 @@
         cameraX += (targetCamX - cameraX) * 0.14;
 
         const outdoor = gameState.scene === 'yard' || gameState.scene === 'checkpoint_street';
-        const screenGround = outdoor ? ch * .78 : gameState.scene === 'coke' ? ch * .67 : groundY;
+        const screenGround = outdoor ? ch * .78 : gameState.scene === 'coke' ? ch * (.67 - .17 * czLevel()) : groundY;
         const viewTop = groundY - screenGround / zoom, viewBottom = viewTop + ch / zoom;
         ctx.clearRect(0, 0, cw, ch);
         ctx.save(); ctx.translate(0, screenGround - groundY * zoom); ctx.scale(zoom, zoom); ctx.translate(-cameraX, 0);
@@ -792,7 +792,7 @@
           isCrouched: gameState.isSitting
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
-        drawHeldHammer(groundY);
+        if (!(coke && coke.dead)) drawHeldHammer(cokeG(groundY));
         if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawExtinguisherFront(groundY);
         if (mug.where === 'hand' && !seat) drawSmallMug(gameState.playerX + gameState.facing * 16, groundY - 34, mug.fill, mug.steam);
