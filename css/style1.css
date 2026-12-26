@@ -40,7 +40,7 @@
       border: 2px solid rgba(148,163,184,0.6);
       box-shadow: 0 4px 12px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
     }
-    .game-ctrl-btn:active {
+    .game-ctrl-btn:active, .game-ctrl-btn.is-held {
       transform: scale(0.94);
       background: linear-gradient(180deg, rgba(245,158,11,0.95), rgba(217,119,6,0.95));
       border-color: #fef08a;

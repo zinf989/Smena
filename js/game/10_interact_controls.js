@@ -395,8 +395,8 @@
         if (e.code === 'ArrowRight' || e.code === 'KeyD') gameState.isMovingRight = false;
       });
       function bindHoldBtn(btn, key) {
-        const on = e => { e.preventDefault(); gameState[key] = true; };
-        const off = e => { e.preventDefault(); gameState[key] = false; };
+        const on = e => { e.preventDefault(); gameState[key] = true; btn.classList.add('is-held'); };
+        const off = e => { e.preventDefault(); gameState[key] = false; btn.classList.remove('is-held'); };
         btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off); btn.addEventListener('mouseleave', off);
         btn.addEventListener('touchstart', on, { passive: false }); btn.addEventListener('touchend', off, { passive: false });
         btn.addEventListener('touchcancel', off, { passive: false });
