@@ -40,7 +40,7 @@
       function cokeReset() {
         // fire — только сейчас активные двери
         coke = { fire: new Map(), next: 1, dsm: DSM_START, moving: false, hit: 0, crush: 0, burn: 0, lives: 3, time: 0, cool: new Map(),
-          auto: false, jump: -1, fall: null, run: 0, moved: false, px: 880,
+          auto: false, jump: -1, fall: null, run: 0, moved: false, px: 880, side: 0,
           pits: COKE_PITS.map(([x, shaky]) => ({ x, shaky: !!shaky, t: -1, open: !shaky })) };
         gameState.playerX = 880; gameState.facing = 1; cameraX = 0;
       }
@@ -113,13 +113,16 @@
           coke.px = gameState.playerX;
           return;
         }
-        if (coke.auto && gameState.isMovingLeft) coke.auto = false;
-        if (coke.auto) {
-          gameState.facing = 1;
-          if (!gameState.isMovingRight) gameState.playerX += RUN_SPEED * dt;
-          if (gameState.playerX >= COKE_WIDTH - 46) { gameState.playerX = COKE_WIDTH - 46; coke.auto = false; }
+        const oldSide = coke.side;
+        if (coke3On) cokeMove3(dt); else {
+          if (coke.auto && gameState.isMovingLeft) coke.auto = false;
+          if (coke.auto) {
+            gameState.facing = 1;
+            if (!gameState.isMovingRight) gameState.playerX += RUN_SPEED * dt;
+            if (gameState.playerX >= COKE_WIDTH - 46) { gameState.playerX = COKE_WIDTH - 46; coke.auto = false; }
+          }
         }
-        coke.moved = Math.abs(gameState.playerX - coke.px) > 1;
+        coke.moved = Math.abs(gameState.playerX - coke.px) > 1 || Math.abs(coke.side - oldSide) > 0.02;
         if (coke.moved) coke.run += dt * 13;
         gameState.playerX = Math.max(gameState.playerX, coke.dsm + 30); // сквозь ДСМ не пройти
         coke.px = gameState.playerX;
@@ -407,7 +410,42 @@
 
       // --- 3D-ВИД ОТ ПЕРВОГО ЛИЦА (кнопка 4). Игра та же, что и в 2D: здесь только картинка ---
       let coke3 = null, coke3On = false, coke3Fail = false;
-      const look3 = { yaw: 0, pitch: 0, body: 0, id: null, x: 0, y: 0 };
+      const look3 = { yaw: 0, pitch: 0, id: null, x: 0, y: 0 };
+      const keys3 = new Set(), stick3 = { x: 0, y: 0, id: null }, touch3 = matchMedia('(pointer: coarse)').matches;
+      addEventListener('keydown', e => keys3.add(e.code));
+      addEventListener('keyup', e => keys3.delete(e.code));
+      addEventListener('blur', () => keys3.clear());
+      // фиксированный стик для телефона
+      const stickBase = document.createElement('div'), stickKnob = document.createElement('div');
+      stickBase.style.cssText = 'position:fixed;left:max(18px,env(safe-area-inset-left));bottom:16px;width:132px;height:132px;border-radius:50%;z-index:20;display:none;touch-action:none;background:rgba(15,23,42,.55);border:2px solid rgba(250,204,21,.7)';
+      stickKnob.style.cssText = 'position:absolute;left:38px;top:38px;width:52px;height:52px;border-radius:50%;background:#facc15;pointer-events:none';
+      stickBase.appendChild(stickKnob); document.body.appendChild(stickBase);
+      function moveStick(x, y) {
+        const d = Math.max(1, Math.hypot(x, y));
+        stick3.x = x / d; stick3.y = y / d;
+        stickKnob.style.transform = 'translate(' + stick3.x * 40 + 'px,' + stick3.y * 40 + 'px)';
+      }
+      const stickAt = e => { const r = stickBase.getBoundingClientRect(); moveStick((e.clientX - r.left - r.width / 2) / 40, (e.clientY - r.top - r.height / 2) / 40); };
+      stickBase.addEventListener('pointerdown', e => { e.preventDefault(); stick3.id = e.pointerId; stickBase.setPointerCapture(e.pointerId); stickAt(e); });
+      stickBase.addEventListener('pointermove', e => { if (e.pointerId === stick3.id) stickAt(e); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => stickBase.addEventListener(n, e => { if (e.pointerId === stick3.id) { stick3.id = null; moveStick(0, 0); } }));
+      stickBase.addEventListener('contextmenu', e => e.preventDefault());
+
+      // ходьба в 3D: вперёд — туда, куда смотришь; можно ходить и по ширине рампы
+      function cokeMove3(dt) {
+        gameState.playerX = coke.px; // стрелки 2D здесь не действуют
+        const key = (a, b) => keys3.has(a) || keys3.has(b) ? 1 : 0;
+        let fwd = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') - stick3.y;
+        let side = key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + stick3.x;
+        const d = Math.max(1, Math.hypot(fwd, side)); fwd /= d; side /= d;
+        if (coke.auto && fwd < -0.5) coke.auto = false;
+        const c = Math.cos(look3.yaw), n = Math.sin(look3.yaw), step = RUN_SPEED * dt;
+        const along = coke.auto ? 1 : c * fwd + n * side, across = coke.auto ? c * side : c * side - n * fwd;
+        gameState.playerX = Math.min(COKE_WIDTH - 46, gameState.playerX + along * step);
+        coke.side = Math.max(-1.4, Math.min(1.35, coke.side + across * step / 50));
+        if (Math.abs(along) > 0.1) gameState.facing = along < 0 ? -1 : 1;
+        if (gameState.playerX >= COKE_WIDTH - 46) coke.auto = false;
+      }
       const view3Button = document.createElement('button');
       view3Button.type = 'button';
       view3Button.style.cssText = dsmButton.style.cssText;
@@ -416,7 +454,12 @@
       const hud3 = document.createElement('div');
       hud3.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:20;display:none;pointer-events:none;text-align:center;font:700 16px Inter,sans-serif;color:#fde047;text-shadow:0 1px 3px #000;white-space:pre';
       document.body.appendChild(hud3);
-      function toggleView3() { if (!cokeBusy() && !coke3Fail) { coke3On = !coke3On; look3.yaw = look3.pitch = 0; } }
+      function toggleView3() {
+        if (cokeBusy() || coke3Fail) return;
+        coke3On = !coke3On; keys3.clear(); moveStick(0, 0);
+        gameState.isMovingLeft = gameState.isMovingRight = false;
+        look3.yaw = gameState.facing < 0 ? Math.PI : 0; look3.pitch = 0;
+      }
       view3Button.addEventListener('pointerdown', e => { e.preventDefault(); toggleView3(); });
       addEventListener('keydown', e => { if (!e.repeat && (e.code === 'Digit4' || e.code === 'Numpad4')) toggleView3(); });
       const clamp3 = (v, m) => Math.max(-m, Math.min(m, v));
@@ -426,14 +469,18 @@
         el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;touch-action:none';
         document.getElementById('gameCanvas').after(el);
         r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-        // телефон: ведём пальцем; мышь: вид следует за курсором
-        el.addEventListener('pointerdown', e => { look3.id = e.pointerId; look3.x = e.clientX; look3.y = e.clientY; });
+        // телефон: ведём пальцем; ПК: клик захватывает мышь (Esc — отпустить)
+        el.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse') { try { el.requestPointerLock()?.catch(() => {}); } catch (err) {} return; }
+          look3.id = e.pointerId; look3.x = e.clientX; look3.y = e.clientY;
+        });
         el.addEventListener('pointermove', e => {
           if (e.pointerType === 'mouse') {
-            look3.yaw = (0.5 - e.clientX / innerWidth) * 3.6; look3.pitch = (0.5 - e.clientY / innerHeight) * 1.4;
+            if (document.pointerLockElement !== el && !e.buttons) return;
+            look3.yaw -= e.movementX * 0.003; look3.pitch = clamp3(look3.pitch - e.movementY * 0.003, 1.2);
           } else if (e.pointerId === look3.id) {
-            look3.yaw = clamp3(look3.yaw + (e.clientX - look3.x) * 0.008, 2.6);
-            look3.pitch = clamp3(look3.pitch + (e.clientY - look3.y) * 0.005, 0.8);
+            look3.yaw += (e.clientX - look3.x) * 0.008;
+            look3.pitch = clamp3(look3.pitch + (e.clientY - look3.y) * 0.005, 1.2);
             look3.x = e.clientX; look3.y = e.clientY;
           }
         });
@@ -524,10 +571,8 @@
           y = 1.7 - 3.2 * down * down * (1 - up); tilt = 1.1 * down * Math.max(0, 1 - up * 2);
         } else if (coke.jump >= 0) { const j = coke.jump / JUMP_TIME; y += 4.4 * j * (1 - j); }
         else if (coke.moved) y += Math.abs(Math.sin(coke.run)) * 0.1;
-        let turn = (gameState.facing < 0 && !f ? Math.PI : 0) - look3.body;
-        look3.body += turn * 0.15;
-        cam.position.set(0, y, -gameState.playerX / 50);
-        cam.rotation.set(clamp3(look3.pitch + tilt, 1.4), look3.body + look3.yaw, 0, 'YXZ');
+        cam.position.set(coke.side, y, -gameState.playerX / 50);
+        cam.rotation.set(clamp3(look3.pitch + tilt, 1.4), look3.yaw, 0, 'YXZ');
 
         doors.forEach((d, i) => {
           const s = coke.fire.get(i), warn = s && s.t < s.warn, on = s && s.t >= s.warn;
@@ -591,6 +636,13 @@
           } catch (e) { console.warn(e); coke3Fail = true; coke3On = show = false; showToast('3D не запустилось на этом устройстве'); }
         }
         if (coke3 && !show) coke3.el.style.display = 'none';
+        if (document.pointerLockElement && coke3 && document.pointerLockElement === coke3.el && (!show || gameState.modalOpen || activeDialogue)) document.exitPointerLock();
+        if (show !== coke3Frame.shown) { // в 3D вместо стрелок — стик
+          coke3Frame.shown = show;
+          ui.btnLeft.style.visibility = ui.btnRight.style.visibility = show ? 'hidden' : '';
+          if (!show) moveStick(0, 0);
+        }
+        stickBase.style.display = show && touch3 && !gameState.modalOpen && !activeDialogue ? 'block' : 'none';
         hud3.style.display = show ? 'block' : 'none';
       }
       requestAnimationFrame(coke3Frame);
