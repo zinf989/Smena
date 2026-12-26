@@ -81,7 +81,7 @@
         const z = zombiesAhead()[0];
         shells--; ammo.shotgun--; hammerWait = WEAPONS.shotgun.cd; flash = .09; gunSound('shot');
         if (z) {
-          const dist = Math.hypot(z.x - gameState.playerX, (z.d || 0) - (gameState.depth || 0));
+          const dist = Math.abs(z.x - gameState.playerX);
           damageZombie(z, WEAPONS.shotgun.dmg * (1 - .6 * dist / 420));
           z.hit = .3; z.vx = (z.x >= gameState.playerX ? 1 : -1) * 260;
         }
@@ -141,29 +141,17 @@
           let x = px + side * (220 + Math.random() * 200);
           if (x < 40 || x > w - 40) x = px - side * (220 + Math.random() * 200);
           zombies.push({ scene: gameState.scene, x: Math.max(40, Math.min(w - 40, x)), hp: ZOMBIE_HP, woman: Math.random() < 0.5,
-            speed: 78 + Math.random() * 20, vx: 0, vz: 0, air: 0, phase: Math.random() * 6, d: (Math.random() - .5) * 1400, dir: 1, hit: 0, dead: 0, stun: 0, burn: 0, burnDps: 0, zombie: true });
+            speed: 78 + Math.random() * 20, vx: 0, vz: 0, air: 0, phase: Math.random() * 6, dir: 1, hit: 0, dead: 0, stun: 0, burn: 0, burnDps: 0, zombie: true });
         }
       }
 
-      let b3Active = false, lock = null, w3Active = false;
-      const angleTo = z => Math.atan2((z.d || 0) - (gameState.depth || 0), z.x - gameState.playerX);
-      const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-      const distTo = z => Math.hypot(z.x - gameState.playerX, (z.d || 0) - (gameState.depth || 0));
       function arenaX(z, x) {
-        const w = sceneWidth(z.scene);
-        return b3Active ? Math.max(w / 2 - 900, Math.min(w / 2 + 900, x)) : Math.max(30, Math.min(w - 30, x));
+        return Math.max(30, Math.min(sceneWidth(z.scene) - 30, x));
       }
       function zombiesAhead() {
-        if (gameState.scene === 'coke') return cokeAhead();
-        if (b3Active) {
-          const w = WEAPONS[weapon], aim = lock ? angleTo(lock) : gameState.heading || 0, cone = w && w.type === 'gun' ? .35 : 1;
-          const exact = !touch && w && w.type === 'gun', onSight = z => { const y = 1.65 + Math.tan(pitch) * distTo(z) / 50; return angleGap(angleTo(z), aim) < Math.atan2(28, distTo(z)) && y > -.1 && y < 2.2; };
-          return zombies.filter(z => z.scene === gameState.scene && z.hp > 0 && distTo(z) <= (w ? w.range : 0) && (exact ? onSight(z) : distTo(z) < 36 || angleGap(angleTo(z), aim) < cone))
-            .sort((a, b) => (b === lock) - (a === lock) || distTo(a) - distTo(b));
-        }
         const range = weapon ? WEAPONS[weapon].range : 0;
         const d = z => (z.x - gameState.playerX) * gameState.facing;
-        return zombies.filter(z => z.scene === gameState.scene && z.hp > 0 && d(z) > -10 && d(z) <= range && Math.abs((z.d || 0) - (gameState.depth || 0)) <= 45).sort((a, b) => d(a) - d(b));
+        return zombies.filter(z => z.scene === gameState.scene && z.hp > 0 && d(z) > -10 && d(z) <= range).sort((a, b) => d(a) - d(b));
       }
       const zombieInRange = () => zombiesAhead()[0];
 
@@ -383,17 +371,12 @@
           }
           const d = gameState.playerX - z.x;
           z.dir = d >= 0 ? 1 : -1;
-          const dd = (gameState.depth || 0) - (z.d || 0), dist = Math.hypot(d, dd);
-          if (b3Active) {
-            if (z.wind > 0) { z.wind -= dt; if (z.wind <= 0) { if (dist < 60) hurt(10); z.cd = 1.2; } return; }
-            z.cd = Math.max(0, (z.cd || 0) - dt);
-            if (dist <= 45 && !z.cd && !z.hit) { z.wind = .55; return; }
-          }
+          const dist = Math.abs(d);
           if (dist > 34 && !z.hit) {
             // рывками, приволакивая ногу
             z.phase += dt * 8;
             const go = z.speed * (0.35 + Math.abs(Math.sin(z.phase))) * dt;
-            z.x += d / dist * go; z.d = (z.d || 0) + dd / dist * go;
+            z.x += d / dist * go;
           }
         });
         zombies = zombies.filter(z => z.dead < 1.5);

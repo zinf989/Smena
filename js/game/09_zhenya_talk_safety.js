@@ -142,7 +142,6 @@
       }
 
       function sendInspector(scene) {
-        if (scene === 'coke') return; // на рампе охраны труда нет
         const pool = SAFETY_PEOPLE.filter(p => !(scene === 'sbo_women' && !p.woman) && !(scene === 'sbo_men' && p.woman));
         const who = pool[Math.floor(Math.random() * pool.length)];
         const width = sceneWidth(scene);
@@ -257,8 +256,7 @@
         const teleportTo = gameState.scene.startsWith('checkpoint') ? 'Территория завода' : 'Перед проходной';
         document.getElementById('menu-body').innerHTML =
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
-          btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' +
-          btn('🔥 Коксовый цех', 'coke') + '</div>' +
+          btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' + '</div>' +
           btn('👥 Расположение', 'page', 'disp') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
@@ -288,16 +286,10 @@
         if (act === 'close') closeMenu();
         else if (act === 'teleport') {
           closeMenu();
-          if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering || b3Active) return;
+          if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
           standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
           if (gameState.scene.startsWith('checkpoint')) switchScene('yard', 1850);
           else switchScene('checkpoint_street', 230);
-        }
-        else if (act === 'coke') {
-          closeMenu();
-          if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering || b3Active) return;
-          standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
-          if (gameState.scene === 'coke') cokeReset(); else switchScene('coke', 300);
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }
         else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); }
@@ -329,6 +321,7 @@
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
         const previousScene = gameState.scene;
+        gameState.jdcInfected = false;
         gameState.scene = 'room_econ'; gameState.questStage = 0; gameState.playerX = 600; turnstileOpenUntil = 0; resetBus(); resetExtinguishers(); updateExtUI();
         gameState.playerOutfit = 'work'; gameState.isPlayerShowering = false; gameState.isSitting = false;
         gameState.hasBossSignature = false; gameState.hasPrintedSheets = false;

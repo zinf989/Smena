@@ -304,7 +304,7 @@
       let watching = false, watchLast = null;
       const WATCH_SEC = 10;
 
-      const freeToWatch = () => !activeDialogue && !gameState.modalOpen && !isTransitioning && !escort && !b3Active &&
+      const freeToWatch = () => !activeDialogue && !gameState.modalOpen && !isTransitioning && !escort &&
         !gameState.isPlayerChanging && !gameState.isPlayerShowering && ui.vendingModal.classList.contains('hidden') &&
         !zombies.some(z => z.hp > 0);
 

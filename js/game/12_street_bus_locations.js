@@ -455,6 +455,7 @@
         ctx.save(); ctx.translate(1120, bgRailY); ctx.scale(0.95, 0.95);
         drawLocomotive(0, 0); drawWagon(270, 0); drawWagon(495, 0); drawWagon(720, 0); drawWagon(945, 0);
         ctx.restore();
+        if (isZhdcInfected()) drawZhdcInfectedBack(groundY);
         if (smokingAreaGroup.length === 0) {
           ctx.save(); ctx.translate(1300, bgRailY + 2); ctx.scale(0.78, 0.78);
           drawCharacter(0, 0, { facing: 1, isCrouched: true, tool: 'wrench' });
@@ -473,6 +474,7 @@
         drawBarrel(2165, groundY, '#1d4ed8'); drawBarrel(2203, groundY, '#b91c1c'); drawBarrel(2241, groundY, '#15803d');
         drawBarrel(668 - 2, groundY, '#ca8a04');
         drawLamps(groundY);
+        if (isZhdcInfected()) drawZhdcInfectedLight(groundY);
         if (workshopChat) {
           ctx.save(); ctx.globalAlpha = workshopChat.leaveAlpha;
           const nod = workshopChat.leaving ? 0 : Math.sin(workshopChat.nodPhase) * 2;

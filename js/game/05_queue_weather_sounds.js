@@ -27,7 +27,7 @@
       };
       let weatherTimer = 100, boltFlash = 0, boltTimer = 3, bolt = null, rainGain = null, playerWet = 0, wetOutfit = 'work', winTexture = null;
       const raining = () => gameState.weather !== 'sun';
-      const isOutdoor = scene => scene === 'yard' || scene === 'checkpoint_street' || scene === 'coke';
+      const isOutdoor = scene => scene === 'yard' || scene === 'checkpoint_street';
 
       function setWeather(kind, silent) {
         if (!WEATHER[kind]) return;

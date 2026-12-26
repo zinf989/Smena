@@ -134,7 +134,6 @@
           return;
         }
         if (gameState.modalOpen || isTransitioning || gameState.isPlayerShowering || gameState.isPlayerChanging) return;
-        if (gameState.scene === 'coke') { cokeAction(); return; }
         if (seat) { openPcMenuModal(); return; }
         if (gameState.isSitting) {
           gameState.isSitting = false;
@@ -471,7 +470,7 @@
       }
 
       inventoryButton.addEventListener('click', () => {
-        if (mmOpen || activeDialogue || gameState.modalOpen || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering || kick || watching || escort || b3Active) return;
+        if (mmOpen || activeDialogue || gameState.modalOpen || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering || kick || watching || escort) return;
         stopSpray(); sprayHeldDown = false;
         gameState.isMovingLeft = gameState.isMovingRight = false;
         gameState.modalOpen = true;

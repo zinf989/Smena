@@ -57,7 +57,6 @@
       function getCurrentWorldWidth() {
         switch (gameState.scene) {
           case 'workshop': return WORKSHOP_WIDTH;
-          case 'coke': return COKE_WIDTH;
           case 'yard': return YARD_WIDTH;
           case 'checkpoint_street': return CP_STREET_WIDTH;
           case 'checkpoint': return CP_WIDTH;
@@ -185,6 +184,7 @@
       // --- СОСТОЯНИЕ ИГРЫ (старт на улице прямо перед СБО (баня)) ---
       const gameState = {
         scene: 'room_econ', // старт у кладовщика
+        jdcInfected: false, // ЖДЦ после заражения; false — мирная версия
         questStage: 0,
         weather: 'sun', // 'sun' | 'rain' | 'storm'
         playerX: 600,
