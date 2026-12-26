@@ -622,6 +622,7 @@
       window.addEventListener('keydown', e => { if (seat && e.code === 'Escape' && !gameState.modalOpen && !activeDialogue) standUp(); });
 
       function sceneZoom(scene, width, height) {
+        if (scene === 'coke') return height * 0.72 / 560; // вся батарея и ДСМ в кадре
         if (scene === 'yard') {
           // Запас над крышей заводоуправления и верхушками труб.
           const verticalFit = Math.max(.1, (height * .78 - 48) / 340);
@@ -685,7 +686,7 @@
           if (gameState.isSitting && (gameState.isMovingLeft || gameState.isMovingRight)) {
             gameState.isSitting = false;
           }
-          if (!gameState.isSitting && !b3Active && gameState.scene !== 'coke') {
+          if (!gameState.isSitting && !b3Active) {
             const speed = 260 * dt;
             const prevX = gameState.playerX;
             if (gameState.isMovingLeft) { gameState.playerX -= speed; gameState.facing = -1; gameState.walkPhase += dt * 10; }
@@ -743,7 +744,7 @@
         const zoom = sceneZoom(gameState.scene, cw, ch);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
-        const focusX = view ? view.x : kick ? kick.x : gameState.playerX - (gameState.scene === 'coke' ? 60 : 0);
+        const focusX = view ? view.x : kick ? kick.x : gameState.playerX;
         const yardView = gameState.scene === 'yard' && viewW >= 1180;
         const yardCenter = Math.max(focusX - viewW * .44, Math.min(focusX + viewW * .44, 1158));
         const targetCamX = framedCameraX(sceneW, viewW, yardView ? yardCenter : focusX);
