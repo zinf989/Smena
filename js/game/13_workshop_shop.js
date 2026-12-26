@@ -145,7 +145,7 @@
         }
       }
 
-      let b3Active = false, lock = null;
+      let b3Active = false, lock = null, w3Active = false;
       const angleTo = z => Math.atan2((z.d || 0) - (gameState.depth || 0), z.x - gameState.playerX);
       const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const distTo = z => Math.hypot(z.x - gameState.playerX, (z.d || 0) - (gameState.depth || 0));

@@ -686,7 +686,7 @@
           if (gameState.isSitting && (gameState.isMovingLeft || gameState.isMovingRight)) {
             gameState.isSitting = false;
           }
-          if (!gameState.isSitting && !b3Active) {
+          if (!gameState.isSitting && !b3Active && !w3Active) {
             const speed = 260 * dt;
             const prevX = gameState.playerX;
             if (gameState.isMovingLeft) { gameState.playerX -= speed; gameState.facing = -1; gameState.walkPhase += dt * 10; }
@@ -829,6 +829,7 @@
 
         if (fadeAlpha > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fadeAlpha + ')'; ctx.fillRect(0, 0, cw, ch); }
         b3Frame();
+        window.w3Frame?.(groundY);
         seatFrame();
         requestAnimationFrame(gameLoop);
       }

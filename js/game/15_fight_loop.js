@@ -70,7 +70,7 @@
       addEventListener('blur', () => { turnKeys.clear(); drag = null; });
       const gameEl = document.getElementById('gameCanvas');
       gameEl.addEventListener('pointerdown', e => {
-        if (!b3Active || gameState.modalOpen) return;
+        if (!(b3Active || w3Active) || gameState.modalOpen) return;
         drag = { id: e.pointerId, x: e.clientX };
         gameEl.setPointerCapture(e.pointerId);
         if (e.pointerType === 'mouse') {
@@ -80,8 +80,8 @@
       });
       gameEl.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id && !document.pointerLockElement) { look += (e.clientX - drag.x) * .007; drag.x = e.clientX; } });
       gameEl.addEventListener('pointerup', () => drag = null); gameEl.addEventListener('pointercancel', () => drag = null);
-      addEventListener('mousemove', e => { if (b3Active && document.pointerLockElement) { look += e.movementX * .0025; pitch = Math.max(-.6, Math.min(.5, pitch - e.movementY * .0025)); } });
-      addEventListener('mousedown', e => { if (b3Active && document.pointerLockElement === document.body && e.target === document.body) { if (weapon) attack(); else triggerAction(); } });
+      addEventListener('mousemove', e => { if ((b3Active || w3Active) && document.pointerLockElement) { look += e.movementX * .0025; pitch = Math.max(-.6, Math.min(.5, pitch - e.movementY * .0025)); } });
+      addEventListener('mousedown', e => { if ((b3Active || w3Active) && document.pointerLockElement === document.body && e.target === document.body) { if (weapon) attack(); else triggerAction(); } });
       addEventListener('mouseup', () => { if (b3Active) sprayHeldDown = false; });
       function crosshair(show) {
         if (!cross) {
@@ -197,7 +197,7 @@
         if (b3Fail) return;
         const list = zombies.filter(z => z.scene === gameState.scene);
         const on = b3On && gameState.scene === 'workshop' && !isTransitioning && list.some(z => z.hp > 0 || z.dead < 1.5);
-        if (!on) { if (b3) { b3.el.style.display = 'none'; b3.camX = null; b3Buttons(false); crosshair(false); b3Hud(false); b3.items.forEach(i => b3.scene.remove(i.g)); b3.items = []; pitch = 0; if (document.pointerLockElement) document.exitPointerLock(); } b3Active = false; lock = null; look = 0; gameState.depth = 0; zombies.forEach(z => z.d = 0); b3Last = 0; return; }
+        if (!on) { if (b3) { b3.el.style.display = 'none'; b3.camX = null; b3Buttons(false); crosshair(false); b3Hud(false); b3.items.forEach(i => b3.scene.remove(i.g)); b3.items = []; pitch = 0; if (!w3Active && document.pointerLockElement) document.exitPointerLock(); } b3Active = false; lock = null; if (!w3Active) look = 0; if (!w3Active) gameState.depth = 0; zombies.forEach(z => z.d = 0); b3Last = 0; return; }
         try {
           if (!b3) b3 = b3Init();
           const { r, el, cam, hero, foes, drops } = b3, t = performance.now() / 1000;
@@ -282,3 +282,230 @@
         } catch (err) { console.error(err); b3Fail = true; if (b3) b3.el.style.display = 'none'; }
       }
 
+
+      // ===== 3D-ПРОГУЛКА ОТ ПЕРВОГО ЛИЦА: цех ЖДЦ и его комнаты =====
+      const W3_SCENES = ['workshop', 'room_master', 'room_econ', 'room_chief', 'room_food'];
+      const TRACK_Z = -8, WALL_Z = -2.5;
+      let w3Base = null, w3 = null, w3On = false, w3Btn = null, w3Shown = false, w3Items = null, w3Grab = 0, w3Scene = '', w3Last = 0, w3Step = 0;
+
+      // Функции отрисовки, чьи предметы в 3D стоят отдельно: пока w3Items задан, они не рисуются на стене, а запоминаются
+      function w3Hook(fn, box) {
+        return function (...a) {
+          if (!w3Items) return fn.apply(this, a);
+          if (!box) return gameState.scene === 'workshop' ? undefined : fn.apply(this, a);
+          const [x, y, half, up] = box(a), m = w3Base.multiply(ctx.getTransform());
+          w3Items.push({ fn, a, m, half, up, x: m.a * x + m.e, y: m.d * y + m.f, top: fn === drawNameTag || fn === drawSpeechBubble, flat: fn === drawAnnex || fn === drawFoodAnnex });
+        };
+      }
+      drawCharacter = w3Hook(drawCharacter, a => [a[0], a[1], 60, 160]);
+      drawSitter = w3Hook(drawSitter, a => [a[0], a[1], 60, 150]);
+      drawDesk = w3Hook(drawDesk, a => [a[0], a[1], 80, 120]);
+      drawChair = w3Hook(drawChair, a => [a[0], a[1], 40, 100]);
+      drawBossChair = w3Hook(drawBossChair, a => [a[0], a[1], 45, 120]);
+      drawPrinter = w3Hook(drawPrinter, a => [a[0], a[1], 40, 60]);
+      drawWaterBottle = w3Hook(drawWaterBottle, a => [a[0], a[1], 30, 140]);
+      drawWorkbench = w3Hook(drawWorkbench, a => [a[0], a[1], 80, 120]);
+      drawBarrel = w3Hook(drawBarrel, a => [a[0], a[1], 24, 70]);
+      drawSlingStand = w3Hook(drawSlingStand, a => [a[0], a[1], 70, 190]);
+      drawExtinguisherBody = w3Hook(drawExtinguisherBody, a => [a[0], a[1], 25, 70]);
+      drawNameTag = w3Hook(drawNameTag, a => [a[0], a[1] + 30, 140, 70]);
+      drawSpeechBubble = w3Hook(drawSpeechBubble, a => [a[0], a[1] + 30, 170, 130]);
+      drawAnnex = w3Hook(drawAnnex, a => [340, a[0], 310, 200]);
+      drawFoodAnnex = w3Hook(drawFoodAnnex, a => [FOOD_DOOR_X, a[0], 110, 200]);
+      drawLocomotive = w3Hook(drawLocomotive);
+      drawWagon = w3Hook(drawWagon);
+
+      // в 3D «рядом» значит: близко к предмету и смотришь в его сторону
+      const w3Near2d = getNearbyInteractable;
+      getNearbyInteractable = function () {
+        if (!w3Active) return w3Near2d();
+        if (watching) return null;
+        const px = gameState.playerX, d = gameState.depth || 0, h = gameState.heading;
+        let best = null, bd = Infinity;
+        for (const it of getInteractables()) {
+          const dx = it.x - px, dz = -100 - d, dist = Math.hypot(dx, dz);
+          if (Math.abs(dx) <= it.range && Math.abs(dz) < 140 && Math.cos(h) * dx + Math.sin(h) * dz > 0 && dist < bd) { best = it; bd = dist; }
+        }
+        return best;
+      };
+
+      function w3Canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+      function w3Tex(c) { const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }
+      function w3Plane(c, w, h, parent) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: w3Tex(c), transparent: true, alphaTest: .05, side: THREE.DoubleSide }));
+        m.scale.set(w, h, 1); parent.add(m); return m;
+      }
+      function w3Box(c, x, y, z, w, h, d) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c }));
+        m.position.set(x, y, z); w3.world.add(m); return m;
+      }
+      const w3Solid = (x1, x2, z1, z2) => w3.solids.push([x1 - .35, x2 + .35, z1 - .35, z2 + .35]);
+      function w3Wheels(x) { // тележка из двух колёсных пар
+        w3Box(0x1e293b, x, .65, TRACK_Z, 2.2, .3, 2);
+        for (const dx of [-.7, .7]) for (const dz of [-.95, .95]) {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .16, 16), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+          m.rotation.x = Math.PI / 2; m.position.set(x + dx, .48, TRACK_Z + dz); w3.world.add(m);
+        }
+      }
+      function w3Train() {
+        const Z = TRACK_Z;
+        for (const dz of [-.95, .95]) w3Box(0x94a3b8, 24, .03, Z + dz, 48, .08, .1);
+        for (let x = .5; x < 48; x += 1) w3Box(0x4b3621, x, .01, Z, .28, .04, 2.6);
+        // электровоз: x от 12.7 до 22.7 м
+        w3Box(0x15803d, 17.7, 2.15, Z, 10, 2.3, 2.8); w3Box(0xfacc15, 17.7, 1.05, Z, 10.05, .2, 2.85);
+        w3Box(0x166534, 21.1, 3.65, Z, 2.8, .7, 2.7); w3Box(0xbae6fd, 21.1, 3.65, Z, 2.2, .45, 2.74); w3Box(0xbae6fd, 22.71, 2.7, Z, .04, .8, 2.2);
+        w3Wheels(14.5); w3Wheels(20.9); w3Solid(12.7, 22.7, Z - 1.4, Z + 1.4);
+        const sign = w3Canvas(1024, 256), g = sign.getContext('2d');
+        const paint = () => {
+          g.clearRect(0, 0, 1024, 256); g.shadowColor = '#fff'; g.shadowBlur = 14; g.drawImage(emblem, 40, 20, 216, 216);
+          g.fillStyle = '#fff'; g.font = 'bold 170px Inter, sans-serif'; g.textBaseline = 'middle'; g.fillText(LOCO_NAME, 340, 136);
+        };
+        for (const s of [1, -1]) {
+          const p = w3Plane(sign, 7, 1.75, w3.world); p.position.set(17.7, 2.2, Z + s * 1.42); if (s < 0) p.rotation.y = Math.PI;
+          if (emblem.complete) { paint(); p.material.map.needsUpdate = true; } else emblem.addEventListener('load', () => { paint(); p.material.map.needsUpdate = true; });
+        }
+        // четыре полувагона с проходами между ними
+        for (let i = 0; i < 4; i++) {
+          const x = 26.2 + i * 5.7, c = i % 2 ? 0x7f1d1d : 0x9a3412;
+          w3Box(0x334155, x, 1, Z, 4.6, .25, 2.8);
+          for (const s of [-1.35, 1.35]) w3Box(c, x, 2.1, Z + s, 4.6, 2, .12);
+          for (const s of [-2.25, 2.25]) w3Box(c, x + s, 2.1, Z, .12, 2, 2.8);
+          for (let k = -1.8; k <= 1.8; k += 1.2) for (const s of [-1.43, 1.43]) w3Box(0x431407, x + k, 2.1, Z + s, .14, 2, .08);
+          w3Wheels(x - 1.2); w3Wheels(x + 1.2); w3Solid(x - 2.3, x + 2.3, Z - 1.4, Z + 1.4);
+        }
+      }
+      function w3Build(scene) {
+        const world = new THREE.Group(); w3.scene.add(world);
+        Object.assign(w3, { world, solids: [], sprites: [], wall: null });
+        const shop = scene === 'workshop', len = sceneWidth(scene) / 50;
+        const zBack = shop ? -14 : WALL_Z - .05, zFront = shop ? 6 : 4, H = shop ? 7 : 4.8, wall = shop ? 0x334155 : 0xd6d0c2;
+        w3.bounds = [.4, len - .4, shop ? zBack + .4 : -1.9, zFront - .4];
+        w3Box(shop ? 0x565d5e : 0x78552f, len / 2, -.15, (zBack + zFront) / 2, len, .3, zFront - zBack);
+        for (const x of [-.1, len + .1]) w3Box(wall, x, H / 2, (zBack + zFront) / 2, .2, H, zFront - zBack);
+        w3Box(wall, len / 2, H / 2, zFront + .1, len, H, .2);
+        w3Box(wall, len / 2, H / 2, zBack - .1, len, H, .2);
+        if (shop) {
+          for (let x = 3; x < len; x += 6) { w3Box(0x93c5fd, x, 4.6, zBack + .02, 3.4, 1.8, .04); w3Box(0x1e293b, x + 3, H / 2, zBack + .2, .35, H, .35); }
+          w3Box(0xf1f5f9, 340 / 50, 1.8, -3.55, 12, 3.6, 2); w3Solid(.8, 12.8, -4.55, WALL_Z);
+          w3Box(0xf1f5f9, FOOD_DOOR_X / 50, 1.8, -3.55, 4, 3.6, 2); w3Solid(FOOD_DOOR_X / 50 - 2, FOOD_DOOR_X / 50 + 2, -4.55, WALL_Z);
+          const dx = (WORKSHOP_WIDTH - 80) / 50; w3Box(0x0f172a, dx, 1.2, WALL_Z - .1, 1.8, 2.4, .15); w3Box(0x22c55e, dx, 2.6, WALL_Z - .1, 1.8, .25, .2);
+          w3Train();
+        } else {
+          w3.wall = w3Plane(w3Canvas(len * 100, 480), len, 4.8, world); w3.wall.position.set(len / 2, 2.4, WALL_Z);
+          if (scene === 'room_food') for (const t of FOOD_TABLES) { w3Box(0x92400e, t / 50, .8, -1.4, 1.8, .1, .9); w3Box(0x451a03, t / 50, .4, -1.4, .15, .8, .15); }
+        }
+      }
+      function w3Capture(groundY) { // рисуем 2D-сцену в холсты и раздаём их объёмным плоскостям
+        const scene = gameState.scene, main = ctx, shop = scene === 'workshop';
+        const wall = w3.wall ? w3.wall.material.map.image : w3.junk || (w3.junk = w3Canvas(2, 2));
+        const g = wall.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wall.width, wall.height);
+        g.setTransform(2, 0, 0, 2, 0, -2 * (groundY - 240));
+        w3Base = g.getTransform().inverse(); const list = w3Items = [];
+        ctx = g;
+        try {
+          if (shop) drawWorkshop(groundY); else if (scene === 'room_food') drawFoodRoom(groundY); else drawRoom(groundY);
+          drawExtinguisherScene(groundY); drawSafety(groundY);
+          if (shop && tea.out) drawCharacter(tea.walkX, groundY, { isBoss: true, facing: tea.dir });
+          const n = getNearbyInteractable();
+          if (n && shop && /^bench_[12]$/.test(n.id)) drawNameTag(n.x, groundY - 112, 'Молоток', true, hammerFrom !== null ? '[E] Положить' : '[E] Взять');
+          if (n && n.id === 'boss' && shop) drawNameTag(tea.walkX, groundY - 126, 'Евгений Викторович', true, '[E] Поговорить');
+          if (n && n.id.startsWith('ext_')) drawNameTag(n.x, groundY - 140, 'Огнетушитель', true, '[E] Взять');
+          w3Items = null;
+          list.forEach((it, i) => {
+            const k = Math.abs(it.m.a) || 1, hw = it.half * k, up = it.up * k, cw = Math.ceil(hw * 2 * 1.5), ch = Math.ceil((up + 10) * 1.5);
+            let s = w3.sprites[i];
+            if (!s || s.cw !== cw || s.ch !== ch) {
+              if (s) { w3.world.remove(s.mesh); s.mesh.material.map.dispose(); s.mesh.material.dispose(); }
+              const c = w3Canvas(cw, ch); s = w3.sprites[i] = { c, cw, ch, mesh: w3Plane(c, cw / 75, ch / 75, w3.world) };
+            }
+            const sg = s.c.getContext('2d');
+            sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, cw, ch);
+            sg.setTransform(1.5, 0, 0, 1.5, (hw - it.x) * 1.5, (up - it.y) * 1.5);
+            sg.transform(it.m.a, it.m.b, it.m.c, it.m.d, it.m.e, it.m.f);
+            ctx = sg; it.fn(...it.a);
+            s.mesh.material.map.needsUpdate = true;
+            const far = shop && !it.top && !it.flat && it.y < groundY - 30; // рабочие у вагонов
+            const floor = far ? 0 : (groundY - it.y) / 50;
+            s.flat = it.flat; s.mesh.visible = true;
+            s.mesh.position.set(it.x / 50, floor + (up + 10) / 100 - .2, it.flat ? WALL_Z + .01 : far ? TRACK_Z + 2 : -1.9 + i * .004);
+            s.mesh.material.depthTest = !it.top; s.mesh.renderOrder = it.top ? 10 : 0;
+          });
+          for (let i = list.length; i < w3.sprites.length; i++) w3.sprites[i].mesh.visible = false;
+        } finally { w3Items = null; ctx = main; }
+        if (w3.wall) w3.wall.material.map.needsUpdate = true;
+      }
+      function w3Init() {
+        const r = new THREE.WebGLRenderer({ antialias: true }), el = r.domElement;
+        el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none';
+        document.getElementById('gameCanvas').after(el);
+        r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+        const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1e293b);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x555b66, 1.1));
+        const sun = new THREE.DirectionalLight(0xffffff, .5); sun.position.set(3, 9, 6); scene.add(sun);
+        return { r, el, scene, cam: new THREE.PerspectiveCamera(70, 1, .1, 90) };
+      }
+      function w3Toggle() {
+        w3On = !w3On;
+        if (!w3On && document.pointerLockElement) document.exitPointerLock();
+      }
+      addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) w3Toggle(); });
+      window.w3Frame = function (groundY) {
+        const here = W3_SCENES.includes(gameState.scene) && !b3Active && !b3Fail;
+        if (!w3Btn) {
+          w3Btn = document.createElement('button');
+          w3Btn.style.cssText = 'position:fixed;left:12px;top:42%;z-index:24;padding:10px 16px;border-radius:12px;background:#0f172add;border:2px solid #fbbf24;color:#fff;font-weight:bold';
+          w3Btn.onclick = () => { w3Btn.blur(); w3Toggle(); };
+          document.body.append(w3Btn);
+        }
+        w3Btn.style.display = here && !gameState.modalOpen && !activeDialogue ? 'block' : 'none';
+        w3Btn.textContent = w3On ? '2D' : '3D';
+        const show = here && w3On && !seat && !kick && !watching;
+        w3Active = show;
+        if (!show) {
+          if (w3Shown) { w3Shown = false; w3.el.style.display = 'none'; w3Scene = ''; if (!b3Active) { b3Buttons(false); crosshair(false); gameState.depth = 0; } }
+          return;
+        }
+        try {
+          if (!w3) w3 = w3Init();
+          const now = performance.now(), dt = w3Last ? Math.min(.05, (now - w3Last) / 1000) : 0; w3Last = now;
+          if (w3Scene !== gameState.scene) {
+            w3Scene = gameState.scene;
+            if (w3.world) {
+              w3.scene.remove(w3.world);
+              w3.world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+            }
+            w3Build(w3Scene); w3Grab = 0; const shop = w3Scene === 'workshop';
+            gameState.depth = shop ? 150 : 125; gameState.heading = -Math.PI / 2; pitch = 0;
+          }
+          w3Shown = true; w3.el.style.display = 'block'; b3Buttons(true);
+          const free = !activeDialogue && !gameState.modalOpen && !isTransitioning && !gameState.isPlayerChanging;
+          if (!free && document.pointerLockElement) document.exitPointerLock();
+          if (free) gameState.heading = (gameState.heading || 0) + look + (turnKeys.has('ArrowRight') - turnKeys.has('ArrowLeft')) * 2.6 * dt;
+          look = 0;
+          const h = gameState.heading, fwd = free ? b3Up - b3Down - jz : 0, side = free ? turnKeys.has('KeyD') - turnKeys.has('KeyA') + jx : 0;
+          const power = Math.hypot(fwd, side);
+          if (power > .1) {
+            gameState.isSitting = false; w3Step += dt * 10;
+            const sp = 5 * dt / Math.max(1, power), [x1, x2, z1, z2] = w3.bounds;
+            const hit = (x, z) => w3.solids.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+            let x = gameState.playerX / 50, z = (gameState.depth || 0) / 50;
+            const nx = Math.max(x1, Math.min(x2, x + (Math.cos(h) * fwd - Math.sin(h) * side) * sp));
+            const nz = Math.max(z1, Math.min(z2, z + (Math.sin(h) * fwd + Math.cos(h) * side) * sp));
+            if (!hit(nx, z)) x = nx;
+            if (!hit(x, nz)) z = nz;
+            gameState.playerX = x * 50; gameState.depth = z * 50;
+          }
+          gameState.facing = Math.cos(h) >= 0 ? 1 : -1;
+          const { r, el, cam, scene } = w3;
+          if (el.width !== Math.floor(innerWidth * r.getPixelRatio()) || el.height !== Math.floor(innerHeight * r.getPixelRatio())) r.setSize(innerWidth, innerHeight, false);
+          cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+          const eye = (gameState.isSitting ? 1.15 : 1.65) + (power > .1 ? Math.sin(w3Step) * .035 : 0);
+          const cx = gameState.playerX / 50, cz = (gameState.depth || 0) / 50;
+          cam.position.set(cx, eye, cz); cam.lookAt(cx + Math.cos(h), eye + Math.tan(pitch), cz + Math.sin(h));
+          if (now - w3Grab > 100) { w3Grab = now; w3Capture(groundY); }
+          for (const s of w3.sprites) if (!s.flat) s.mesh.rotation.y = Math.atan2(cx - s.mesh.position.x, cz - s.mesh.position.z);
+          crosshair(free);
+          r.render(scene, cam);
+        } catch (err) { console.error(err); w3On = false; }
+      };

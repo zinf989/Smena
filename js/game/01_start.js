@@ -1,5 +1,5 @@
       const canvas = document.getElementById('gameCanvas');
-      const ctx = canvas.getContext('2d');
+      let ctx = canvas.getContext('2d');
 
       const WORLD_WIDTH = 1400;
       const OFFICE_WIDTH = 2200;
