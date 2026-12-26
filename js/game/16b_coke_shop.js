@@ -3,7 +3,7 @@
       const COKE_WIDTH = COKE_FIRST + COKE_DOORS * COKE_STEP + 300;
       const COKE_WARN = 0.8, COKE_FIRE = 0.7, COKE_COOL = 1.5; // мигание, огонь, пауза двери после огня
       const COKE_HALF = COKE_STEP / 2; // огонь: своя дверь + половина промежутка с каждой стороны
-      const DSM_START = 700, DSM_SPEED = 90; // DSM_START — передний край ДСМ
+      const DSM_START = 700, DSM_SPEED = 200; // DSM_START — передний край ДСМ
       const COKE_DROP = 230, DSM_SCALE = 1.13; // рельсы ДСМ ниже рампы на COKE_DROP
       const RUN_SPEED = 260, JUMP_TIME = 0.7, JUMP_HIGH = 70;
       const PIT_W = 100, PIT_Y = 82; // ширина провала и глубина, на которой лежит героиня
