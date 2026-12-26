@@ -255,7 +255,8 @@
         const teleportTo = gameState.scene.startsWith('checkpoint') ? 'Территория завода' : 'Перед проходной';
         document.getElementById('menu-body').innerHTML =
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
-          btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span></div>' +
+          btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' +
+          btn('🔥 Коксовый цех', 'coke') + '</div>' +
           '<div style="color:#fbbf24;margin-bottom:8px">Расположение</div>' + rows +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Начальник −10', 'disp', 'boss', -10) + btn('Начальник +10', 'disp', 'boss', 10) +
@@ -284,6 +285,12 @@
           standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
           if (gameState.scene.startsWith('checkpoint')) switchScene('yard', 1850);
           else switchScene('checkpoint_street', 230);
+        }
+        else if (act === 'coke') {
+          closeMenu();
+          if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering || b3Active) return;
+          standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
+          if (gameState.scene === 'coke') cokeReset(); else switchScene('coke', 300);
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }
         else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); }

@@ -685,7 +685,7 @@
           if (gameState.isSitting && (gameState.isMovingLeft || gameState.isMovingRight)) {
             gameState.isSitting = false;
           }
-          if (!gameState.isSitting && !b3Active) {
+          if (!gameState.isSitting && !b3Active && gameState.scene !== 'coke') {
             const speed = 260 * dt;
             const prevX = gameState.playerX;
             if (gameState.isMovingLeft) { gameState.playerX -= speed; gameState.facing = -1; gameState.walkPhase += dt * 10; }
@@ -706,6 +706,7 @@
         updateExtinguishers(dt, groundY);
         updateSafety(dt);
         updateZombies(dt);
+        updateCoke(dt);
         const actionLabel = ui.btnAction.querySelector('span');
         const actionText = canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
         if (actionLabel.textContent !== actionText) actionLabel.textContent = actionText;
@@ -742,7 +743,7 @@
         const zoom = sceneZoom(gameState.scene, cw, ch);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
-        const focusX = view ? view.x : kick ? kick.x : gameState.playerX;
+        const focusX = view ? view.x : kick ? kick.x : gameState.playerX - (gameState.scene === 'coke' ? 60 : 0);
         const yardView = gameState.scene === 'yard' && viewW >= 1180;
         const yardCenter = Math.max(focusX - viewW * .44, Math.min(focusX + viewW * .44, 1158));
         const targetCamX = framedCameraX(sceneW, viewW, yardView ? yardCenter : focusX);
@@ -759,6 +760,7 @@
         const timeSec = Date.now() * 0.001;
         switch (gameState.scene) {
           case 'workshop': drawWorkshop(groundY); break;
+          case 'coke': drawCoke(groundY, viewW); break;
           case 'room_master':
           case 'room_econ':
           case 'room_chief': drawRoom(groundY); break;
@@ -789,6 +791,7 @@
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
         drawHeldHammer(groundY);
+        if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawExtinguisherFront(groundY);
         if (mug.where === 'hand' && !seat) drawSmallMug(gameState.playerX + gameState.facing * 16, groundY - 34, mug.fill, mug.steam);
         if (tea.held) drawSmallMug(gameState.playerX + gameState.facing * 20, groundY - 38, tea.held.fill, tea.held.fill === 'hot' ? 1 : 0);
@@ -820,6 +823,7 @@
         if (outdoor) drawWeather(cw, ch, screenGround);
         gameState.scene = realScene;
         drawKickCloseup(cw, ch, groundY, zoom);
+        if (gameState.scene === 'coke') drawCokeHud(cw, ch);
 
         if (fadeAlpha > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fadeAlpha + ')'; ctx.fillRect(0, 0, cw, ch); }
         b3Frame();

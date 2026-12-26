@@ -17,6 +17,7 @@
     '14_rooms_sbo',
     '15_fight_loop',
     '16_tea_desk_loop',
+    '16b_coke_shop',
     '17_main_menu'
   ];
   Promise.all(PARTS.map(name => fetch('js/game/' + name + '.js', { cache: 'no-cache' }).then(r => {
