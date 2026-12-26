@@ -1,11 +1,13 @@
       // --- КОКСОВЫЙ ЦЕХ: зомби на нижней дороге, прыжок через перила, смерть героини ---
-      const CZ_START_X = 1200;                 // старт героини: 10 м от ДСМ, у двери №47
-      const CZ_FIRST_DOOR = 4;                 // двери №49–46 (позади старта) не загораются
+      const CZ_START_X = 660, CZ_START_SIDE = 2.3; // старт героини: внизу, у лестницы в начале печи
+      const CZ_FIRST_DOOR = 8;                 // двери у стартовой лестницы (№77–70) не загораются
+      const CZ_ZOMBIE_X = cokeDoorX(50);       // зомби на дороге только начиная с двери №50
       const CZ_FLOOR = -4.7;                   // высота дороги в 3D, метры
       const CZ_SIDE_MIN = -1.2, CZ_SIDE_MAX = 12; // ширина дороги (вбок), метры
       const CZ_DSM_SIDE = 5.2;                 // правый край ДСМ: правее неё не давит
       const CZ_DROP_TIME = 1.7;            // прыжок через перила — короткая катсцена
-      const CZ_ROOF_X = 1430;                  // где на крыше батареи стоит стрелок
+      const CZ_ROOF_X = cokeDoorX(60);         // Виктор Ковальчук на крыше у двери №60
+      const VIKTOR_NAME = 'Виктор Ковальчук', VIKTOR_HP = 2; // выстрелов на одного зомби крыши
       const CZ_MAX_DRAWN = 30;                 // сколько зомби максимум рисуется в 3D (для телефона)
 
       // оружие в коксовом цеху внизу: кого достаём
@@ -26,15 +28,16 @@
       // кнопка действия / пробел / клик: наверху прыжок (второй раз в прыжке — через перила), внизу удар
       function cokeAction() {
         if (cokeBusy() || coke.dead || coke.drop) return;
-        if (coke.down) { if (weapon) attack(); else showToast('Возьмите оружие'); return; }
+        if (coke.down) { if (!weapon) czArm(); if (weapon) attack(); else showToast('Возьмите оружие'); return; }
         const f = coke.fall;
+        if (coke.climb) return;
         if (f) { if (coke3On && f.hop < 0 && f.t > FALL_DOWN + FALL_LIE3 + 0.3) f.hop = 0; return; }
         if (coke.jump < 0) coke.jump = 0;
-        else if (coke.jump > 0.08) czDrop();
+        else if (coke.jump > 0.08 && !coke.top) czDrop();
       }
 
       // 2D: спрыгнуть через перила — клавиша вниз или свайп вниз
-      addEventListener('keydown', e => { if (!e.repeat && !coke3On && !cokeBusy() && (e.code === 'ArrowDown' || e.code === 'KeyS')) czDrop(); });
+      addEventListener('keydown', e => { if (!e.repeat && !coke3On && !cokeBusy() && (e.code === 'ArrowDown' || e.code === 'KeyS') && !climbOptions().down) czDrop(); });
       let czSwipe = null;
       addEventListener('pointerdown', e => { czSwipe = e.target instanceof Element && !e.target.closest('button') ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, true);
       addEventListener('pointerup', e => {
@@ -44,10 +47,12 @@
       }, true);
 
       // высота героини: 0 — на рампе, 1 — на дороге
-      const czLevel = () => !coke ? 0 : coke.drop ? Math.max(0, Math.min(1, (coke.drop.t / CZ_DROP_TIME - 0.6) / 0.3)) : coke.down ? 1 : 0;
+      const czLevel = () => !coke || coke.top || coke.climb ? 0 : coke.drop ? Math.max(0, Math.min(1, (coke.drop.t / CZ_DROP_TIME - 0.6) / 0.3)) : coke.down ? 1 : 0;
       const czArc = () => 0;
       function cokeG(groundY) { // линия ног героини в 2D
         if (gameState.scene !== 'coke' || !coke) return groundY;
+        if (coke.climb) return groundY - coke.climb.h2;
+        if (coke.top) return groundY - ROOF_H;
         return groundY + czLevel() * (COKE_DROP + coke.side * 3) - czArc() * 60;
       }
 
@@ -59,12 +64,12 @@
       }
       function czSpawnAll() {
         coke.zs = []; coke.bits = []; coke.stains = [];
-        for (let x = 1400; x < COKE_WIDTH - 150; x += 35 + Math.random() * 50)
+        for (let x = CZ_ZOMBIE_X; x < COKE_WIDTH - 150; x += 35 + Math.random() * 50)
           coke.zs.push(czZombie(x, CZ_SIDE_MIN + 0.5 + Math.random() * (CZ_SIDE_MAX - CZ_SIDE_MIN - 1), false));
       }
 
       function czDrop() {
-        if (!coke || coke.down || coke.drop || coke.dead || coke.fall) return;
+        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead || coke.fall) return;
         let spot = gameState.playerX;
         coke.pits.forEach(h => { if (Math.abs(spot - h.x) < PIT_W / 2 + 15) spot = h.x - PIT_W / 2 - 20; });
         coke.spot = spot; coke.jump = -1;
@@ -72,6 +77,9 @@
       }
       function czLand() {
         coke.drop = null; coke.down = true; coke.downTime = 0; coke.wave = 2; coke.hit = 1;
+        czArm();
+      }
+      function czArm() { // внизу в руки берётся оружие (или одолженный молоток)
         if (!weapon) { coke.lent = hammerFrom === null && !owned.size; weapon = hammerFrom !== null || coke.lent ? 'hammer' : [...owned][0]; }
       }
 
@@ -119,7 +127,8 @@
       }
 
       function czUpdateZombies(dt) {
-        const px = gameState.playerX, down = coke.down && !coke.dead;
+        const px = gameState.playerX, down = coke.down && !coke.dead && px > CZ_ZOMBIE_X - 200;
+        if (down && !weapon) czArm();
         if (down) {
           coke.downTime += dt; coke.wave -= dt;
           if (coke.wave <= 0) { // волны всё больше и чаще
@@ -129,7 +138,7 @@
               const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 4;
               const x = px + Math.cos(a) * r * 50;
               const s = Math.max(CZ_SIDE_MIN, Math.min(CZ_SIDE_MAX, coke.side + Math.sin(a) * r));
-              if (x > coke.dsm + 100 && x < COKE_WIDTH - 50) coke.zs.push(czZombie(x, s, true));
+              if (x > coke.dsm + 100 && x > CZ_ZOMBIE_X - 100 && x < COKE_WIDTH - 50) coke.zs.push(czZombie(x, s, true));
             }
           }
         }
@@ -180,7 +189,7 @@
             z.phase += dt * 4;
             z.x += z.way * z.speed * dt;
             z.s = Math.max(CZ_SIDE_MIN, Math.min(CZ_SIDE_MAX, z.s + Math.sin(z.phase * 0.5) * 0.25 * dt));
-            if (z.x < 1350) z.way = 1; else if (z.x > COKE_WIDTH - 100) z.way = -1;
+            if (z.x < CZ_ZOMBIE_X) z.way = 1; else if (z.x > COKE_WIDTH - 100) z.way = -1;
             z.hx = z.way; z.hs = 0;
           } else { z.phase += dt * 1.5; z.hx = z.way; z.hs = 0; }
         });
@@ -200,6 +209,7 @@
       const CZ_BONES = [[0, 1], [1, 2], [1, 3], [3, 4], [1, 5], [5, 6], [2, 7], [7, 8], [2, 9], [9, 10]];
       function czDie(kind) {
         if (coke.dead) return;
+        if (coke.climb) { coke.down = coke.climb.h2 < 0; coke.climb = null; } // сбита с лестницы
         const down = coke.down, gy = down ? CZ_FLOOR : 0;
         const fx = coke3On ? -Math.sin(look3.yaw) : 0, fz = coke3On ? -Math.cos(look3.yaw) : -gameState.facing;
         const p = CZ_POSE.map(([r, y, f]) => {
@@ -244,8 +254,9 @@
         const spot = coke.spot, dsm = coke.dsm, lent = coke.lent;
         cokeReset();
         if (lent) weapon = null;
-        gameState.playerX = coke.px = spot;
-        coke.dsm = Math.min(dsm, Math.max(DSM_START, spot - 500));
+        if (spot === null) return; // на рампе ещё не была — сначала
+        gameState.playerX = coke.px = spot; coke.down = false; coke.side = 0; coke.spot = spot;
+        if (spot > DSM_TRIGGER) { coke.triggered = true; coke.moving = true; coke.dsm = Math.min(dsm, spot - 500); }
       }
 
       // весь «особый» ход: прыжок вниз, зомби, смерть. true — обычное обновление не нужно
@@ -304,6 +315,7 @@
           const k = Math.max(0, Math.min(1, (d.t - 2.5) / 3)), end = Math.max(0, Math.min(1, (d.t - 5) / 1.5));
           czShade.style.background = 'radial-gradient(circle, rgba(140,0,0,' + (k * 0.55 + end * 0.45) + ') 20%, rgba(60,0,0,' + (k * 0.9 + end * 0.1) + ') 80%)';
         }
+        climbUi();
         czCross.style.display = coke && coke.down && !coke.dead && coke3On && gameState.scene === 'coke' && !mmOpen ? 'block' : 'none';
       }
       function czHide() { czButton.style.display = czShade.style.display = czCross.style.display = 'none'; }
@@ -311,7 +323,8 @@
       // --- 2D ---
       let czViewNow = 0.67; // где на экране линия рампы: ниже неё — дорога и ямы, поэтому кадр плавно поднимается
       function czView() {
-        const want = !coke ? 0.67 : coke.dead && coke.down ? 0.44 : coke.down || coke.drop ? 0.5 : coke.fall ? 0.52 : 0.67;
+        const want = !coke ? 0.67 : !coke.dead && (coke.climb || coke.top) ? 0.67 + 0.37 * Math.max(-0.45, Math.min(1, (coke.climb ? coke.climb.h2 : ROOF_H) / ROOF_H)) :
+          coke.dead && coke.down ? 0.44 : coke.down || coke.drop ? 0.5 : coke.fall ? 0.52 : 0.67;
         czViewNow += (want - czViewNow) * 0.12;
         return czViewNow;
       }
@@ -405,7 +418,7 @@
         scene.add(cam);
         const hand = new T.Group(); cam.add(hand);
         const palm = ball('#f8d5b8', 0, 0, 0, 0.11, 0.08, 0.13); palm.visible = false;
-        return { palm, person, pool, stains, bits, limbs, head, hand, held: null, box, ball, mat, frustum: new T.Frustum(), pm: new T.Matrix4(), sphere: new T.Sphere(new T.Vector3(), 1.2), up: new T.Vector3() };
+        return { Sprite: T.Sprite, SpriteMaterial: T.SpriteMaterial, CanvasTexture: T.CanvasTexture, palm, person, pool, stains, bits, limbs, head, hand, held: null, box, ball, mat, frustum: new T.Frustum(), pm: new T.Matrix4(), sphere: new T.Sphere(new T.Vector3(), 1.2), up: new T.Vector3() };
       }
       function czWeaponModel(k, name) { // оружие в руке от первого лица
         const g = k.hand;
@@ -560,18 +573,21 @@
         const r = coke.roof || (coke.roof = { zs: [], next: 0.3, cool: 0.5, flash: 0 });
         r.flash -= dt; r.cool -= dt; r.next -= dt;
         if (r.next <= 0 && r.zs.filter(z => !z.dead).length < 2) {
-          r.next = 1.2 + Math.random() * 1.5;
-          r.zs.push({ x: CZ_ROOF_X + 430 + Math.random() * 80, speed: 55 + Math.random() * 30, stop: CZ_ROOF_X + 130 + Math.random() * 180, dead: 0, phase: Math.random() * 6 });
+          r.next = 1.2 + Math.random() * 1.5; // range — дальность выстрела по этому зомби, в 3 раза дальше прежней
+          r.zs.push({ x: CZ_ROOF_X + 1000 + Math.random() * 150, speed: 55 + Math.random() * 30, range: (130 + Math.random() * 180) * 3, hp: VIKTOR_HP, hurt: 0, dead: 0, phase: Math.random() * 6 });
         }
         r.zs.forEach(z => {
           if (z.dead) { z.dead += dt; return; }
-          z.phase += dt * 6; z.x = Math.max(CZ_ROOF_X + 110, z.x - z.speed * dt);
-          if (z.x <= z.stop && r.cool <= 0) { z.dead = 0.001; r.cool = 0.7; r.flash = 0.1; czShot(); }
+          z.phase += dt * 6; z.hurt -= dt; z.x = Math.max(CZ_ROOF_X + 110, z.x - z.speed * dt);
+          if (z.x <= CZ_ROOF_X + z.range && r.cool <= 0) {
+            r.cool = 0.7; r.flash = 0.1; czShot();
+            if (--z.hp <= 0) z.dead = 0.001; else z.hurt = 0.6; // первое попадание — мигает
+          }
         });
         r.zs = r.zs.filter(z => z.dead < 1.2);
       }
       function czShot() { // тихий хлопок пистолета, слышен только у старта
-        if (!audioCtx || gameState.playerX > 2300) return;
+        if (!audioCtx || Math.abs(gameState.playerX - CZ_ROOF_X) > 1100) return;
         const n = Math.floor(audioCtx.sampleRate * 0.14), buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), data = buf.getChannelData(0);
         for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
         const src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
@@ -579,8 +595,8 @@
       }
       // у старта камера чуть дальше, чтобы стрелок помещался в кадр; дальше плавно возвращается
       function czZoom() {
-        if (!coke || coke.down || coke.drop || coke.dead) return 1;
-        const near = Math.max(0, Math.min(1, (2400 - gameState.playerX) / 600));
+        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead) return 1;
+        const near = Math.max(0, Math.min(1, (700 - Math.abs(gameState.playerX - CZ_ROOF_X)) / 300));
         return 1 - 0.18 * near;
       }
       function czDrawRoof2(g) {
@@ -589,13 +605,18 @@
         const y = g - 500, who = { helmetColor: '#f8fafc', jacketColor: '#4b5563', accentColor: '#dc2626', pantsColor: '#3f444c', mustache: false };
         r.zs.forEach(z => {
           ctx.save(); ctx.translate(z.x, y);
-          ctx.globalAlpha = Math.max(0, Math.min(1, (1.2 - z.dead) * 2));
+          const blink = !z.dead && z.hurt > 0 && Math.floor(z.hurt * 12) % 2 === 1;
+          ctx.globalAlpha = blink ? 0.2 : Math.max(0, Math.min(1, (1.2 - z.dead) * 2));
           ctx.rotate(z.dead ? Math.min(1, z.dead * 3) * 1.55 : -0.13 - Math.sin(z.phase) * 0.07);
           drawCharacter(0, 0, { ...who, helmetColor: '#dc2626', facing: -1, walkPhase: z.phase });
           ctx.fillStyle = '#86a873'; ctx.fillRect(-30, -58, 8, 7); ctx.fillStyle = '#4b5563'; ctx.fillRect(-23, -57, 22, 6);
           ctx.restore();
         });
         drawCharacter(CZ_ROOF_X, y, { ...who, facing: 1, walkPhase: 0 });
+        ctx.font = 'bold 16px Inter, sans-serif'; ctx.textAlign = 'center';
+        const tw = ctx.measureText(VIKTOR_NAME).width + 16;
+        cokeRect(CZ_ROOF_X - tw / 2, y - 130, tw, 24, 'rgba(15,23,42,.85)');
+        ctx.fillStyle = '#f8fafc'; ctx.fillText(VIKTOR_NAME, CZ_ROOF_X, y - 113);
         cokeRect(CZ_ROOF_X + 4, y - 57, 24, 7, '#4b5563'); cokeRect(CZ_ROOF_X + 27, y - 58, 7, 8, '#f8d5b8');
         cokeRect(CZ_ROOF_X + 32, y - 62, 18, 6, '#111827'); cokeRect(CZ_ROOF_X + 33, y - 57, 5, 8, '#111827');
         if (r.flash > 0) cokePoly('#fde047', CZ_ROOF_X + 50, y - 59, CZ_ROOF_X + 68, y - 68, CZ_ROOF_X + 62, y - 59, CZ_ROOF_X + 70, y - 51);
@@ -612,6 +633,11 @@
           h.arms[1].rotation.z = 1.55;
           k.box('#111827', 0.06, -0.72, 0, 0.1, 0.3, 0.09, h.arms[1]);
           k.roof.flash = k.ball('#fde047', 0, 0, 0, 0.16, 0.12, 0.12);
+          const c = document.createElement('canvas'); c.width = 512; c.height = 80;
+          const t = c.getContext('2d'); t.fillStyle = 'rgba(15,23,42,.85)'; t.fillRect(0, 0, 512, 80);
+          t.fillStyle = '#f8fafc'; t.font = 'bold 48px sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(VIKTOR_NAME, 256, 42);
+          const tag = new k.Sprite(new k.SpriteMaterial({ map: new k.CanvasTexture(c) }));
+          tag.scale.set(2.6, 0.41, 1); tag.position.set(0, 2.35, 0); h.g.add(tag);
         }
         const place = (m, x) => { m.g.visible = true; m.g.position.set(-1.45, 7.1, -x / 50); };
         place(k.roof.hero, CZ_ROOF_X); k.roof.hero.g.rotation.y = Math.PI / 2; // лицом вперёд по крыше
@@ -621,8 +647,166 @@
           m.g.visible = !!z;
           if (!z) return;
           place(m, z.x); m.g.rotation.y = -Math.PI / 2;
+          if (!z.dead && z.hurt > 0 && Math.floor(z.hurt * 12) % 2 === 1) m.g.visible = false;
           m.body.rotation.z = z.dead ? Math.min(1, z.dead * 3) * 1.5 : -0.13 - Math.sin(z.phase) * 0.07;
           m.legs[0].rotation.z = z.dead ? 0 : Math.sin(z.phase) * 0.45; m.legs[1].rotation.z = -m.legs[0].rotation.z * 0.4;
           m.arms.forEach(a => { a.rotation.z = 1.5; });
         });
+      }
+
+      // --- ЛЕСТНИЦЫ: в начале печи (дорога ↔ рампа), в конце (рампа ↔ крыша и вертикальная) ---
+      const ROOF_H = 500, ROOF_Y = 7.1, CLIMB_SPEED = 240; // крыша: 2D пиксели и 3D метры
+      const ST_X1 = 720, ST_X2 = 1020;                     // стартовая лестница: низ и верх
+      const END_X1 = cokeDoorX(5) + 140, END_X2 = END_X1 + 300; // лестницы наверх, как на ДСМ
+      const LAD_X = END_X2 + 150;                          // вертикальная лестница с дороги
+      const roadH = side => -(COKE_DROP + side * 3);
+      // точка пути: x, h — высота в 2D, y — высота в 3D, side — вбок в 3D
+      const pt = (x, h, y, side) => ({ x, h, y, side });
+      const atRoad = (x, side = 2.3) => ({ level: 'road', ...pt(x, roadH(side), CZ_FLOOR, side) });
+      const atRamp = (x, side) => ({ level: 'ramp', ...pt(x, 0, 0, side) });
+      const atRoof = x => ({ level: 'roof', ...pt(x, ROOF_H, ROOF_Y, -2) });
+      const LINKS = [
+        { a: atRoad(ST_X1), b: atRamp(ST_X2 + 40, 0.9), via: [pt(ST_X2, 0, 0, 2.3)] },
+        { a: atRamp(END_X1, 0.6), b: atRoof(END_X2 + 30), via: [
+          pt(END_X2, ROOF_H / 3, ROOF_Y / 3, 0.6), pt(END_X2, ROOF_H / 3, ROOF_Y / 3, -0.7),
+          pt(END_X1, ROOF_H * 2 / 3, ROOF_Y * 2 / 3, -0.7), pt(END_X1, ROOF_H * 2 / 3, ROOF_Y * 2 / 3, 0.6),
+          pt(END_X2, ROOF_H, ROOF_Y, 0.6)] },
+        { a: atRoad(LAD_X), b: atRamp(LAD_X, 1), via: [pt(LAD_X, roadH(2.3), CZ_FLOOR, 2), pt(LAD_X, 0, 0, 2)] },
+        { a: atRamp(LAD_X, 1), b: atRoof(LAD_X), via: [pt(LAD_X, 0, 0, 2), pt(LAD_X, ROOF_H, ROOF_Y, 2)] }
+      ];
+      const cokeLevel = () => coke.top ? 'roof' : coke.down ? 'road' : 'ramp';
+      const cokeAbove = () => coke.top || (!!coke.climb && coke.climb.h2 > 0); // сюда ДСМ не достаёт
+
+      // куда можно подняться или спуститься с того места, где стоит героиня
+      function climbOptions() {
+        const out = {};
+        if (!coke || coke.dead || coke.drop || coke.fall || coke.climb || coke.jump >= 0) return out;
+        const level = cokeLevel();
+        LINKS.forEach(l => [[l.a, l.b, l.via, 'up'], [l.b, l.a, [...l.via].reverse(), 'down']].forEach(([from, to, via, dir]) => {
+          if (from.level !== level || Math.abs(gameState.playerX - from.x) > 70) return;
+          if (coke3On && level !== 'roof' && Math.abs(coke.side - from.side) > 2) return;
+          out[dir] = { to, via };
+        }));
+        return out;
+      }
+      function climbStart(dir) {
+        if (cokeBusy()) return;
+        const o = climbOptions()[dir];
+        if (!o) return;
+        const level = cokeLevel(), side = coke.side;
+        const h = level === 'road' ? roadH(side) : level === 'roof' ? ROOF_H : 0;
+        const y = level === 'road' ? CZ_FLOOR : level === 'roof' ? ROOF_Y : 0;
+        const end = o.to.level === 'road' ? { ...o.to, h: roadH(o.to.side) } : o.to;
+        coke.climb = { pts: [pt(gameState.playerX, h, y, side), ...o.via, end], seg: 0, t: 0, h2: h, y3: y, to: end };
+        coke.down = coke.top = false; coke.auto = false; coke.moving = coke.moving && !coke.dead;
+      }
+      function climbStep(dt) {
+        const c = coke.climb, a = c.pts[c.seg], b = c.pts[c.seg + 1];
+        const len = Math.max(30, Math.hypot(b.x - a.x, b.h - a.h), Math.abs(b.side - a.side) * 50);
+        c.t = Math.min(1, c.t + CLIMB_SPEED * dt / len);
+        const mix = k => a[k] + (b[k] - a[k]) * c.t;
+        gameState.playerX = coke.px = mix('x'); coke.side = mix('side'); c.h2 = mix('h'); c.y3 = mix('y');
+        if (Math.abs(b.x - a.x) > 5) gameState.facing = b.x > a.x ? 1 : -1;
+        coke.moved = true; coke.run += dt * 9;
+        if (c.t < 1) return;
+        c.t = 0;
+        if (++c.seg < c.pts.length - 1) return;
+        const to = c.to;
+        coke.climb = null; coke.down = to.level === 'road'; coke.top = to.level === 'roof';
+        if (coke.down) { coke.downTime = 0; coke.wave = 2; }
+        if (to.level === 'ramp') coke.spot = to.x;
+      }
+
+      // кнопки «Подняться / Спуститься» и клавиши (2D: ↑ ↓, везде: R F)
+      const climbButtons = ['up', 'down'].map(dir => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.cssText = czButton.style.cssText;
+        Object.assign(b.style, { left: 'auto', right: '18px', transform: 'none', bottom: dir === 'up' ? '150px' : '92px', display: 'none', touchAction: 'none' }); // справа, над кнопкой прыжка
+        b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); climbStart(dir); });
+        document.body.appendChild(b);
+        return b;
+      });
+      function climbHide() { climbButtons.forEach(b => { b.style.display = 'none'; }); }
+      function climbUi() {
+        const o = gameState.scene === 'coke' && !mmOpen && !gameState.modalOpen && !activeDialogue ? climbOptions() : {};
+        ['up', 'down'].forEach((dir, i) => {
+          const b = climbButtons[i], key = touch3 ? '' : dir === 'up' ? (coke3On ? 'R · ' : '↑ · ') : (coke3On ? 'F · ' : '↓ · ');
+          const label = key + (dir === 'up' ? '⬆ Подняться' : '⬇ Спуститься');
+          if (b.textContent !== label) b.textContent = label;
+          b.style.display = o[dir] ? 'block' : 'none';
+        });
+      }
+      addEventListener('keydown', e => {
+        if (e.repeat || cokeBusy()) return;
+        if (e.code === 'KeyR' || (!coke3On && (e.code === 'ArrowUp' || e.code === 'KeyW'))) climbStart('up');
+        if (e.code === 'KeyF' || (!coke3On && (e.code === 'ArrowDown' || e.code === 'KeyS'))) climbStart('down');
+      });
+
+      // --- лестницы 2D: такие же пролёты, как на ДСМ ---
+      function drawLadders2(g) {
+        const floor = g + COKE_DROP, seen = (a, b) => b > cameraX - 100 && a < cameraX + innerWidth * 3;
+        if (seen(ST_X1, ST_X2)) {
+          cokeStairs(ST_X1, floor + 6, ST_X2, g);
+          cokeBox(ST_X2 - 6, g, 76, 10, '#6c7075', '#a3a7ab', '#494c50', 20);
+        }
+        if (!seen(END_X1, LAD_X)) return;
+        const y = k => g - ROOF_H * k / 3;
+        [END_X1 - 30, END_X2 + 40].forEach(x => cokeBox(x, y(3), 14, ROOF_H, '#73777b', '#999da1', '#4c4f53', 12)); // стойки
+        cokeStairs(END_X1, y(0), END_X2, y(1));
+        cokeStairs(END_X2, y(1), END_X1, y(2));
+        cokeStairs(END_X1, y(2), END_X2, y(3));
+        [[END_X2 - 30, 1], [END_X1 - 40, 2], [END_X2 - 30, 3]].forEach(([x, k]) => {
+          cokeBox(x, y(k), 90, 12, '#6c7075', '#a3a7ab', '#494c50', 24);
+        });
+        // вертикальная: с дороги на рампу и крышу
+        [-18, 14].forEach(dx => cokeRect(LAD_X + dx, g - ROOF_H - 40, 5, floor - g + ROOF_H + 46, '#facc15'));
+        for (let ly = floor - 6; ly > g - ROOF_H - 30; ly -= 22) cokeRect(LAD_X - 18, ly, 36, 4, '#a8adb2');
+      }
+      function cokeFrontRail(g, from, to) { // ограждение края рампы с проходами к лестницам
+        const gaps = [[ST_X2 - 40, ST_X2 + 70], [LAD_X - 34, LAD_X + 34]];
+        for (let x = from; x < to; x += 60) if (!gaps.some(([a, b]) => x > a && x < b)) cokeRect(x, g - 26, 4, 32, '#eab308');
+        let x = from;
+        gaps.forEach(([a, b]) => { if (a > x && a < to) cokeRect(x, g - 28, a - x, 4, '#facc15'); x = Math.max(x, b); });
+        if (to > x) cokeRect(x, g - 28, to - x, 4, '#facc15');
+      }
+      function cokeEndWall(g) { // торец печи в самом начале
+        const x = COKE_FIRST - 65;
+        if (cameraX - 20 > x) return;
+        cokeBox(x - 400, g - 440, 400, 440, '#7a4a35', '#8f5a42', '#4f2f22', 20);
+        for (let y = g - 420; y < g; y += 26) cokeRect(x - 400, y, 400, 3, '#5a3526');
+      }
+
+      // --- лестницы 3D ---
+      function cokeRail3(box, end) {
+        const gaps = [[ST_X2 - 40, ST_X2 + 70], [LAD_X - 40, LAD_X + 40]];
+        let from = -300;
+        [...gaps, [end * 50 + 300, 0]].forEach(([a, b]) => {
+          const z = -(from + a) / 100, len = (a - from) / 50;
+          box('#facc15', 1.65, 1, z, 0.07, 0.07, len); box('#ca8a04', 1.65, 0.55, z, 0.05, 0.05, len);
+          from = b;
+        });
+        for (let z = 0; z > -end; z -= 1.5) if (!gaps.some(([a, b]) => -z * 50 > a && -z * 50 < b)) box('#eab308', 1.65, 0.5, z, 0.07, 1, 0.07);
+      }
+      function buildLadders3(box) {
+        const flight = (x1, y1, x2, y2, side) => { // пролёт: ступени, косоуры, жёлтые перила
+          const n = Math.round(Math.abs(y2 - y1) / 0.24), z1 = -x1 / 50, z2 = -x2 / 50;
+          for (let k = 1; k <= n; k++) box('#a8adb2', side, y1 + (y2 - y1) * k / n - 0.05, z1 + (z2 - z1) * (k - 0.5) / n, 1.1, 0.08, Math.abs(z2 - z1) / n + 0.04);
+          const len = Math.hypot(y2 - y1, z2 - z1), tilt = Math.atan2(y2 - y1, Math.abs(z2 - z1)) * (z2 < z1 ? 1 : -1);
+          [-0.58, 0.58].forEach(o => {
+            [['#565b60', -0.18, 0.18], ['#facc15', 1, 0.07]].forEach(([c, up, t]) => {
+              box(c, side + o, (y1 + y2) / 2 + up, (z1 + z2) / 2, 0.07, t, len).rotation.x = tilt;
+            });
+            for (let k = 0; k <= 4; k++) box('#eab308', side + o, y1 + (y2 - y1) * k / 4 + 0.5, z1 + (z2 - z1) * k / 4, 0.06, 1, 0.06);
+          });
+        };
+        const deck = (x, y, s1, s2, w = 1.4) => box('#8d9094', (s1 + s2) / 2, y - 0.09, -x / 50, Math.abs(s2 - s1) + 1.2, 0.16, w);
+        flight(ST_X1, CZ_FLOOR, ST_X2, 0, 2.3);
+        deck(ST_X2 + 25, 0, 1.9, 2.3);
+        const h = ROOF_Y / 3;
+        flight(END_X1, 0, END_X2, h, 0.6); flight(END_X2, h, END_X1, h * 2, -0.7); flight(END_X1, h * 2, END_X2, ROOF_Y, 0.6);
+        deck(END_X2 + 30, h, -0.7, 0.6); deck(END_X1 - 30, h * 2, -0.7, 0.6); deck(END_X2 + 30, ROOF_Y, -2, 0.6);
+        [1.75, 2.25].forEach(s => box('#facc15', s, (CZ_FLOOR + ROOF_Y + 1) / 2, -LAD_X / 50, 0.09, ROOF_Y + 1 - CZ_FLOOR, 0.09));
+        for (let y = CZ_FLOOR + 0.3; y < ROOF_Y + 0.6; y += 0.4) box('#a8adb2', 2, y, -LAD_X / 50, 0.5, 0.06, 0.07);
+        deck(LAD_X, ROOF_Y, -2, 1.2);
       }

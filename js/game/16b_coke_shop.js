@@ -1,9 +1,12 @@
       // --- КОКСОВЫЙ ЦЕХ. ДСМ — двересъёмная машина (рисунок: drawDSM, управление: toggleDSM) ---
-      const COKE_STEP = 130, COKE_FIRST = 960, COKE_DOORS = 45, COKE_TOP_NUM = 49;
-      const COKE_WIDTH = COKE_FIRST + COKE_DOORS * COKE_STEP + 300;
+      const COKE_STEP = 130, COKE_FIRST = 300, COKE_DOORS = 73, COKE_TOP_NUM = 77; // двери №77…№5
+      const cokeDoorX = num => COKE_FIRST + (COKE_TOP_NUM - num) * COKE_STEP;
+      const COKE_WIDTH = cokeDoorX(5) + 700;   // за дверью №5 — лестницы наверх
+      const COKE_END = cokeDoorX(5) + 100;     // дальше ДСМ не едет
+      const DSM_TRIGGER = cokeDoorX(50) + COKE_STEP / 2, DSM_APPEAR = 350; // прошла дверь №50 — ДСМ в 7 м позади
       const COKE_WARN = 0.8, COKE_FIRE = 0.7, COKE_COOL = 1.5; // мигание, огонь, пауза двери после огня
       const COKE_HALF = COKE_STEP / 2; // огонь: своя дверь + половина промежутка с каждой стороны
-      const DSM_START = 700, DSM_SPEED = 200; // DSM_START — передний край ДСМ
+      const DSM_START = 600, DSM_SPEED = 200; // DSM_START — передний край ДСМ
       const COKE_DROP = 230, DSM_SCALE = 1.13; // рельсы ДСМ ниже рампы на COKE_DROP
       const RUN_SPEED = 260, JUMP_TIME = 0.7, JUMP_HIGH = 100;
       const PIT_W = 100, PIT_Y = 150; // ширина провала и глубина, на которой лежит героиня
@@ -12,7 +15,7 @@
       const PIT_EYE = [-1.6, -0.4, 1.7];       // высота глаз: дно ямы, выступ, рампа
       const CRUMBLE_TIME = 0.8;             // сколько трескается кирпич под ногами
       // провалы вдоль рампы через равные промежутки; shaky — кирпичи трясутся и падают под ногами
-      const COKE_PITS = [[1690], [2420, true], [3150], [3885, true], [4620], [5350, true], [6080]];
+      const COKE_PITS = [[4670], [5400, true], [6130], [6865, true], [7600], [8330, true], [9060]];
       let coke = null;
 
       // ДСМ стоит, пока не нажата клавиша 1 (или кнопка на экране); повторное нажатие — стоп
@@ -42,8 +45,8 @@
       function cokeReset() {
         // fire — только сейчас активные двери
         coke = { fire: new Map(), next: 1, dsm: DSM_START, moving: false, hit: 0, crush: 0, burn: 0, lives: 3, time: 0, cool: new Map(),
-          auto: false, jump: -1, fall: null, run: 0, moved: false, px: CZ_START_X, side: 0,
-          down: false, drop: null, dead: null, speed: DSM_SPEED, spot: CZ_START_X, downTime: 0, wave: 0, lent: false,
+          auto: false, jump: -1, fall: null, run: 0, moved: false, px: CZ_START_X, side: CZ_START_SIDE,
+          down: true, top: false, climb: null, triggered: false, drop: null, dead: null, speed: DSM_SPEED, spot: null, downTime: 0, wave: 0, lent: false,
           pits: COKE_PITS.map(([x, shaky]) => ({ x, shaky: !!shaky, t: -1, open: !shaky })) };
         czSpawnAll(); czHide();
         gameState.playerX = CZ_START_X; gameState.depth = 0; gameState.facing = 1; cameraX = 0;
@@ -68,7 +71,7 @@
         const here = gameState.scene === 'coke';
         dsmButton.style.display = here && !mmOpen && !(coke && coke.dead) ? 'block' : 'none';
         autoButton.style.display = dsmButton.style.display;
-        if (!here) { coke = null; czHide(); return; }
+        if (!here) { coke = null; czHide(); climbHide(); return; }
         if (!coke) cokeReset();
         inspectorGrace = Math.max(inspectorGrace, 3);
         const label = coke.moving ? '1 · ДСМ: стоп' : '1 · ДСМ: поехали';
@@ -80,13 +83,18 @@
         if (czUpdate(dt)) { coke.hit -= dt; return; } coke.hit -= dt; coke.crush -= dt; coke.burn -= dt;
         if (coke.moving && !coke.drop) { // во время прыжка-катсцены ДСМ ждёт
           coke.speed += (dsmSpeed() - coke.speed) * Math.min(1, dt * 2);
-          coke.dsm = Math.min(COKE_WIDTH - 200, coke.dsm + coke.speed * dt);
-          if (coke.dsm >= COKE_WIDTH - 200) coke.moving = false;
-          if (!coke.drop && gameState.playerX < coke.dsm + 34 && (!coke.down || coke.side < CZ_DSM_SIDE)) {
+          coke.dsm = Math.min(COKE_END, coke.dsm + coke.speed * dt);
+          if (coke.dsm >= COKE_END) coke.moving = false;
+          if (!coke.drop && !cokeAbove() && gameState.playerX < coke.dsm + 34 && (!coke.down || coke.side < CZ_DSM_SIDE)) {
             czDie('crush'); return;
           }
         }
         if (!coke.drop) cokeMove(dt);
+        if (!coke.triggered && gameState.playerX > DSM_TRIGGER) { // прошла дверь №50
+          coke.triggered = true; coke.moving = true;
+          coke.dsm = Math.min(COKE_END, gameState.playerX - DSM_APPEAR); coke.speed = dsmSpeed();
+          showToast('ДСМ сзади! Беги!');
+        }
         czUpdateZombies(dt);
         if (coke.dead) return;
         const x = gameState.playerX;
@@ -96,7 +104,7 @@
         coke.fire.forEach((d, i) => {
           d.t += dt;
           const on = d.t >= d.warn && d.t < d.warn + COKE_FIRE;
-          if (on && !coke.fall && !coke.down && !coke.drop && Math.abs(x - (COKE_FIRST + i * COKE_STEP)) <= COKE_HALF) burned = true;
+          if (on && !coke.fall && !coke.down && !coke.drop && Math.abs(x - (COKE_FIRST + i * COKE_STEP)) <= COKE_HALF && !coke.top && !coke.climb) burned = true;
           if (d.t >= d.warn + COKE_FIRE) { coke.fire.delete(i); coke.cool.set(i, coke.time + COKE_COOL); }
         });
         if (burned && coke.hit <= 0) {
@@ -108,7 +116,7 @@
       // скорость ДСМ по отрыву (метры → пикселей в секунду): близко — притормаживает, далеко — догоняет
       const DSM_CURVE = [[3, 110], [7, 170], [10, 210], [16, 290], [25, 420]];
       function dsmSpeed() {
-        if (coke.down) return DSM_SPEED;
+        if (coke.down && !coke.triggered) return DSM_SPEED;
         const gap = (gameState.playerX - coke.dsm) / 50;
         let v = DSM_CURVE[0][1];
         for (let i = 1; i < DSM_CURVE.length; i++) {
@@ -120,9 +128,10 @@
 
       // автобег, прыжок и провалы
       function cokeMove(dt) {
+        if (coke.climb) { climbStep(dt); return; } // на лестнице
         coke.pits.forEach(h => {
           if (!h.shaky) return;
-          if (h.t < 0) { if (!coke.down && !coke.fall && coke.jump < 0 && Math.abs(gameState.playerX - h.x) < PIT_W / 2) h.t = 0; return; }
+          if (h.t < 0) { if (!coke.down && !coke.top && !coke.fall && coke.jump < 0 && Math.abs(gameState.playerX - h.x) < PIT_W / 2) h.t = 0; return; }
           h.t += dt;
           if (h.t >= CRUMBLE_TIME) h.open = true;
         });
@@ -160,9 +169,9 @@
         }
         coke.moved = Math.abs(gameState.playerX - coke.px) > 1 || Math.abs(coke.side - oldSide) > 0.02;
         if (coke.moved) coke.run += dt * 13;
-        if (!coke.moving && (!coke.down || coke.side < CZ_DSM_SIDE)) gameState.playerX = Math.max(gameState.playerX, coke.dsm + 36); // сквозь стоящую ДСМ не пройти
+        if (coke.triggered && !coke.moving && !coke.top && (!coke.down || coke.side < CZ_DSM_SIDE)) gameState.playerX = Math.max(gameState.playerX, coke.dsm + 36); // сквозь стоящую ДСМ не пройти
         coke.px = gameState.playerX;
-        if (coke.jump >= 0 || coke.down || coke.drop) return;
+        if (coke.jump >= 0 || coke.down || coke.top || coke.drop) return;
         const pit = coke.pits.find(h => h.open && Math.abs(gameState.playerX - h.x) < PIT_W / 2 - 6);
         if (pit) { coke.fall = { x: pit.x, t: 0, stage: 0, hop: -1 }; gameState.playerX = coke.px = pit.x; }
       }
@@ -304,7 +313,7 @@
       function drawCoke(groundY, viewW) {
         const left = cameraX - 20, right = cameraX + viewW + 20, g = groundY, w = right - left;
         cokeRect(left, g - 900, w, 900, '#8fb4d0'); // небо
-        for (let i = -8; i <= COKE_DOORS + 3; i++) {
+        for (let i = 0; i <= COKE_DOORS + 6; i++) {
           const x = COKE_FIRST + i * COKE_STEP;
           if (x < left - COKE_STEP || x > right + COKE_STEP) continue;
           cokeRect(x - 65, g - 440, COKE_STEP, 440, '#201b19');
@@ -328,6 +337,7 @@
             ctx.fillText(COKE_TOP_NUM - i, x, g - 412);
           }
         }
+        cokeEndWall(g);
         cokeRect(left, g - 500, w, 62, '#2b2624'); cokeRect(left, g - 500, w, 8, '#514a45'); // верх батареи
         cokeRect(left, g - 486, w, 24, '#4b4f54'); cokeRect(left, g - 484, w, 6, '#777d83'); // газопровод
         cokeRail(Math.floor(left / 36) * 36, g - 500, Math.ceil(w / 36) * 36 + 36);
@@ -348,6 +358,7 @@
         for (let x = Math.floor(left / 44) * 44; x < right; x += 44) cokeRect(x, f + 10, 22, 16, '#2f251f');
         cokeRect(left, f, w, 10, '#9ca3af'); cokeRect(left, f, w, 3, '#e5e7eb');
         czDraw2(g, false);
+        drawLadders2(g);
       }
 
       // ДСМ: px — передний край, колёса стоят на рельсе g
@@ -438,8 +449,7 @@
         });
         // ограждение по краю рампы (перед героиней)
         const from = Math.floor(cameraX / 60) * 60 - 60, to = cameraX + innerWidth * 2.5;
-        for (let x = from; x < to; x += 60) cokeRect(x, g - 26, 4, 32, '#eab308');
-        cokeRect(from, g - 28, to - from, 4, '#facc15');
+        cokeFrontRail(g, from, to);
         // ДСМ стоит колёсами на нижних рельсах, палуба — на уровне рампы
         const f = g + COKE_DROP;
         ctx.save(); ctx.translate(coke.dsm, f); ctx.scale(DSM_SCALE, DSM_SCALE); ctx.translate(-coke.dsm, -f);
@@ -455,7 +465,7 @@
         const msg = coke.dead ? (coke.dead.kind === 'crush' ? 'ДСМ задавила!' : '') : coke.fall && coke3On && coke.fall.t > FALL_DOWN + FALL_LIE3 ? 'Выбирайся: жми «Прыжок»' : coke.hit > 0.3 ? (coke.down ? (coke.downTime > 0.4 ? 'Укусили!' : '') : 'Горячо!') : '';
         ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 18px Inter, sans-serif';
         ctx.fillText('❤️'.repeat(coke.lives), cw / 2, msg ? 78 : 36);
-        if (!msg && !coke.down && !coke.dead && coke.time < 9) {
+        if (!msg && !coke.down && !coke.top && !coke.climb && !coke.dead && coke.time > 2 && gameState.playerX < cokeDoorX(66)) {
           ctx.fillStyle = '#fde047'; ctx.fillText(touch3 ? 'Спрыгнуть с рампы: свайп вниз' : 'Спрыгнуть с рампы: ↓ или S', cw / 2, 100);
         }
         if (!msg) { ctx.restore(); return; }
@@ -496,10 +506,11 @@
         if (coke.auto && fwd < -0.5) coke.auto = false;
         const c = Math.cos(look3.yaw), n = Math.sin(look3.yaw), step = RUN_SPEED * dt;
         const along = coke.auto ? 1 : c * fwd + n * side, across = coke.auto ? c * side : c * side - n * fwd;
-        gameState.playerX = Math.min(COKE_WIDTH - 46, gameState.playerX + along * step);
-        coke.side = Math.max(coke.down ? CZ_SIDE_MIN : -1.4, Math.min(coke.down ? CZ_SIDE_MAX : 1.35, coke.side + across * step / 50));
+        gameState.playerX = Math.max(46, Math.min(COKE_WIDTH - 46, gameState.playerX + along * step));
+        const lo = coke.top ? -2.45 : coke.down ? CZ_SIDE_MIN : -1.4, hi = coke.top ? -1.55 : coke.down ? CZ_SIDE_MAX : 1.35;
+        coke.side = Math.max(lo, Math.min(hi, coke.side + across * step / 50));
         // прыжок у правых перил в сторону дороги — перелезла и спрыгнула
-        if (!coke.down && coke.jump > 0.08 && coke.side >= 1.3 && across > 0.3) czDrop();
+        if (!coke.down && !coke.top && coke.jump > 0.08 && coke.side >= 1.3 && across > 0.3) czDrop();
         if (Math.abs(along) > 0.1) gameState.facing = along < 0 ? -1 : 1;
         if (gameState.playerX >= COKE_WIDTH - 46) coke.auto = false;
       }
@@ -597,8 +608,9 @@
         box('#4a4540', 3, -4.8, mid, 14, 0.2, len);
         [-1.6, 1.6, 4.8].forEach(x => box('#9ca3af', x, -4.6, mid, 0.15, 0.2, len));
         box('#6f665d', -1.9, -2.5, mid, 0.4, 4.6, len);
-        box('#facc15', 1.65, 1, mid, 0.07, 0.07, len); box('#ca8a04', 1.65, 0.55, mid, 0.05, 0.05, len);
-        for (let z = 0; z > -end; z -= 1.5) box('#eab308', 1.65, 0.5, z, 0.07, 1, 0.07);
+        cokeRail3(box, end);
+        buildLadders3(box);
+        box('#6f665d', -2, 3.3, -(COKE_FIRST - 110) / 50, 1.2, 7.2, 1.2); // торец: начало печи
         box('#201b19', -2.4, 3, mid, 0.4, 6.4, len);
         box('#2b2624', -2, 6.6, mid, 1.2, 1, len);
         box('#4b4f54', -1.5, 5.8, mid, 0.4, 0.4, len);
@@ -665,7 +677,7 @@
           else { y = 1.7 - 4.6 * down * down + 1.3 * up; tilt = 1.1 * down * (1 - up); }
         } else if (coke.jump >= 0) { const j = coke.jump / JUMP_TIME; y += 6.2 * j * (1 - j); }
         else if (coke.moved) y += Math.abs(Math.sin(coke.run)) * 0.1;
-        y += CZ_FLOOR * czLevel() + 1.2 * czArc();
+        y += coke.climb ? coke.climb.y3 : coke.top ? ROOF_Y : CZ_FLOOR * czLevel() + 1.2 * czArc();
         if (f) { // в яме камера сама смотрит на ступеньку, крутить нельзя
           const up = f.t > FALL_DOWN + FALL_LIE3, want = !up ? 0 : f.hop >= 0 || f.stage ? 0.45 : -0.5;
           look3.yaw = Math.atan2(Math.sin(look3.yaw), Math.cos(look3.yaw)) * 0.8;
@@ -723,7 +735,7 @@
 
         const gap = Math.max(0, Math.round((gameState.playerX - coke.dsm) / 50));
         const msg = coke.dead ? (coke.dead.kind === 'crush' ? 'ДСМ задавила!' : '') : coke.fall && coke3On && coke.fall.t > FALL_DOWN + FALL_LIE3 ? 'Выбирайся: жми «Прыжок»' : coke.hit > 0.3 ? (coke.down ? (coke.downTime > 0.4 ? 'Укусили!' : '') : 'Горячо!') : '';
-        const text = '❤️'.repeat(coke.lives) + '\nДСМ сзади: ' + gap + ' м' + (msg ? '\n' + msg : '');
+        const text = '❤️'.repeat(coke.lives) + (coke.triggered || coke.moving ? '\nДСМ сзади: ' + gap + ' м' : '') + (msg ? '\n' + msg : '');
         if (hud3.textContent !== text) hud3.textContent = text;
         hud3.style.color = coke.moving && gap < 6 ? '#ff5340' : '#fde047';
         el.style.filter = coke.hit > 0.9 ? 'sepia(1) saturate(5) hue-rotate(-30deg)' : '';
