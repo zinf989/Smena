@@ -448,13 +448,18 @@
       function drawWorkshop(groundY) {
         ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, WORKSHOP_WIDTH, groundY);
         ctx.fillStyle = '#334155'; ctx.fillRect(0, groundY, WORKSHOP_WIDTH, 180);
+        const peaceArt = zhdcPeaceOn(); // дополнительная графика мирного цеха
+        if (peaceArt) drawZhdcPeaceWall(groundY);
         drawFactoryWindows(groundY);
+        if (peaceArt) drawZhdcPeaceWindows(groundY);
         const bgRailY = groundY - 46;
         ctx.fillStyle = '#252c38'; ctx.fillRect(0, bgRailY - 4, WORKSHOP_WIDTH, 50);
         ctx.fillStyle = '#64748b'; ctx.fillRect(1100, bgRailY, 1150, 4);
+        if (peaceArt) drawZhdcPeaceFloor(groundY);
         ctx.save(); ctx.translate(1120, bgRailY); ctx.scale(0.95, 0.95);
         drawLocomotive(0, 0); drawWagon(270, 0); drawWagon(495, 0); drawWagon(720, 0); drawWagon(945, 0);
         ctx.restore();
+        if (peaceArt) drawZhdcPeaceTrain(groundY);
         if (isZhdcInfected()) drawZhdcInfectedBack(groundY);
         if (smokingAreaGroup.length === 0) {
           ctx.save(); ctx.translate(1300, bgRailY + 2); ctx.scale(0.78, 0.78);
@@ -473,7 +478,9 @@
         drawWorkbench(2070, groundY);
         drawBarrel(2165, groundY, '#1d4ed8'); drawBarrel(2203, groundY, '#b91c1c'); drawBarrel(2241, groundY, '#15803d');
         drawBarrel(668 - 2, groundY, '#ca8a04');
+        if (peaceArt) drawZhdcPeaceGear(groundY);
         drawLamps(groundY);
+        if (peaceArt) drawZhdcPeaceLight(groundY);
         if (isZhdcInfected()) drawZhdcInfectedLight(groundY);
         if (workshopChat) {
           ctx.save(); ctx.globalAlpha = workshopChat.leaveAlpha;

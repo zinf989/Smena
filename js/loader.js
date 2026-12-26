@@ -15,6 +15,7 @@
     '12_street_bus_locations',
     '13_workshop_shop',
     '13a_zhdc_infected_visuals',
+    '13b_zhdc_peace_visuals',
     '14_rooms_sbo',
     '16_tea_desk_loop',
     '17_main_menu'
