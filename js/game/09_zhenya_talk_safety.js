@@ -261,7 +261,7 @@
             <div style="display:flex;justify-content:space-between"><span>${DISP_NAMES[who]}</span><span>${disposition[who]}% · ${DISP_LEVELS[dispLevel(who)]}</span></div>
             <div style="height:10px;background:#334155;border-radius:5px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${disposition[who]}%;background:hsl(${disposition[who] * 1.2},70%,45%)"></div></div>
           </div>`).join('');
-        const btn = (text, act, who = '', d = 0) => `<button data-act="${act}" data-who="${who}" data-d="${d}" style="background:#334155;border-radius:9px;padding:7px 10px;font-weight:700">${text}</button>`;
+        const btn = (text, act, who = '', d = 0, off = false) => `<button data-act="${act}" data-who="${who}" data-d="${d}" ${off ? 'disabled' : ''} style="${off ? 'opacity:.4;' : ''}background:#334155;border-radius:9px;padding:7px 10px;font-weight:700">${text}</button>`;
         const teleportTo = gameState.scene.startsWith('checkpoint') ? 'Территория завода' : 'Перед проходной';
         document.getElementById('menu-body').innerHTML =
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
@@ -270,6 +270,7 @@
           btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
+          btn('⏭ Пропустить задание', 'skip', '', 0, !canSkipQuest()) +
           btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
         if (menuPage === 'disp') document.getElementById('menu-body').innerHTML =
           btn('← Назад', 'page', 'main') + '<div style="color:#fbbf24;margin:12px 0 8px">Расположение</div>' + rows +
@@ -310,12 +311,50 @@
           renderMenu();
         }
         else if (act === 'page') { menuPage = who; renderMenu(); }
+        else if (act === 'skip') { closeMenu(); skipQuest(); }
         else if (act === 'god' || act === 'ammo') { cheats[act] = !cheats[act]; renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
         else if (act === 'weather') {
           const kinds = Object.keys(WEATHER);
           setWeather(kinds[(kinds.indexOf(gameState.weather) + 1) % kinds.length]); renderMenu();
         }
+      }
+
+      // --- ТЕСТ: ПРОПУСК ЗАДАНИЯ ИЗ ТРЕКЕРА ---
+      function canSkipQuest() {
+        return otStep > 0 && introStep < 3; // ещё не взято или уже всё выполнено
+      }
+
+      // Перенос рядом с персонажем или предметом следующего этапа
+      function goToQuestSpot(scene, x) {
+        gameState.facing = 1;
+        switchScene(scene, x - 40);
+      }
+
+      function goToBoss() {
+        if (tea.out) goToQuestSpot('workshop', tea.walkX); // вышел за чаем
+        else goToQuestSpot('room_chief', chief.x);
+      }
+
+      // Засчитывает то, что сейчас написано в трекере, и переносит к следующему этапу
+      function skipQuest() {
+        if (!canSkipQuest() || activeDialogue || kick || watching || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
+        standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
+        if (otStep < 4) { otStep = 4; goToBoss(); } // инструктаж и экзамен
+        else if (otStep === 4) { otStep = 5; goToQuestSpot('room_econ', 650); } // к кладовщику
+        else if (introStep === 0) { // роба получена, к шкафчику №21
+          introStep = 1;
+          goToQuestSpot('sbo_women', getLockerX(SBO_WOMEN_LOCKERS.findIndex(l => l.isPlayerLocker)) + 40);
+        }
+        else if (introStep === 1 && gameState.playerOutfit !== 'work') { gameState.playerOutfit = 'work'; goToBoss(); }
+        else if (introStep === 1) { // знакомиться с работниками
+          introStep = 2; generateWorkshopChatEvent();
+          goToQuestSpot('workshop', workshopChat.x1);
+        }
+        else if (introMet.size < 3) { ['worker_sanya', 'worker_oleg', 'master'].forEach(id => introMet.add(id)); goToBoss(); }
+        else introStep = 3; // последний этап, переносить некуда
+        updateQuestUI();
+        showToast('Задание пропущено');
       }
 
       function canSprayNow() {
