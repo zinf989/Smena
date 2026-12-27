@@ -768,6 +768,7 @@
         updateTea(dt);
         updateWatch();
         updateSboNPCs(dt);
+        updateCanteen(dt);
 
         if (gameState.scene === 'workshop' && Math.random() < 0.25) {
           sparks.push({ x: 1565, y: groundY - 72, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, life: 22 });
@@ -812,6 +813,7 @@
           case 'room_ot': drawOtRoom(groundY); break;
           case 'room_pass': drawPassRoom(groundY); break;
           case 'yard': drawYard(groundY, viewW, viewTop, viewBottom); break;
+          case 'canteen': drawCanteen(groundY); break;
           case 'checkpoint_street': drawCheckpointStreet(groundY, viewW); break;
           case 'checkpoint': drawCheckpoint(groundY); break;
           case 'office':

@@ -32,6 +32,9 @@
             { id: 'to_yard', x: WORKSHOP_WIDTH - 80, range: 85 }
           ];
         }
+        if (gameState.scene === 'canteen') {
+          return [{ id: 'to_yard_from_canteen', x: CANTEEN_EXIT_X, range: 70 }, { id: 'canteen_server', x: CANTEEN_SERVER_X, range: 70 }];
+        }
         const exit = { id: 'exit_room', x: ROOM_EXIT_X, range: 70 };
         if (gameState.scene === 'room_food') {
           return [exit, { id: 'food_kettle', x: 874, range: 45 },
@@ -57,7 +60,8 @@
             { id: 'to_workshop', x: 125 + YARD_OFFSET_X, range: 95 },
             { id: 'vending_machine', x: VENDING_MACHINE_X, range: 72 },
             { id: 'to_office', x: WORLD_WIDTH - 130 + YARD_OFFSET_X, range: 90 },
-            { id: 'to_sbo', x: SBO_DOOR_X, range: 90 }
+            { id: 'to_sbo', x: SBO_DOOR_X, range: 90 },
+            { id: 'to_canteen', x: CANTEEN_DOOR_X, range: 90 }
           ];
         }
         if (gameState.scene === 'office') {
@@ -351,6 +355,12 @@
           switchScene('office_2f', OFFICE_WIDTH / 2);
         } else if (near.id === 'to_office_1f') {
           switchScene('office', OFFICE_WIDTH - 120);
+        } else if (near.id === 'to_canteen') {
+          switchScene('canteen', CANTEEN_EXIT_X + 60);
+        } else if (near.id === 'to_yard_from_canteen') {
+          switchScene('yard', CANTEEN_DOOR_X);
+        } else if (near.id === 'canteen_server') {
+          startDialogue([{ speaker: 'Сотрудница столовой', text: 'Здравствуйте! Берите поднос, сегодня борщ и котлеты.' }]);
         } else if (near.id === 'to_sbo') {
           switchScene('sbo_hall', SBO_HALL_WIDTH / 2);
         } else if (near.id === 'to_yard_from_sbo') {

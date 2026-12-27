@@ -5,7 +5,7 @@
       const OFFICE_WIDTH = 2200;
       const WORKSHOP_WIDTH = 2400;
       const YARD_OFFSET_X = 240;
-      const YARD_WIDTH = 2120;
+      const YARD_WIDTH = 2540; // справа — здание столовой
 
       // Размеры помещений СБО (баня)
       const SBO_HALL_WIDTH = 1100;
@@ -58,6 +58,7 @@
         switch (gameState.scene) {
           case 'workshop': return WORKSHOP_WIDTH;
           case 'yard': return YARD_WIDTH;
+          case 'canteen': return CANTEEN_WIDTH;
           case 'checkpoint_street': return CP_STREET_WIDTH;
           case 'checkpoint': return CP_WIDTH;
           case 'room_master':

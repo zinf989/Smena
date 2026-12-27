@@ -581,6 +581,8 @@
         ctx.fillStyle = '#0284c7'; ctx.fillRect(SBO_DOOR_X - 62, groundY - 118, 124, 12);
         if (nearbyId === 'to_sbo') drawNameTag(SBO_DOOR_X, groundY - 166, 'СБО (баня)', true, '[E] Войти');
 
+        drawCanteenBuilding(groundY, nearbyId);
+
         // Кофеаппарат у заводоуправления (с очередью)
         drawVendingMachine(VENDING_MACHINE_X, groundY);
         vendingQueue.forEach((npc, idx) => {
