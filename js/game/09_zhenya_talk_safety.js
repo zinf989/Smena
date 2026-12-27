@@ -263,6 +263,7 @@
         document.getElementById('menu-body').innerHTML =
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
           btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' + '</div>' +
+          '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + '</div>' +
           btn('👥 Расположение', 'page', 'disp') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
@@ -294,7 +295,9 @@
           closeMenu();
           if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
           standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
-          if (gameState.scene.startsWith('checkpoint')) switchScene('yard', 1850);
+          if (who === 'office') switchScene('office', OFFICE_WIDTH / 2);
+          else if (who === 'sbo_hall') switchScene('sbo_hall', SBO_HALL_WIDTH / 2);
+          else if (gameState.scene.startsWith('checkpoint')) switchScene('yard', 1850);
           else switchScene('checkpoint_street', 230);
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }

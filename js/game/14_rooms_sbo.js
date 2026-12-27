@@ -212,7 +212,8 @@
 
       function talkOtEngineer() {
         gameState.facing = gameState.playerX < 728 ? 1 : -1;
-        if (otStep === 3) { startDialogue([{ speaker: 'Инженер', text: 'Хорошо, надеюсь запомнили.' }]); return; }
+        if (otStep === 4) { startDialogue([{ speaker: 'Инженер', text: 'Удачной работы!' }]); return; }
+        if (otStep === 3) { startOtExam([]); return; } // пересдача
         otStep = 1;
         startDialogue([{ speaker: 'Инженер', text: 'Здравствуйте. Присаживайтесь' }]);
       }
@@ -227,6 +228,73 @@
         ], otBlackout);
       }
 
+      // Экзамен: вопрос, затем варианты [текст, реакция инженера]; первый вариант — правильный
+      const OT_PASS = 4;
+      const OT_EXAM = [
+        ['Что нужно надеть перед выходом в цех?',
+          ['Каску, спецодежду и необходимые средства защиты.', 'Верно. Вот это уже разговор.'],
+          ['Любимую кепку. Начальник всё равно не заметит.', 'Кепка, конечно, вещь хорошая, но голову она от падающего предмета не спасёт.'],
+          ['Главное — надеть уверенное выражение лица.', 'Уверенность — это прекрасно. Но сертификата на ударопрочность у неё нет.']],
+        ['Вы заметили, что оборудование искрит. Что делать?',
+          ['Прекратить работу и сообщить руководителю.', 'Правильно. Геройствовать не нужно.'],
+          ['Постучать по нему три раза. Обычно помогает.', 'Молотком по оборудованию стучать не нужно. Особенно если оно ещё работает.'],
+          ['Позвать коллегу и сказать: «Смотри, что-то искрит».', 'Теперь искры смотрят уже двое. Безопаснее от этого не стало.']],
+        ['Можно ли приступать к работе без инструктажа?',
+          ['Нет, сначала необходимо пройти инструктаж.', 'Совершенно верно.'],
+          ['Конечно. Я же не первый день живу.', 'Оптимизм — это хорошо, но инструктаж всё-таки обязателен.'],
+          ['Можно, если очень хочется домой пораньше.', 'Домой хочется всем. Важно туда дойти целой.']],
+        ['Что делать при пожаре?',
+          ['Сообщить о пожаре, предупредить людей и действовать по плану эвакуации.', 'Отлично. Всё по порядку.'],
+          ['Быстро сделать фотографию для рабочего чата.', 'Фотографии потом покажете. Сейчас главное — безопасность.'],
+          ['Проверить, не горит ли что-нибудь ценное.', 'Самое ценное здесь — это вы и ваши коллеги. Всё остальное спишем.']],
+        ['Можно ли находиться под поднятым грузом?',
+          ['Нет, находиться под поднятым грузом запрещено.', 'Именно так.'],
+          ['Можно, если крановщик хороший человек.', 'Крановщик может быть золотым человеком, а стропы — нет.'],
+          ['Можно, если очень быстро пробежать.', 'Давайте оставим проверку скорости бега для спортивных соревнований.']]
+      ];
+
+      function startOtExam(before) {
+        startDialogue([...before, { speaker: 'Инженер', text: 'Ну что, давайте проверим, насколько внимательно вы слушали. Всего пять вопросов. Постарайтесь ответить правильно.' }], () => askOt(0, 0));
+      }
+
+      function askOt(i, score) {
+        const [question, ...answers] = OT_EXAM[i];
+        const order = answers.map((a, k) => [Math.random(), a, k]).sort((p, q) => p[0] - q[0]);
+        startDialogue([{ speaker: 'Инженер', text: 'Вопрос ' + (i + 1) + ' из ' + OT_EXAM.length + '. ' + question,
+          choices: order.map(([, [label, reply], k]) => ({ label, pick: () => {
+            const total = score + (k === 0 ? 1 : 0);
+            startDialogue([{ speaker: 'Инженер', text: reply }], () => i + 1 < OT_EXAM.length ? askOt(i + 1, total) : finishOt(total));
+          } })) }]);
+      }
+
+      function finishOt(score) {
+        const result = 'Ваш результат: ' + score + ' из ' + OT_EXAM.length + '. ';
+        if (score < OT_PASS) { startDialogue([{ speaker: 'Инженер', text: result + 'Пока не сдано. Подумайте и подходите на пересдачу.' }]); return; }
+        otStep = 4;
+        startDialogue([{ speaker: 'Инженер', text: result + 'Экзамен сдан!' }, { speaker: 'Инженер', text: 'Ах да… и вот ещё что…' }], showOtCard);
+      }
+
+      // Вид на руки с памяткой, 6 секунд
+      function showOtCard() {
+        const view = document.createElement('div');
+        view.style.cssText = 'position:fixed;inset:0;z-index:9999;background:radial-gradient(circle,#6b5a45,#1c1917);display:flex;justify-content:center;align-items:flex-end;overflow:hidden';
+        const hand = (side, flip) => '<svg viewBox="0 0 120 200" style="position:absolute;bottom:0;' + side + ':-88px;width:120px;height:200px;transform:scaleX(' + flip + ')">' +
+          '<path d="M0 200 L5 150 L55 130 L75 165 L60 200Z" fill="#4b5563"/><path d="M5 152 L55 132 L60 144 L9 166Z" fill="#dc2626"/>' +
+          '<path d="M12 148 Q10 95 45 70 Q70 55 72 75 L62 100 Q92 78 108 86 Q116 100 90 112 L58 138Z" fill="#f1c7a3" stroke="#b9855f" stroke-width="2"/></svg>';
+        view.innerHTML = '<div style="position:relative;height:92vh;aspect-ratio:335/455;max-width:70vw;margin-bottom:4vh">' +
+          '<img src="pictures/safety_card.png" alt="Анализ безопасности выполнения работ" style="width:100%;height:100%;object-fit:contain">' +
+          hand('left', 1) + hand('right', -1) + '</div>';
+        document.body.appendChild(view);
+        gameState.modalOpen = true;
+        setTimeout(() => {
+          view.remove(); gameState.modalOpen = false;
+          startDialogue([
+            { speaker: 'Инженер', text: 'Запомните эти правила, можете положить их себе пока в кармашек.' },
+            { speaker: 'Инженер', text: 'Удачной работы!' }
+          ]);
+        }, 6000);
+      }
+
       function otBlackout() {
         const veil = document.createElement('div');
         veil.textContent = 'Спустя некоторое время…';
@@ -237,7 +305,7 @@
         setTimeout(() => { veil.style.opacity = 0; }, 3200);
         setTimeout(() => {
           veil.remove(); gameState.modalOpen = false; otStep = 3;
-          startDialogue([{ speaker: 'Инженер', text: 'Хорошо, надеюсь запомнили.' }]);
+          startOtExam([{ speaker: 'Инженер', text: 'Хорошо, надеюсь запомнили.' }]);
         }, 3800);
       }
 
