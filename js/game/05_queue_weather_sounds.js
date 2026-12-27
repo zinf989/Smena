@@ -245,7 +245,7 @@
 
       function generateWorkshopChatEvent() {
         workshopChat = null;
-        const needed = introStep === 2; // по заданию Саня и Олег всегда на месте
+        const needed = introStep === 2 || isJobActive(); // по заданию Саня и Олег всегда на месте
         if (!needed && Math.random() > 0.65) return;
         const roll = Math.random();
         let topic = 'joke';

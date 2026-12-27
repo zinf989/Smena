@@ -474,7 +474,7 @@
       }
 
       function updateQuestUI() {
-        if (!SAP_QUEST_ENABLED || introStep < 3) { updateIntroQuestUI(); return; }
+        if (!SAP_QUEST_ENABLED || introStep < 3 || jobStep < 5) { updateIntroQuestUI(); return; }
         if (gameState.questStage === 0) { ui.questText.textContent = 'Поговорите с Евгением Викторовичем'; ui.questCounter.textContent = '0/1'; return; }
         if (gameState.questStage === 6) { ui.questText.textContent = 'Смена завершена!'; ui.questCounter.textContent = '1/1'; return; }
         const createdCount = gameState.questTargets.filter(t => t.created).length;

@@ -20,7 +20,7 @@
         if (gameState.scene === 'workshop') {
           return [
             ...(tea.out ? [{ id: 'boss', x: tea.walkX, range: 88 }] : []),
-            ...(introStep === 2 && workshopChat && !isZhdcInfected()
+            ...((introStep === 2 || isJobActive()) && workshopChat && !isZhdcInfected()
               ? [{ id: 'worker_sanya', x: workshopChat.x1, range: 45 }, { id: 'worker_oleg', x: workshopChat.x2, range: 45 }] : []),
             ...ANNEX_DOORS.map(d => ({ id: d.id, x: d.x, range: 60 })),
             { id: 'sling_stand', x: 765, range: 80 },
@@ -250,7 +250,7 @@
             return;
           }
           giveOnce('talk', 'boss', 1);
-          if (!SAP_QUEST_ENABLED || introStep < 3) { bossStoryReminder(); return; }
+          if (!SAP_QUEST_ENABLED || introStep < 3 || jobStep < 5) { bossStoryReminder(); return; }
           if (gameState.questStage === 0) {
             generateQuestTargets();
             const listText = gameState.questTargets.map((t, i) => (i + 1) + ') ' + t.kind + ': «' + t.title + '»').join(' • ');
@@ -313,7 +313,7 @@
         } else if (near.id.startsWith('table_')) {
           useTable(Number(near.id.slice(6)));
         } else if (near.id === 'sling_stand') {
-          startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })));
+          startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })), finishSlingReading);
         } else if (near.id === 'master') {
           talkMaster();
         } else if (near.id === 'economist') {

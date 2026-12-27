@@ -324,6 +324,9 @@
       // --- НАЧАЛО ИГРЫ: РОБА И «ПЕРВЫЙ РАБОЧИЙ ДЕНЬ» ---
       let introStep = 0; // 0 — формы нет, 1 — выдана, 2 — знакомимся с работниками, 3 — задание выполнено
       const introMet = new Set();
+      // Первое поручение: 0 — не выдано, 1 — идти к Сане, 2 — читать стенд, 3 — принести молоток, 4 — доложить, 5 — выполнено
+      let jobStep = 0;
+      const isJobActive = () => jobStep >= 1 && jobStep <= 3;
       const bossLine = text => ({ speaker: 'Евгений Викторович', text }), ivannaLine = text => ({ speaker: 'Иванна', text });
 
       function updateIntroQuestUI() {
@@ -335,6 +338,11 @@
         else {
           count = introMet.size + '/3';
           text = '«Первый рабочий день»: ' + (introStep === 3 ? 'выполнено' : introMet.size < 3 ? 'познакомьтесь с персоналом' : 'вернитесь к начальнику');
+        }
+        if (jobStep > 0) {
+          count = (jobStep < 3 ? 0 : jobStep === 3 ? 1 : 2) + '/2';
+          text = '«Первое поручение»: ' + ['', 'подойдите к слесарю Сане в цеху', 'прочитайте правила на стенде строповки',
+            'возьмите молоток со стола и отнесите Сане', 'доложите начальнику цеха', 'выполнено'][jobStep];
         }
         ui.questText.textContent = text; ui.questCounter.textContent = count;
       }
@@ -370,15 +378,69 @@
           startDialogue([
             bossLine('Ну как, познакомилась с народом?'),
             ivannaLine('Да, немного осмотрелась. Вроде разобралась.'),
-            bossLine('Вот и хорошо. Осваивайся, работы у нас хватает.')
-          ], () => { introStep = 3; updateQuestUI(); showToast('Задание «Первый рабочий день» выполнено'); });
+            bossLine('Вот и хорошо. Осваивайся, работы у нас хватает.'),
+            bossLine('Раз уж немного освоилась, пора и за дело браться. Поможешь пока нашим рабочим. Сходи к одному из них, он объяснит, что нужно сделать.'),
+            ivannaLine('Хорошо.'),
+            bossLine('Не переживай, ничего сложного. Для начала посмотришь, как тут всё устроено.')
+          ], () => { introStep = 3; giveFirstJob(); showToast('Новое задание: «Первое поручение»'); });
+          return true;
+        }
+        if (jobStep === 4) {
+          startDialogue([
+            bossLine('Ну что, справилась?'),
+            ivannaLine('Да, всё сделала.'),
+            bossLine('Хорошо. Главное — не торопись и внимательно относись к работе. Со временем освоишься.')
+          ], () => { jobStep = 5; updateQuestUI(); showToast('Задание «Первое поручение» выполнено'); });
           return true;
         }
         return false;
       }
 
+      function giveFirstJob() {
+        jobStep = 1; generateWorkshopChatEvent(); updateQuestUI(); // Саня и Олег на месте
+      }
+
+      // Стенд строповки дочитан до конца
+      function finishSlingReading() {
+        if (jobStep !== 2) return;
+        jobStep = 3; updateQuestUI(); showToast('Правила прочитаны. Теперь молоток для Сани');
+      }
+
+      // Разговор с рабочими по поручению; false — обычный разговор
+      function talkJobWorker(sanya) {
+        const say = text => ({ speaker: sanya ? 'Слесарь Саня' : 'Сварщик Олег', text });
+        if (!sanya) {
+          if (jobStep !== 1) return false;
+          startDialogue([say('От начальника? Это тебе к Сане, он как раз помощника искал.')]);
+        } else if (jobStep === 1) {
+          startDialogue([
+            ivannaLine('Евгений Викторович отправил помочь. Что нужно сделать?'),
+            say('Помощь — это хорошо. Будем тележку вагона осматривать.'),
+            say('Сначала прочитай правила на стенде строповки. Без этого к узлам не подпущу.'),
+            say('Потом возьми молоток со стола и принеси мне. Буду колёсные пары обстукивать.'),
+            ivannaLine('Поняла, сейчас сделаю.')
+          ], () => { jobStep = 2; updateQuestUI(); });
+        } else if (jobStep === 2) {
+          startDialogue([say('Сначала стенд строповки, молоток подождёт.')]);
+        } else if (jobStep === 3 && weapon !== 'hammer') {
+          startDialogue([say('А молоток где? Возьми на столе, тут рядом.')]);
+        } else if (jobStep === 3) {
+          startDialogue([
+            ivannaLine('Вот молоток. Правила прочитала.'),
+            say('Молодец. Слышишь, как звенит? Звонко — значит, целое. Глухо — ищи трещину.'),
+            say('Всё, дальше я сам. Иди докладывай начальнику.')
+          ], () => { takeJobHammer(); jobStep = 4; updateQuestUI(); });
+        } else return false;
+        return true;
+      }
+
+      function takeJobHammer() {
+        hammerFrom = null; if (weapon === 'hammer') weapon = null;
+      }
+
       function bossStoryReminder() {
-        const text = otStep < 4 ? 'Сначала пройди инструктаж по охране труда в 209-м кабинете.'
+        const text = isJobActive() ? 'Сначала помоги рабочим. Саня в цеху объяснит, что делать.'
+          : otStep < 4 ? 'Сначала пройди инструктаж по охране труда в 209-м кабинете.'
           : introStep === 0 ? 'Сначала сходи к кладовщику за робой и каской.'
           : introStep === 2 ? 'Познакомься с мастером участка и рабочими в цехе. Потом вернёшься ко мне.'
           : 'Осваивайся, работы у нас хватает.';
@@ -389,6 +451,7 @@
         const sanya = id === 'worker_sanya', name = sanya ? 'Слесарь Саня' : 'Сварщик Олег';
         const say = text => ({ speaker: name, text });
         gameState.facing = gameState.playerX < (sanya ? workshopChat.x1 : workshopChat.x2) ? 1 : -1;
+        if (talkJobWorker(sanya)) return;
         if (introMet.has(id)) { startDialogue([say('Осматривайся, не стесняйся.')]); return; }
         startDialogue([
           ivannaLine('Здравствуйте, я Иванна, новенькая. А чем вы тут занимаетесь?'),
