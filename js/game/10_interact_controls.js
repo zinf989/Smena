@@ -20,7 +20,7 @@
         }
         if (gameState.scene === 'workshop') {
           return [
-            ...(tea.out ? [{ id: 'boss', x: tea.walkX, range: 88 }] : []),
+            ...(tea.out && !(powerFix && powerFix.who === 'boss') ? [{ id: 'boss', x: tea.walkX, range: 88 }] : []),
             ...((introStep === 2 || isJobActive()) && workshopChat && !isZhdcInfected()
               ? [{ id: 'worker_sanya', x: workshopChat.x1, range: 45 }, { id: 'worker_oleg', x: workshopChat.x2, range: 45 }] : []),
             ...ANNEX_DOORS.map(d => ({ id: d.id, x: d.x, range: 60 })),
@@ -42,7 +42,7 @@
             ...FOOD_BENCHES.map(b => ({ id: b.id, x: b.x, range: 38, isBench: true }))];
         }
         if (gameState.scene === 'room_master') {
-          return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, { id: 'master', x: 690, range: 90 }, { id: 'kettle', x: KETTLE_X, range: 55 }];
+          return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
         if (gameState.scene === 'room_pass') return [exit, { id: 'pass_clerk', x: 540, range: 90 }];
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
@@ -234,6 +234,7 @@
         } else if (!gameState.hasPass && /^cp_/.test(near.id)) {
           refuseNoPass();
         } else if (near.id === 'cp_turnstile') {
+          if (!gameState.passAdmitted) { admitWithPass(); return; }
           turnstileOpenUntil = Date.now() + 5000;
           playCoinSound();
         } else if (near.id === 'cp_guard_left') {

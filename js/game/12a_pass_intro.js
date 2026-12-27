@@ -23,7 +23,8 @@
         ], () => { gameState.passRefused = true; updateQuestUI(); });
       }
 
-      // Охранник видит пропуск и открывает турникет
+      // Первый раз Иванна сама прикладывает пропуск к турникету — тогда охранник её впускает
+      let passHinted = false;
       function admitWithPass() {
         gameState.isMovingLeft = gameState.isMovingRight = false;
         gameState.facing = 1;
@@ -42,7 +43,7 @@
         if (gameState.passAdmitted || gameState.scene !== 'checkpoint' || activeDialogue || gameState.modalOpen || isTransitioning) return;
         const x = gameState.playerX;
         if (x < 600 || x >= CP_TURNSTILE_X) return;
-        if (gameState.hasPass) admitWithPass();
+        if (gameState.hasPass) { if (!passHinted) { passHinted = true; showToast('Охранник: «Пропуск приложите к турникету»'); } }
         else if (!gameState.passRefused) refuseNoPass();
       }
 

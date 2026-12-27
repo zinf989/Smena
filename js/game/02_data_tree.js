@@ -144,23 +144,24 @@
           if (w.x < ZHENYA_X - 100) w.alpha -= dt * 2;
           if (w.alpha <= 0) tree.walker = null;
         }
-        if (!tree.hit || tree.restored) return;
+        if (tree.restored) return;
         const h = tree.helper;
         if (!h) {
           tree.waited += dt;
-          if (tree.waited < 2) return; // даём прочитать крик
-          const near = n => n && n.alpha > 0.5 && Math.abs(n.x - ZHENYA_X) < 90;
+          if (tree.waited < 2) return; // даём прочитать крик (или осмотреться)
+          const goal = tree.pinned ? ZHENYA_X : TREE_X; // сначала помогают Жене, иначе сразу к ёлке
+          const near = n => n && n.alpha > 0.5 && Math.abs(n.x - goal) < 90;
           const npc = officeNPCs1F.find(n => (n.state === 'walking' || n.state === 'entering') && near(n));
           const insp = inspector && inspector.scene === 'office' && near(inspector) ? inspector : null;
           const who = npc || insp;
           if (!who) {
             if (tree.waited > 8) { // долго никого нет: ближайший прохожий сворачивает на крик
-              const walking = officeNPCs1F.filter(n => n.state === 'walking').sort((p, q) => Math.abs(p.x - ZHENYA_X) - Math.abs(q.x - ZHENYA_X));
-              if (walking[0]) walking[0].targetX = ZHENYA_X;
+              const walking = officeNPCs1F.filter(n => n.state === 'walking').sort((p, q) => Math.abs(p.x - goal) - Math.abs(q.x - goal));
+              if (walking[0]) walking[0].targetX = goal;
             }
             return;
           }
-          tree.helper = { who, npc: Boolean(npc), phase: 'man', time: 0 };
+          tree.helper = { who, npc: Boolean(npc), phase: tree.pinned ? 'man' : 'go', time: 0 };
           if (npc) { npc.state = 'helping'; npc.alpha = 1; }
           who.walkPhase = 0;
           return;
@@ -199,7 +200,7 @@
       function rollZhenya() {
         if (tree.pinned || courier.mode === 'copy' || courier.mode === 'carry') return; // занят, не перебрасываем
         tree.walker = null;
-        zhenyaHere = Math.random() < ZHENYA_SPAWN_CHANCE; zhenyaOffered = false;
+        zhenyaHere = shiftNo > 1 && Math.random() < ZHENYA_SPAWN_CHANCE; zhenyaOffered = false; // в 1-й рабочий день Жени нет
         if (!zhenyaHere) { courier.mode = 'gone'; return; }
         // по очереди: ждёт у входа или ксерит; под лежащей ёлкой не стоит
         courier.visits++;

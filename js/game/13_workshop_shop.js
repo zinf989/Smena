@@ -34,6 +34,89 @@
         playBreakerSound(workshopLightsOn);
       }
 
+      // --- СВЕТ ВЫКЛЮЧИЛИ: замечают, говорят и идут включать ---
+      const DARK_SCENES = ['workshop', 'room_master', 'room_econ', 'room_chief', 'room_food'];
+      const POWER_NOTICE_SEC = 4, POWER_GO_SEC = 4, POWER_FIX_SEC = 2;
+      const POWER_LINE = 'Ой, свет пропал. Нужно проверить рубильник.';
+      let powerFix = null; // кто идёт к рубильнику и на каком он шаге
+
+      // кто есть в цеху: слесарь, начальник, рабочий у вагонов; если никого — выходит мастер
+      function pickPowerFixer() {
+        if (workshopChat && !workshopChat.leaving) return { who: 'sanya', x: workshopChat.x1 };
+        if (tea.out) return { who: 'boss', x: tea.walkX };
+        if (smokingAreaGroup.length === 0) return { who: 'worker', x: 1300 };
+        if (master.state === 'sit' && !master.serve) return { who: 'master', x: ANNEX_DOORS[0].x };
+        return null;
+      }
+      function movePowerFixer(f) {
+        if (f.who === 'sanya' && workshopChat) workshopChat.x1 = f.x;
+        if (f.who === 'boss') tea.walkX = f.x;
+      }
+      function endPowerFix() {
+        if (powerFix.who === 'master') master.state = 'sit';
+        if (powerFix.who && powerFix.from !== undefined) { powerFix.x = powerFix.from; movePowerFixer(powerFix); }
+        powerFix = null;
+      }
+      function updatePower(dt) {
+        if (isZhdcInfected()) { if (powerFix) endPowerFix(); return; }
+        const f = powerFix;
+        if (!f) {
+          if (!workshopLightsOn) powerFix = { step: 'notice', t: 0, who: null, phase: 0, facing: 1 };
+          return;
+        }
+        if (f.who === 'sanya' && !workshopChat) { powerFix = null; return; } // Саня ушёл — реагирует другой
+        if (activeDialogue || gameState.modalOpen) return;
+        f.t += dt;
+        // свет уже включили без него — возвращается на место
+        if (workshopLightsOn && (f.step === 'notice' || f.step === 'go' || f.step === 'fix')) {
+          if (!f.who) { powerFix = null; return; }
+          f.step = 'back'; f.t = 0;
+        }
+        const walk = to => {
+          const d = to - f.x, s = 110 * dt;
+          f.facing = d >= 0 ? 1 : -1; f.phase += dt * 10;
+          f.x = Math.abs(d) > s ? f.x + f.facing * s : to;
+          movePowerFixer(f);
+          return f.x === to;
+        };
+        if (f.step === 'notice') {
+          if (f.t < POWER_NOTICE_SEC + POWER_GO_SEC) return;
+          const p = pickPowerFixer();
+          if (!p) return;
+          Object.assign(f, p, { from: p.x, step: 'go', t: 0 });
+          if (f.who === 'master') master.state = 'away';
+        } else if (f.step === 'go') {
+          if (walk(BREAKER_X - 30)) { f.step = 'fix'; f.t = 0; f.facing = 1; f.phase = 0; breakerOpen = true; }
+        } else if (f.step === 'fix') {
+          if (f.t < POWER_FIX_SEC) return;
+          workshopLightsOn = true;
+          if (gameState.scene === 'workshop') playBreakerSound(true);
+          f.step = 'done'; f.t = 0;
+        } else if (f.step === 'done') {
+          if (f.t > 2.5) { f.step = 'back'; f.t = 0; }
+        } else if (walk(f.from)) endPowerFix();
+      }
+      // реплики: в цеху над тем, кто идёт чинить; в кабинетах — над тем, кто там сидит
+      function drawPowerTalk(groundY) {
+        const f = powerFix, scene = gameState.scene;
+        if (!f) return;
+        if (scene === 'workshop' && f.who) {
+          if (f.who === 'master' || f.who === 'worker') {
+            drawCharacter(f.x, groundY, { workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: f.who === 'master' ? '#f8fafc' : '#facc15', facing: f.facing, walkPhase: f.step === 'go' || f.step === 'back' ? f.phase : 0 });
+          }
+          const text = f.step === 'go' && f.t < 3 ? POWER_LINE : f.step === 'done' ? 'Вот, другое дело.' : '';
+          if (text) drawSpeechBubble(f.x, groundY - 122, text);
+          return;
+        }
+        if (lightsOff() && scene === 'workshop' && f.step === 'notice' && f.t > POWER_NOTICE_SEC) {
+          const p = pickPowerFixer();
+          if (p && p.who !== 'master') drawSpeechBubble(p.x, groundY - 122, POWER_LINE);
+          return;
+        }
+        const spot = { room_master: master.state === 'away' ? null : master.x, room_chief: tea.out ? null : chief.x, room_econ: 684 }[scene];
+        if (spot && lightsOff() && f.t > POWER_NOTICE_SEC && !activeDialogue) drawSpeechBubble(spot, groundY - 126, POWER_LINE);
+      }
+
       // щелчок рубильника и гудение ламп: вверх — при включении, вниз — при выключении
       function playBreakerSound(on) {
         try {

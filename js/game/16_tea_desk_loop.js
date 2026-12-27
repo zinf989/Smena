@@ -11,6 +11,8 @@
         Object.assign(fKettle, { state: 'idle', time: 0, hot: 0 });
         Object.assign(tea, { ask: false, req: null, ignores: 0, held: null, out: false, outT: 75 });
       }
+      // сообщения о чае и чайниках видны только тому, кто сейчас в этой комнате
+      const roomToast = (scene, text) => { if (gameState.scene === scene && !watching) showToast(text); };
       const goKettle = (n, job) => { n.job = job; n.state = 'go'; };
       const fillCup = (c, kind) => { c.fill = kind; c.sips = MUG_SIPS; c.cool = SIP_COOLDOWN; };
       function updateWalker(n, dt) {
@@ -22,7 +24,7 @@
           n.x += d;
           if (n.state === 'back') { n.state = 'sit'; return; }
           if (n.job === 'pour') { n.state = 'pour'; n.t = 4; }
-          else { Object.assign(bKettle, { state: 'heating', time: 0 }); kettleClick(); n.state = 'back'; }
+          else { Object.assign(bKettle, { state: 'heating', time: 0 }); if (gameState.scene === 'room_chief') kettleClick(); n.state = 'back'; }
         } else if (n.state === 'pour') {
           n.t -= dt;
           if (n.t <= 0) { fillCup(c, 'hot'); n.state = 'back'; }
@@ -53,23 +55,22 @@
           if (!walk(m.seatX)) return;
           m.state = 'sit'; m.facing = -1; m.serve = 'wait';
           if (gameState.scene === 'room_master' && !activeDialogue && !gameState.modalOpen) startDialogue([{ speaker: 'Мастер участка', text: 'Сейчас подождём чутка, пока закипит.' }]);
-          else showToast('Мастер: «Сейчас подождём чутка, пока закипит»');
         } else if (step === 'wait') {
           if (kettle.state === 'done') m.serve = 'fetch';
           else if (kettle.state === 'idle') m.serve = 'switch';
         } else if (step === 'fetch') {
           if (!walk(MY_DESK_X)) return;
-          if (mug.where !== 'desk') { showToast('Мастер: «Кружка у тебя — тогда наливай сама»'); m.serve = 'home'; return; }
+          if (mug.where !== 'desk') { roomToast('room_master', 'Мастер: «Кружка у тебя — тогда наливай сама»'); m.serve = 'home'; return; }
           mug.where = 'master'; m.serve = 'carry';
         } else if (step === 'carry') {
           if (walk(KETTLE_X - 34)) { m.serve = 'pour'; m.t = 4; }
         } else if (step === 'pour') {
           if ((m.t -= dt) > 0) return;
-          pourMug('hot'); showToast('Мастер налил тебе чаю'); m.serve = 'deliver';
+          pourMug('hot'); roomToast('room_master', 'Мастер налил тебе чаю'); m.serve = 'deliver';
         } else if (step === 'deliver') {
           if (!walk(MY_DESK_X)) return;
           mug.where = 'desk'; m.serve = 'home';
-          showToast('Чай на твоём столе');
+          roomToast('room_master', 'Чай на твоём столе');
         } else if (walk(m.seatX)) { m.state = 'sit'; m.facing = -1; m.serve = null; }
       }
       function updateTea(dt) {
@@ -77,12 +78,12 @@
         updateWalker(master, dt); updateWalker(chief, dt);
         if (fKettle.state === 'heating') {
           fKettle.time += dt;
-          if (fKettle.time >= KETTLE_SEC) { fKettle.state = 'done'; fKettle.hot = HOT_KEEP_SEC; if (gameState.scene === 'room_food') kettleClick(); showToast('Чайник в комнате приёма пищи вскипел'); }
+          if (fKettle.time >= KETTLE_SEC) { fKettle.state = 'done'; fKettle.hot = HOT_KEEP_SEC; if (gameState.scene === 'room_food') kettleClick(); roomToast('room_food', 'Чайник в комнате приёма пищи вскипел'); }
         } else if (fKettle.state === 'done' && (fKettle.hot -= dt) <= 0) fKettle.state = 'idle';
         const here = gameState.scene === 'room_chief', k = bKettle;
         if (k.state === 'heating') {
           k.time += dt;
-          if (k.time >= KETTLE_SEC) { k.state = 'done'; k.hot = HOT_KEEP_SEC; if (here) kettleClick(); showToast('Чайник начальника вскипел'); }
+          if (k.time >= KETTLE_SEC) { k.state = 'done'; k.hot = HOT_KEEP_SEC; if (here) kettleClick(); roomToast('room_chief', 'Чайник начальника вскипел'); }
         } else if (k.state === 'done' && (k.hot -= dt) <= 0) k.state = 'idle';
         // он сам поставил чайник - когда вскипит, идёт наливать
         if (chief.job === 'switch' && chief.state === 'sit' && k.state === 'done') goKettle(chief, 'pour');
@@ -94,11 +95,12 @@
         }
         if (tea.req && free && !tea.held && k.state === 'idle' && (tea.req.t -= dt) <= 0) {
           tea.req = null; goKettle(chief, 'switch');
-          showToast('Евгений Викторович сам пошёл ставить чайник');
+          roomToast('room_chief', 'Евгений Викторович сам пошёл ставить чайник');
         }
         const talkingInWorkshop = gameState.scene === 'workshop' && activeDialogue?.some(line => line.speaker === 'Евгений Викторович');
         if (tea.out && (talkingInWorkshop || (gameState.scene === 'workshop' && (inventoryDialog.open || phoneDialog.open)))) return;
         tea.outT -= dt;
+        if (powerFix && powerFix.who === 'boss') return; // идёт к рубильнику
         if (tea.out) {
           tea.walkX += tea.dir * 55 * dt;
           if (tea.walkX > 1200) tea.dir = -1; else if (tea.walkX < 300) tea.dir = 1;
@@ -108,6 +110,7 @@
         }
       }
       function enterChief() {
+        if (shiftNo === 1) return; // в первый день начальник чай не просит
         if (tea.out || tea.req || chief.cup.fill || chief.state !== 'sit' || chief.job === 'switch') return;
         if (Math.random() < tea.chance) { tea.chance = 0.25; tea.ask = true; chief.job = null; }
         else tea.chance += 0.2;
@@ -154,6 +157,8 @@
           drawDesk(deskX, groundY, true);
           if (sip) drawSmallMug(n.x - 13, groundY - 62, c.fill, 1);
           else drawSmallMug(deskX - 34, groundY - 48, c.fill, c.fill === 'hot' ? 1 : 0);
+        } else if (n.state === 'away') { // ушёл к рубильнику
+          drawChair(734, groundY, -1); drawDesk(deskX, groundY, true);
         } else {
           if (n === master) drawChair(734, groundY, -1); else drawBossChair(670, groundY);
           drawDesk(deskX, groundY, true);
@@ -233,7 +238,7 @@
           if (left <= 0) {
             kettle.state = 'done'; kettle.hot = HOT_KEEP_SEC; stopBoil();
             if (here) kettleClick();
-            showToast('Щёлк! Чайник вскипел');
+            roomToast('room_master', 'Щёлк! Чайник вскипел');
             if (!master.serve && !master.cup.fill && master.state === 'sit') goKettle(master, 'pour');
           }
         } else if (kettle.state === 'done') {
@@ -377,6 +382,7 @@
         root.id = 'seat-view';
         root.style.cssText = 'position:fixed;inset:0;z-index:25;background:#1e293b;touch-action:none;display:none';
         renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
+        renderer.domElement.id = 'seat3d-dark';
         const bar = document.createElement('div');
         bar.style.cssText = 'position:absolute;left:0;right:0;top:max(8px,env(safe-area-inset-top));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 8px';
         const button = (label, action) => {
@@ -656,6 +662,7 @@
         if (seat3d) seat3d.root.style.display = 'none';
       }
       function seatFrame() {
+        if (seat) { const c = document.querySelector('#seat3d-dark'); if (c) c.style.filter = lightsOff() ? 'brightness(0.4)' : ''; }
         if (seat && gameState.scene !== 'room_master') standUp();
         if (!seat) return;
         inspectorGrace = Math.max(inspectorGrace, 3);
@@ -768,6 +775,7 @@
         updateKick(dt);
         updateKettle(dt);
         updateTea(dt);
+        updatePower(dt);
         updateWatch();
         updateSboNPCs(dt);
         updateCanteen(dt);
@@ -857,15 +865,17 @@
         if (mug.where === 'hand' && !seat) drawSmallMug(gameState.playerX + gameState.facing * 16, groundY - 34, mug.fill, mug.steam);
         if (tea.held) drawSmallMug(gameState.playerX + gameState.facing * 20, groundY - 38, tea.held.fill, tea.held.fill === 'hot' ? 1 : 0);
         if (tea.out && gameState.scene === 'workshop') {
-          drawCharacter(tea.walkX, groundY, { isBoss: true, facing: tea.dir, walkPhase: activeDialogue || gameState.modalOpen ? 0 : Date.now() / 140 });
+          const fix = powerFix && powerFix.who === 'boss' ? powerFix : null;
+          drawCharacter(tea.walkX, groundY, { isBoss: true, facing: fix ? fix.facing : tea.dir, walkPhase: fix ? fix.phase : activeDialogue || gameState.modalOpen ? 0 : Date.now() / 140 });
           if (nearExt?.id === 'boss') drawNameTag(tea.walkX, groundY - 126, 'Евгений Викторович', true, '[E] Поговорить');
         }
         }
         if (gameState.scene === 'room_pass') drawPassLight(groundY, viewW, viewTop, viewBottom);
-        // свет выключен: цех и все в нём в полумраке
-        if (gameState.scene === 'workshop' && lightsOff()) {
+        // свет выключен: цех, кабинеты и все в них в полумраке
+        if (DARK_SCENES.includes(gameState.scene) && lightsOff()) {
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }
+        drawPowerTalk(groundY);
         if (nearExt && nearExt.id === 'light_box') drawBreakerTag(groundY);
         if (nearExt && gameState.scene === 'workshop' && /^bench_[12]$/.test(nearExt.id)) {
           const hint = hammerFrom !== null ? '[E] Положить' : '[E] Взять';

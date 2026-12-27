@@ -22,6 +22,7 @@
       const CP_STREET_DOOR_X = 1010 + STOP_SPACE;
       const CP_TURNSTILE_X = 700;
       let turnstileOpenUntil = 0;
+      let shiftNo = 1; // номер рабочего дня (растёт с каждой новой сменой)
 
       // Координаты на улице (yard)
       const VENDING_MACHINE_X = WORLD_WIDTH - 305 + YARD_OFFSET_X; // 1335 (у заводоуправления)

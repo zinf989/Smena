@@ -177,7 +177,7 @@
           react(fixedTarget('master', 690).key, 690, () => drawTeaMan(master, groundY, { workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' }, 690));
           if (nearbyId === 'pc') drawNameTag(290, groundY - 102, 'Стол Иванны', true, '[E] Сесть');
           if (nearbyId === 'printer') drawNameTag(420, groundY - 128, 'Принтер LP01', true, '[E] Проверить');
-          if (nearbyId === 'master') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
+          if (nearbyId === 'master' && master.state !== 'away') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
         } else if (scene === 'room_econ') {
           drawReport(330, groundY - 220);
           drawWagonPhoto(590, groundY - 220);

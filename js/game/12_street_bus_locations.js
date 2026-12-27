@@ -675,7 +675,7 @@
         if (infected) drawZhdcInfectedBack(groundY);
         if (smokingAreaGroup.length === 0 && !infected) {
           ctx.save(); ctx.translate(1300, bgRailY + 2); ctx.scale(0.78, 0.78);
-          drawCharacter(0, 0, { facing: 1, isCrouched: true, tool: 'wrench' });
+          if (!(powerFix && powerFix.who === 'worker')) drawCharacter(0, 0, { facing: 1, isCrouched: true, tool: 'wrench' });
           drawCharacter(375, 0, { facing: -1, isCrouched: true, tool: 'welder' });
           drawCharacter(720, 0, { facing: 1, tool: 'wrench' });
           ctx.restore();
@@ -702,10 +702,11 @@
         if (workshopChat && !infected) {
           ctx.save(); ctx.globalAlpha = workshopChat.leaveAlpha;
           const nod = workshopChat.leaving ? 0 : Math.sin(workshopChat.nodPhase) * 2;
-          react(workshopChat.w1, workshopChat.x1, () => drawCharacter(workshopChat.x1, groundY + nod * 0.2, { facing: 1, walkPhase: workshopChat.walkPhase, ...workshopChat.w1 }));
+          const fix = powerFix && powerFix.who === 'sanya' ? powerFix : null;
+          react(workshopChat.w1, workshopChat.x1, () => drawCharacter(workshopChat.x1, groundY + nod * 0.2, { facing: fix ? fix.facing : 1, walkPhase: fix ? fix.phase : workshopChat.walkPhase, ...workshopChat.w1 }));
           react(workshopChat.w2, workshopChat.x2, () => drawCharacter(workshopChat.x2, groundY - nod * 0.2, { facing: workshopChat.leaving ? 1 : -1, walkPhase: workshopChat.walkPhase, ...workshopChat.w2 }));
           ctx.restore();
-          if (workshopChat.started && !workshopChat.finished && !workshopChat.leaving) {
+          if (workshopChat.started && !workshopChat.finished && !workshopChat.leaving && !lightsOff()) {
             const line = workshopChat.lines[workshopChat.lineIdx];
             if (line) drawSpeechBubble(line.speaker === 0 ? workshopChat.x1 : workshopChat.x2, groundY - 110, line.text);
           }
@@ -1025,15 +1026,8 @@
         } else {
           officeWindow(0);
           cpBox(-54, -76, 108, 76, '#5d665f');
-          // проём в полу и ступени вниз
-          cpBox(-54, -2, 108, 36, '#23261f');
-          for (let i = 0; i < 5; i++) {
-            cpBox(-54 + i * 14, i * 7, 108 - i * 14, 7, ['#aaa696', '#94907f', '#7c7969', '#625f52', '#48463c'][i]);
-            cpBox(-54 + i * 14, i * 7, 108 - i * 14, 1.5, 'rgba(255,255,240,0.45)');
-          }
           for (let k = -52; k <= 52; k += 13) cpBox(k, -46, 3, 46, '#44484c');
           rail(-56, -46, 56, -46);
-          cpBox(-60, 34, 120, 4, '#c9b27a');
         }
         if (isNear) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(-54, -135, 108, 135); }
         cpBox(-52, -166, 104, 23, '#245a7d', 5);
@@ -1063,7 +1057,7 @@
           if (nearbyId === 'to_yard_from_office') {
             ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(OFFICE_WIDTH / 2 - 48, groundY - 126, 96, 126);
           }
-          drawTreeSign(TREE_X + 110, groundY - 128);
+          drawYuzhkoksSign(TREE_X + 135, groundY - 138, timeSec);
           drawTreeBase(TREE_X, groundY);
           sceneProps.set('office:tree', { scene: 'office', x: TREE_X, half: 40, wood: true, tree: true });
           if (!tree.fallAt || tree.restored) {

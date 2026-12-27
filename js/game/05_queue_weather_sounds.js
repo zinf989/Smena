@@ -311,7 +311,7 @@
       }
 
       function updateWorkshopChat(dt) {
-        if (gameState.scene !== 'workshop' || !workshopChat || isZhdcInfected()) return;
+        if (gameState.scene !== 'workshop' || !workshopChat || isZhdcInfected() || lightsOff() || powerFix) return;
         workshopChat.nodPhase += dt * 7;
         if (workshopChat.leaving) {
           workshopChat.x1 += 90 * dt; workshopChat.x2 += 90 * dt;
