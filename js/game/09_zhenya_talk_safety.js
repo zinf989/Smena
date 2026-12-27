@@ -327,7 +327,6 @@
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
         const previousScene = gameState.scene;
-        gameState.jdcInfected = false;
         gameState.scene = 'room_econ'; gameState.questStage = 0; gameState.playerX = 600; turnstileOpenUntil = 0; resetBus(); resetExtinguishers(); updateExtUI();
         gameState.playerOutfit = 'work'; gameState.isPlayerShowering = false; gameState.isSitting = false;
         gameState.hasBossSignature = false; gameState.hasPrintedSheets = false;

@@ -184,7 +184,8 @@
       // --- СОСТОЯНИЕ ИГРЫ (старт на улице прямо перед СБО (баня)) ---
       const gameState = {
         scene: 'room_econ', // старт у кладовщика
-        jdcInfected: false, // ЖДЦ после заражения; false — мирная версия
+        // ЖДЦ после заражения; false — мирная версия. Значение берётся из сохранения
+        jdcInfected: (() => { try { return localStorage.getItem('smena.jdcInfected') === '1'; } catch (e) { return false; } })(),
         questStage: 0,
         weather: 'sun', // 'sun' | 'rain' | 'storm'
         playerX: 600,

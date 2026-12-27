@@ -1,12 +1,27 @@
       // ===== ЖДЦ ПОСЛЕ ЗАРАЖЕНИЯ =====
       // Только внешний вид. Механики, двери и координаты берутся из мирной версии.
-      // Сюжет включает так: gameState.jdcInfected = true;
+      // Сюжет включает так: infectFactory(); (заражение сохраняется)
 
       // --- ТЕСТ: перед релизом поставить false ---
       const ZHDC_TEST_ENABLED = true;
       // Тест работает, только если в адресе есть ?zhdctest
       const zhdcTestOn = ZHDC_TEST_ENABLED && /[?&]zhdctest\b/.test(location.search);
       let zhdcTestView = null; // null — как по сюжету; true/false — принудительно для проверки
+
+      const ZHDC_SAVE_KEY = 'smena.jdcInfected';
+      function infectFactory() {
+        gameState.jdcInfected = true;
+        try { localStorage.setItem(ZHDC_SAVE_KEY, '1'); } catch (e) {}
+      }
+
+      // тестовые команды в адресе: ?zhdcinfect — заразить, ?zhdcreset — вернуть мирный завод
+      if (ZHDC_TEST_ENABLED) {
+        if (/[?&]zhdcinfect\b/.test(location.search)) infectFactory();
+        if (/[?&]zhdcreset\b/.test(location.search)) {
+          gameState.jdcInfected = false;
+          try { localStorage.removeItem(ZHDC_SAVE_KEY); } catch (e) {}
+        }
+      }
 
       function isZhdcInfected() {
         return zhdcTestView === null ? gameState.jdcInfected === true : zhdcTestView;
