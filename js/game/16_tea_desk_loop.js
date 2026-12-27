@@ -179,8 +179,31 @@
         for (const d of [-20, -7, 8, 21]) r('#0f172a', d - 3, -5, 7, 6, 3);
         r('#cbd5e1', 2, -44, 3, 18, 1); r('#1c1210', -12, -48, 28, 6, 3);      // подлокотник
       }
+      // --- СЕЙФ НАЧАЛЬНИКА (квест на ключ будет позже) ---
+      const SAFE_X = 752;
+      function drawBossSafe(groundY, near) {
+        const x = SAFE_X, y = groundY - 110;
+        const r = (c, a, b, w, h, rad = 2) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x + a, y + b, w, h, rad); ctx.fill(); };
+        r('rgba(0,0,0,0.25)', -27, 106, 54, 6, 3);
+        r('#374151', -24, 0, 48, 108, 3); r('#4b5563', -21, 3, 42, 100); r('#1f2937', -21, 103, 7, 7); r('#1f2937', 14, 103, 7, 7);
+        r('#6b7280', -17, 8, 34, 90); r('#9ca3af', -17, 8, 34, 2);
+        r('#111827', 17, 20, 4, 12); r('#111827', 17, 74, 4, 12); // петли
+        ctx.fillStyle = '#d1d5db'; ctx.beginPath(); ctx.arc(x - 1, y + 36, 9, 0, Math.PI * 2); ctx.fill(); // кодовый диск
+        ctx.fillStyle = '#374151'; ctx.beginPath(); ctx.arc(x - 1, y + 36, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 3; // штурвал
+        ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(x - 1 - Math.cos(a) * 10, y + 64 - Math.sin(a) * 10); ctx.lineTo(x - 1 + Math.cos(a) * 10, y + 64 + Math.sin(a) * 10); } ctx.stroke();
+        r('#d4a84f', -12, 82, 6, 8, 3); // замочная скважина
+        r('#111827', -10, 84, 2, 4, 1);
+        if (near) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.strokeRect(x - 24, y, 48, 108); }
+      }
+      function useBossSafe() {
+        gameState.facing = gameState.playerX <= SAFE_X ? 1 : -1;
+        if (!tea.out) startDialogue([bossSay('Ты что там забыла?? А ну не лезь туда!')]); // начальник всё видит
+        else showToast('Заперто. Нужен ключ.');
+      }
       function drawBossRoom(groundY, nearbyId) {
         const look = { isBoss: true };
+        drawBossSafe(groundY, nearbyId === 'boss_safe');
         if (tea.out) { drawBossChair(670, groundY); drawDesk(630, groundY, true); drawSmallMug(596, groundY - 48, chief.cup.fill, 0); }
         else {
           react(fixedTarget('boss', chief.x).key, chief.x, () => drawTeaMan(chief, groundY, look, 630));
@@ -189,6 +212,7 @@
         drawKettle(groundY, false, bKettle);
         drawWaterBottle(905, groundY);
         if (nearbyId === 'boss_kettle') drawNameTag(KETTLE_X - 20, groundY - 128, 'Чайник начальника', true, tea.held || mug.where === 'hand' ? '[E] Налить' : '[E] Включить');
+        if (nearbyId === 'boss_safe') drawNameTag(SAFE_X, groundY - 130, 'Сейф', true, '[E] Открыть');
         if (nearbyId === 'boss_mug') drawNameTag(590, groundY - 96, 'Кружка начальника', true, tea.held ? '[E] Поставить' : '[E] Взять');
         if (tea.req && !activeDialogue && bKettle.state === 'idle') drawNameTag(670, groundY - 140, 'Ждёт чай: ' + Math.ceil(tea.req.t) + ' с', false);
         if (tea.out) drawNameTag(670, groundY - 130, 'Начальник вышел в цех', false);
@@ -392,6 +416,8 @@
           bar.appendChild(b); return b;
         };
         button('🚶 Встать', standUp);
+        const putButton = button('📥 Положить', openDrawerBox);
+        let drawerOpen = false;
         root.append(renderer.domElement, bar);
         document.body.appendChild(root);
 
@@ -441,8 +467,22 @@
         box(1.7, 0.04, 0.82, [edge, edge, top, edge, edge, edge], 0, 0.73, -0.24);
         for (const x of [-0.82, 0.82]) box(0.035, 0.72, 0.76, edge, x, 0.36, -0.26);
 
-        // монитор
+        // тумба справа под столешницей: два выдвижных отделения
         const clickable = [];
+        const inside = mat(0x2a150b), steel = mat(0xcbd5e1, { metalness: 0.6, roughness: 0.3 });
+        box(0.42, 0.36, 0.02, edge, 0.575, 0.53, -0.3); box(0.42, 0.02, 0.45, edge, 0.575, 0.35, -0.08);
+        for (const x of [0.37, 0.78]) box(0.02, 0.36, 0.45, edge, x, 0.53, -0.08);
+        const drawers = [0.625, 0.445].map(y => {
+          const g = new T.Group(); g.position.set(0.575, y, 0.165); scene.add(g);
+          const front = box(0.39, 0.165, 0.02, top, 0, 0, 0, g);
+          box(0.13, 0.018, 0.022, steel, 0, 0.035, 0.022, g);
+          box(0.36, 0.012, 0.3, inside, 0, -0.07, -0.16, g); box(0.36, 0.11, 0.012, edge, 0, -0.02, -0.31, g);
+          for (const x of [-0.175, 0.175]) box(0.012, 0.11, 0.3, edge, x, -0.02, -0.16, g);
+          clickable.push(front);
+          return { g, front };
+        });
+
+        // монитор
         const screenTex = canvasTexture(1024, 576, (g, w, h) => {
           const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#0b3d91'); bg.addColorStop(0.55, '#1e88e5'); bg.addColorStop(1, '#4fc3f7');
           g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -545,6 +585,7 @@
         // обзор: мышь или палец плавно поворачивают голову
         const aim = { yaw: 0, pitch: 0 }, now = { yaw: 0, pitch: 0 }, ray = new T.Raycaster();
         const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+        const lookY = v => Math.max(-0.55, Math.min(0.35, v)); // вниз можно сильнее — там ящики
         let press = null;
         const el = renderer.domElement;
         el.addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: 0 }; el.setPointerCapture(e.pointerId); });
@@ -554,10 +595,10 @@
           }
           if (e.pointerType === 'mouse') {
             aim.yaw = clamp((0.5 - e.clientX / innerWidth) * 1.4, 0.65);
-            aim.pitch = clamp((0.5 - e.clientY / innerHeight) * 0.75, 0.35);
+            aim.pitch = lookY((0.5 - e.clientY / innerHeight) * (e.clientY > innerHeight / 2 ? 1.1 : 0.75));
           } else if (press) {
             aim.yaw = clamp(aim.yaw + (e.clientX - press.px) / innerWidth * 1.6, 0.65);
-            aim.pitch = clamp(aim.pitch + (e.clientY - press.py) / innerHeight * 1.0, 0.35);
+            aim.pitch = lookY(aim.pitch + (e.clientY - press.py) / innerHeight * 1.0);
           }
           if (press) { press.px = e.clientX; press.py = e.clientY; }
         });
@@ -569,7 +610,9 @@
           ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
           const hit = ray.intersectObjects(clickable)[0];
           if (!hit) return;
-          if (hit.object === cupHit) mug.where === 'hand' ? sipMug() : takeMug();
+          if (hit.object === drawers[0].front) { drawerOpen = !drawerOpen; playPaperRustle(); if (drawerOpen) { aim.yaw = -0.35; aim.pitch = -0.5; } }
+          else if (hit.object === drawers[1].front) showToast('Нижнее отделение пока не открывается');
+          else if (hit.object === cupHit) mug.where === 'hand' ? sipMug() : takeMug();
           else if (hit.object === coaster) { if (mug.where === 'hand') putMug(); else takeMug(); }
           else openPcMenuModal();
         });
@@ -577,7 +620,10 @@
         let w = 0, h = 0;
         return {
           root, aim, now,
+          closeDrawer() { drawerOpen = false; drawers[0].g.position.z = 0.165; putButton.style.display = 'none'; },
           draw() {
+            drawers[0].g.position.z += ((drawerOpen ? 0.395 : 0.165) - drawers[0].g.position.z) * 0.2;
+            putButton.style.display = drawerOpen ? '' : 'none';
             if (w !== innerWidth || h !== innerHeight) {
               w = innerWidth; h = innerHeight;
               renderer.setSize(w, h, false);
@@ -588,7 +634,7 @@
             now.yaw += (aim.yaw - now.yaw) * 0.08; now.pitch += (aim.pitch - now.pitch) * 0.08;
             camera.rotation.set(-0.31 + now.pitch, now.yaw, 0);
             const t = performance.now() / 1000, held = mug.where === 'hand';
-            grip.visible = held; hands[1].visible = !held; cup.visible = mug.where !== 'master';
+            grip.visible = held; hands[1].visible = !held && !drawerOpen; // правая рука не загораживает открытый ящик cup.visible = mug.where !== 'master';
             camera.updateMatrixWorld();
             // k: 0 - кружка в руке перед собой, 1 - у рта
             const p = mug.sip > 0 ? 1 - mug.sip / SIP_SEC : 0;
@@ -654,11 +700,13 @@
         gameState.isMovingLeft = gameState.isMovingRight = false;
         try { if (!seat3d) seat3d = buildSeat3d(); }
         catch (e) { console.warn(e); openPcMenuModal(); return; } // без 3D сразу открываем компьютер
+        seat3d.closeDrawer();
         seat3d.aim.yaw = seat3d.aim.pitch = seat3d.now.yaw = seat3d.now.pitch = 0;
         seat = true;
       }
       function standUp() {
         seat = null;
+        if (drawerBox.style.display !== 'none') closeDrawerBox();
         if (seat3d) seat3d.root.style.display = 'none';
       }
       function seatFrame() {

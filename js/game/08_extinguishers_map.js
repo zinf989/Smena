@@ -246,8 +246,7 @@
         });
         extinguishers.forEach(e => {
           if (e === heldExt || e.scene !== scene) return;
-          if (e.onFloor) { drawExtinguisherBody(e.x, groundY + 2, e); return; }
-          ctx.save(); ctx.translate(e.x, groundY - 24); ctx.scale(0.85, 0.85); // на стойке чуть меньше
+          ctx.save(); ctx.translate(e.x, e.onFloor ? groundY + 2 : groundY - 24); ctx.scale(0.85, 0.85); // на стойке и на полу одного размера
           drawExtinguisherBody(0, 0, e); ctx.restore();
         });
         foamPuddles.forEach(p => {

@@ -391,6 +391,7 @@
         // обиды остывают: на 2 пункта к базовому значению
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
         shiftNo++; passHinted = false; powerFix = null;
+        ['pass', 'mazut', 'materials', 'docs'].forEach(key => drawer.delete(key));
         resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; paperStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();

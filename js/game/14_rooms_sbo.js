@@ -428,6 +428,7 @@
           ], () => { jobStep = 4; updateQuestUI(); showToast('Новое задание: «Материалы со склада»'); });
           return true;
         }
+        if (jobStep === 5 && inDrawer('materials')) { drawerNote('Материалы'); return true; }
         if (jobStep === 5) {
           startDialogue([
             ivannaLine('Евгений Викторович, вот материалы от кладовщика.'),
@@ -470,6 +471,8 @@
           ], () => { jobStep = 2; updateQuestUI(); });
         } else if (jobStep === 2 && !hasMazut) {
           startDialogue([say('А мазут? Жёлтая бочка под стендом строповки.')]);
+        } else if (jobStep === 2 && inDrawer('mazut')) {
+          startDialogue([say('А мазут? Ты его в ящике стола оставила, что ли?')]);
         } else if (jobStep === 2 && weapon !== 'hammer') {
           startDialogue([say('Мазут вижу. А молоток? Возьми на столе в конце цеха.')]);
         } else if (jobStep === 2) {

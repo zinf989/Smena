@@ -51,7 +51,7 @@
           return [exit, { id: 'economist', x: 360, range: 90 }, { id: 'storekeeper', x: 650, range: 90 }];
         }
         if (gameState.scene === 'room_chief') {
-          return [exit, { id: 'boss_mug', x: 570, range: 45 }, { id: 'boss_kettle', x: KETTLE_X, range: 60 },
+          return [exit, { id: 'boss_safe', x: SAFE_X, range: 34 }, { id: 'boss_mug', x: 570, range: 45 }, { id: 'boss_kettle', x: KETTLE_X, range: 60 },
             ...(tea.out || chief.state !== 'sit' ? [] : [{ id: 'boss', x: 670, range: 75 }])];
         }
         if (gameState.scene === 'yard') {
@@ -234,6 +234,7 @@
         } else if (!gameState.hasPass && /^cp_/.test(near.id)) {
           refuseNoPass();
         } else if (near.id === 'cp_turnstile') {
+          if (inDrawer('pass')) { drawerNote('Пропуск'); return; }
           if (!gameState.passAdmitted) { admitWithPass(); return; }
           turnstileOpenUntil = Date.now() + 5000;
           playCoinSound();
@@ -299,6 +300,8 @@
           } else startDialogue([{ speaker: 'Евгений Викторович', text: 'Как успехи с заказами в SAP?' }]);
         } else if (near.id === 'pc') {
           sitAtPc();
+        } else if (near.id === 'boss_safe') {
+          useBossSafe();
         } else if (near.id === 'boss_mug') {
           bossCup();
         } else if (near.id === 'boss_kettle') {
@@ -414,7 +417,7 @@
           }
           startDialogue(zhenyaLines());
         } else if (near.id === 'door_204' && paperStep === 1) {
-          talkAccountantPaper();
+          if (inDrawer('docs')) drawerNote('Документы'); else talkAccountantPaper();
         } else if (near.id === 'door_204') {
           if (!gameState.hasBossSignature) {
             startDialogue([{ speaker: 'Елена Петровна Ковалёва (бухгалтер)', text: 'Без подписи Евгения Викторовича я принять не могу!' }]);
@@ -487,9 +490,56 @@
       let phoneClockInterval;
       let currentPhoneApp = null;
 
+      // --- ЯЩИК СТОЛА: личный сундук Иванны на 12 слотов ---
+      const DRAWER_SLOTS = 12;
+      const drawer = new Set(); // ключи убранных вещей
+      const inDrawer = key => drawer.has(key);
+      const drawerNote = what => showToast(what + ' в ящике стола в кабинете мастера');
+      // всё, что сейчас есть у Иванны: [ключ, значок, название]
+      const ownedItems = () => [['phone', '📱', 'Redmi 14'],
+        ...(gameState.hasPass ? [['pass', '🪪', 'Пропуск']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
+        ...(jobStep === 5 ? [['materials', '📦', 'Материалы']] : []), ...(paperStep === 1 ? [['docs', '📄', 'Документы']] : [])];
+
+      const drawerBox = document.createElement('div');
+      drawerBox.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.75);padding:8px;color:#f1f5f9;font-family:Inter,sans-serif';
+      document.body.appendChild(drawerBox);
+      function renderDrawerBox() {
+        const owned = ownedItems();
+        drawer.forEach(key => { if (!owned.some(i => i[0] === key)) drawer.delete(key); });
+        const grid = (title, items, slots, cols, store) =>
+          '<div style="flex:1 1 0;min-width:0;max-width:' + cols * 84 + 'px"><div style="font-weight:800;font-size:14px;margin-bottom:6px">' + title + '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:6px">' +
+          Array.from({ length: slots }, (_, i) => {
+            const it = items[i];
+            return '<button type="button"' + (it ? ' data-key="' + it[0] + '" data-store="' + (store ? 1 : 0) + '"' : ' disabled') +
+              ' style="height:min(64px,18vh);border-radius:10px;border:2px ' + (it ? 'solid #64748b' : 'dashed #334155') + ';background:' + (it ? '#1b2940' : 'transparent') +
+              ';color:#f1f5f9;font-size:11px;font-weight:700;line-height:1.2;overflow:hidden">' + (it ? '<div style="font-size:20px">' + it[1] + '</div>' + it[2] : '') + '</button>';
+          }).join('') + '</div></div>';
+        drawerBox.innerHTML = '<div style="background:#0f172a;border:2px solid #b45309;border-radius:14px;padding:12px;width:min(600px,100%);max-height:100%;overflow:auto">' +
+          '<div style="display:flex;gap:14px;justify-content:center">' +
+          grid('Рюкзак', owned.filter(i => !drawer.has(i[0])), 6, 2, true) +
+          grid('Ящик стола', owned.filter(i => drawer.has(i[0])), DRAWER_SLOTS, 4, false) +
+          '</div><div style="font-size:11px;color:#94a3b8;margin:8px 0">Нажми на вещь, чтобы переложить.</div>' +
+          '<button type="button" data-close style="width:100%;min-height:40px;border-radius:9px;background:#fbbf24;color:#111827;font-weight:800">Закрыть</button></div>';
+      }
+      function openDrawerBox() {
+        gameState.modalOpen = true; renderDrawerBox(); drawerBox.style.display = 'flex';
+      }
+      function closeDrawerBox() {
+        drawerBox.style.display = 'none'; gameState.modalOpen = false;
+      }
+      drawerBox.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.hasAttribute('data-close')) { closeDrawerBox(); return; }
+        if (btn.dataset.store === '1') drawer.add(btn.dataset.key); else drawer.delete(btn.dataset.key);
+        playPaperRustle(); renderDrawerBox();
+      });
+
       // Предметы по заданиям занимают пустые слоты рюкзака
       function renderJobItems() {
-        const items = [...canteenItems(), ...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : []), ...(paperStep === 1 ? [['📄', 'Документы']] : [])];
+        phoneSlot.style.visibility = inDrawer('phone') ? 'hidden' : '';
+        const items = [...canteenItems(), ...ownedItems().filter(i => i[0] !== 'phone' && !inDrawer(i[0])).map(i => [i[1], i[2]])];
         inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
           const item = items[i];
           slot.textContent = item ? item[0] : '';

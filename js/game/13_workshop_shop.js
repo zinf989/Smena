@@ -36,7 +36,7 @@
 
       // --- СВЕТ ВЫКЛЮЧИЛИ: замечают, говорят и идут включать ---
       const DARK_SCENES = ['workshop', 'room_master', 'room_econ', 'room_chief', 'room_food'];
-      const POWER_NOTICE_SEC = 4, POWER_GO_SEC = 4, POWER_FIX_SEC = 2;
+      const POWER_NOTICE_SEC = 4, POWER_GO_SEC = 4, POWER_OPEN_SEC = 0.7, POWER_FIX_SEC = 2.2;
       const POWER_LINE = 'Ой, свет пропал. Нужно проверить рубильник.';
       let powerFix = null; // кто идёт к рубильнику и на каком он шаге
 
@@ -86,14 +86,15 @@
           Object.assign(f, p, { from: p.x, step: 'go', t: 0 });
           if (f.who === 'master') master.state = 'away';
         } else if (f.step === 'go') {
-          if (walk(BREAKER_X - 30)) { f.step = 'fix'; f.t = 0; f.facing = 1; f.phase = 0; breakerOpen = true; }
+          if (walk(BREAKER_X - 30)) { f.step = 'fix'; f.t = 0; f.facing = 1; f.phase = 0; }
         } else if (f.step === 'fix') {
+          if (f.t >= POWER_OPEN_SEC) breakerOpen = true; // сначала открывает дверцу, потом щёлкает
           if (f.t < POWER_FIX_SEC) return;
           workshopLightsOn = true;
           if (gameState.scene === 'workshop') playBreakerSound(true);
           f.step = 'done'; f.t = 0;
         } else if (f.step === 'done') {
-          if (f.t > 2.5) { f.step = 'back'; f.t = 0; }
+          if (f.t > 2.5) { f.step = 'back'; f.t = 0; breakerOpen = false; } // закрыл за собой
         } else if (walk(f.from)) endPowerFix();
       }
       // реплики: в цеху над тем, кто идёт чинить; в кабинетах — над тем, кто там сидит
@@ -140,7 +141,8 @@
       }
 
       function drawBreaker(groundY) {
-        if (Math.abs(gameState.playerX - BREAKER_X) > 130) breakerOpen = false; // отошла — дверца закрылась
+        const working = powerFix && (powerFix.step === 'fix' || powerFix.step === 'done'); // дверцу держит работник
+        if (!working && Math.abs(gameState.playerX - BREAKER_X) > 130) breakerOpen = false; // отошла — дверца закрылась
         const x = BREAKER_X - 18, y = groundY - 126;
         const box = (bx, by, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx, by, w, h); };
         box(x, y, 36, 50, '#94a3b8');
