@@ -78,6 +78,47 @@
         }
       }
 
+      // --- ФОНОВЫЙ ЗВУК СТОЛОВОЙ ---
+      // Одна зацикленная запись; при каждом входе играет с нового случайного места
+      const CANTEEN_SOUND_URL = 'sound/canteen.mp3';
+      const CANTEEN_VOLUME = 0.6; // громкость фона, 0…1
+      const CANTEEN_LOOP_START = 0.5, CANTEEN_LOOP_LENGTH = 114.5; // бесшовный участок файла, секунды
+      let canteenBuffer = null, canteenLoading = false, canteenSound = null, canteenLastOffset = -100;
+
+      function loadCanteenSound() {
+        if (canteenLoading || !audioCtx) return;
+        canteenLoading = true;
+        fetch(CANTEEN_SOUND_URL).then(r => r.arrayBuffer())
+          .then(data => audioCtx.decodeAudioData(data, buf => { canteenBuffer = buf; }))
+          .catch(() => { canteenLoading = false; });
+      }
+
+      function setCanteenSound(on) {
+        if (!on) {
+          if (!canteenSound) return;
+          const { src, gain } = canteenSound;
+          canteenSound = null;
+          gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.15);
+          src.stop(audioCtx.currentTime + 0.8);
+          return;
+        }
+        loadCanteenSound();
+        if (canteenSound || !canteenBuffer || audioCtx.state !== 'running') return;
+        // новое место не ближе 20 секунд к прошлому
+        let offset;
+        do offset = Math.random() * CANTEEN_LOOP_LENGTH; while (Math.abs(offset - canteenLastOffset) < 20);
+        canteenLastOffset = offset;
+        const src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
+        src.buffer = canteenBuffer; src.loop = true;
+        src.loopStart = CANTEEN_LOOP_START; src.loopEnd = CANTEEN_LOOP_START + CANTEEN_LOOP_LENGTH;
+        gain.gain.value = 0;
+        gain.gain.setTargetAtTime(CANTEEN_VOLUME, audioCtx.currentTime, 0.4);
+        src.connect(gain); gain.connect(audioCtx.destination);
+        src.start(0, CANTEEN_LOOP_START + offset);
+        canteenSound = { src, gain };
+      }
+      document.addEventListener('visibilitychange', () => { if (document.hidden) setCanteenSound(false); });
+
       // --- ПЕРСОНАЖИ ---
       function canteenHair(x, y, facing, color) {
         if (!color) return;

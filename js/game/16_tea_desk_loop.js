@@ -682,7 +682,7 @@
       }
 
       function gameLoop() {
-        if (mmOpen || document.getElementById('orientation-blocker').open) { setRainVolume(0); lastFrameTime = performance.now(); requestAnimationFrame(gameLoop); return; }
+        if (mmOpen || document.getElementById('orientation-blocker').open) { setRainVolume(0); setCanteenSound(false); lastFrameTime = performance.now(); requestAnimationFrame(gameLoop); return; }
         mmSave();
         const now = performance.now();
         const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -769,6 +769,7 @@
         updateWatch();
         updateSboNPCs(dt);
         updateCanteen(dt);
+        setCanteenSound(gameState.scene === 'canteen');
 
         if (gameState.scene === 'workshop' && Math.random() < 0.25) {
           sparks.push({ x: 1565, y: groundY - 72, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, life: 22 });
