@@ -36,6 +36,7 @@
         if (gameState.scene === 'room_master') {
           return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, { id: 'master', x: 690, range: 90 }, { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
+        if (gameState.scene === 'room_ot') return [exit];
         if (gameState.scene === 'room_econ') {
           return [exit, { id: 'economist', x: 360, range: 90 }, { id: 'storekeeper', x: 650, range: 90 }];
         }
@@ -285,6 +286,10 @@
           openVendingModal('СБО (баня)');
         } else if (near.id.startsWith('to_room_')) {
           switchScene(ANNEX_DOORS.find(d => d.id === near.id).scene, ROOM_EXIT_X + 50);
+        } else if (near.id === 'door_209') {
+          switchScene('room_ot', ROOM_EXIT_X + 50);
+        } else if (near.id === 'exit_room' && gameState.scene === 'room_ot') {
+          switchScene('office_2f', OFFICE_2F_DOORS.find(d => d.id === 'door_209').x);
         } else if (near.id === 'exit_room') {
           switchScene('workshop', gameState.scene === 'room_food' ? FOOD_DOOR_X : ANNEX_DOORS.find(d => d.scene === gameState.scene).x);
         } else if (near.id === 'to_food') {

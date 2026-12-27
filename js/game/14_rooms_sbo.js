@@ -204,6 +204,78 @@
         }
       }
 
+      // --- КАБИНЕТ 209: ОХРАНА ТРУДА ---
+      function drawOtRoom(groundY) {
+        const g = groundY, w = roomW();
+        const box = (x, y, bw, bh, c) => { ctx.fillStyle = c; ctx.fillRect(x, g - y, bw, bh); }; // y — высота верха над полом
+        const text = (t, x, y, size, c, max) => { ctx.fillStyle = c; ctx.font = 'bold ' + size + 'px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t, x, g - y, max); };
+        const sheet = (x, y, sw, sh) => { box(x, y, sw, sh, '#f8fafc'); for (let i = 5; i < sh - 3; i += 5) box(x + 3, y - i, sw - 6, 1, '#94a3b8'); };
+        const poster = (x, y, title, sub, c) => { box(x - 3, y + 3, 72, 82, '#57534e'); box(x, y, 66, 76, '#f1f5f9'); box(x, y, 66, 18, c); text(title, x + 33, y - 13, 9, '#fff', 60); text(sub, x + 33, y - 68, 8, '#0f172a', 60); };
+
+        box(0, 1000, w, 1000, '#1e293b');
+        box(0, 240, w, 240, '#ddd8c4'); box(0, 82, w, 82, '#7f9486'); box(0, 84, w, 3, '#52665a'); // панель масляной краской
+        box(0, 0, w, 180, '#6b5a45');
+        for (let x = 0; x < w; x += 70) box(x, 0, 2, 180, '#57493a');
+        [250, 610].forEach(x => { box(x, 238, 110, 7, '#f8fafc'); box(x, 231, 110, 2, '#fef9c3'); }); // лампы
+
+        const n = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        const atExit = n && n.id === 'exit_room';
+        box(ROOM_EXIT_X - 38, 122, 76, 122, '#5a3210');
+        ctx.strokeStyle = atExit ? '#fbbf24' : '#451a03'; ctx.lineWidth = atExit ? 4 : 3; ctx.strokeRect(ROOM_EXIT_X - 38, g - 122, 76, 122);
+        box(ROOM_EXIT_X + 22, 64, 7, 4, '#d6d3d1');
+        box(ROOM_EXIT_X - 32, 158, 64, 22, '#15803d'); text('ВЫХОД →', ROOM_EXIT_X, 143, 10, '#fff'); // эвакуационный знак
+
+        // пожарный уголок
+        box(150, 140, 26, 26, '#dc2626'); text('01', 163, 123, 11, '#fff'); text('101', 163, 105, 9, '#991b1b');
+        box(156, 40, 15, 36, '#dc2626'); box(160, 46, 7, 6, '#1f2937'); box(170, 42, 5, 18, '#111827'); box(158, 26, 11, 8, '#f8fafc');
+
+        // стенд
+        box(195, 222, 172, 122, '#1e3a8a'); box(199, 202, 164, 98, '#e2e8f0'); text('ОХРАНА ТРУДА', 281, 208, 13, '#fde047');
+        [['Инструкции', 0], ['Приказы', 1], ['Эвакуация', 2]].forEach(([t, i]) => { const x = 204 + i * 53; sheet(x, 196, 48, 40); text(t, x + 24, 147, 8, '#0f172a', 48); sheet(x, 141, 48, 32); });
+        box(312, 186, 30, 2, '#16a34a'); box(340, 186, 2, 20, '#16a34a'); box(337, 168, 8, 5, '#dc2626'); // схема эвакуации
+
+        poster(385, 218, 'РАБОТАЙ', 'в каске!', '#1d4ed8');
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(418, g - 171, 17, Math.PI, 0); ctx.fill(); box(397, 171, 42, 5, '#eab308');
+        poster(468, 218, 'ОСТОРОЖНО', 'вращение', '#b45309');
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(501, g - 196); ctx.lineTo(523, g - 160); ctx.lineTo(479, g - 160); ctx.fill(); text('!', 501, 165, 20, '#111827');
+        poster(551, 218, 'СТАНКИ', 'СИЗ и ограждения', '#b91c1c');
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 6; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.arc(584, g - 176, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+
+        // часы и аптечка
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(665, g - 205, 15, 0, 7); ctx.fill(); ctx.stroke();
+        box(664, 216, 2, 12, '#111827'); box(665, 206, 9, 2, '#111827');
+        box(725, 180, 38, 32, '#f8fafc'); box(740, 174, 8, 20, '#dc2626'); box(734, 168, 20, 8, '#dc2626');
+
+        // стулья для инструктажа и памятка
+        const stool = x => { box(x - 16, 60, 5, 60, '#475569'); box(x - 17, 62, 7, 24, '#92633a'); box(x - 16, 28, 33, 6, '#92633a'); box(x + 12, 22, 4, 22, '#475569'); };
+        [235, 290, 345, 555].forEach(stool);
+        box(280, 32, 20, 6, '#fb923c'); box(284, 37, 12, 5, '#fb923c'); // каска на сиденье
+        drawChair(728, g, -1); // кресло инженера
+        box(742, 66, 9, 40, '#1f2937'); box(712, 37, 24, 3, '#1f2937');
+
+        // стол
+        box(585, 48, 130, 8, '#92633a'); box(590, 40, 6, 40, '#4a2f1a'); box(662, 40, 48, 40, '#78502e');
+        [32, 18].forEach(y => box(678, y, 16, 3, '#d6d3d1'));
+        box(668, 92, 34, 30, '#1f2937'); box(671, 89, 28, 24, '#7dd3fc'); box(682, 62, 6, 10, '#374151'); box(674, 52, 22, 4, '#374151'); // монитор
+        box(640, 51, 28, 3, '#334155'); box(630, 51, 6, 3, '#111827'); // клавиатура и мышь
+        box(592, 56, 20, 8, '#7f1d1d'); box(590, 61, 24, 5, '#991b1b'); // телефон
+        box(618, 53, 17, 5, '#f8fafc'); box(620, 55, 14, 2, '#cbd5e1'); // журнал инструктажей
+        box(702, 62, 9, 14, '#1d4ed8'); box(704, 68, 2, 7, '#facc15'); // ручки
+        box(645, 29, 14, 29, '#2563eb'); box(630, 25, 12, 25, '#b45309'); // коробки под столом
+
+        // шкаф с папками
+        box(785, 178, 100, 178, '#8a6a45'); box(791, 172, 88, 92, '#3f2d1d');
+        [142, 112, 82].forEach((y, r) => { box(791, y, 88, 4, '#8a6a45'); for (let i = 0; i < 7; i++) { const x = 794 + i * 12; box(x, y + 26 - (i + r) % 3, 10, 26 - (i + r) % 3, ['#1d4ed8', '#b91c1c', '#15803d', '#475569'][(i * 3 + r) % 4]); box(x + 2, y + 18, 6, 6, '#f1f5f9'); } });
+        box(834, 72, 2, 66, '#4a2f1a'); box(826, 42, 4, 10, '#d6d3d1'); box(840, 42, 4, 10, '#d6d3d1');
+        box(798, 190, 30, 12, '#f8fafc'); box(840, 186, 34, 8, '#b45309');
+
+        // вешалка со спецовкой и цветок
+        box(905, 150, 46, 4, '#4a2f1a'); box(912, 146, 30, 58, '#1e3a8a'); box(912, 120, 30, 5, '#d1d5db'); box(918, 160, 18, 11, '#f8fafc');
+        box(925, 24, 26, 24, '#9a3412'); [[-10, 46], [0, 56], [10, 42]].forEach(([dx, h]) => box(935 + dx, h, 6, h - 24, '#3f7d3a'));
+
+        if (atExit) drawNameTag(ROOM_EXIT_X, g - 168, '◂ В коридор', true, '[E] Выйти');
+      }
+
       // --- ХОЛЛ СБО (БАНЯ) ---
       function drawSboHall(groundY) {
         ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, SBO_HALL_WIDTH, groundY);

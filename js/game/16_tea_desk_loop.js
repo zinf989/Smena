@@ -763,6 +763,7 @@
           case 'room_econ':
           case 'room_chief': drawRoom(groundY); break;
           case 'room_food': drawFoodRoom(groundY); break;
+          case 'room_ot': drawOtRoom(groundY); break;
           case 'yard': drawYard(groundY, viewW, viewTop, viewBottom); break;
           case 'checkpoint_street': drawCheckpointStreet(groundY, viewW); break;
           case 'checkpoint': drawCheckpoint(groundY); break;

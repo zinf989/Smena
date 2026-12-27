@@ -32,7 +32,7 @@
 
       // Пристройка в цеху: двери кабинетов
       const ROOM_WIDTH = 900;
-      const ROOM_WIDTHS = { room_food: 1100, room_master: 980, room_chief: 980 };
+      const ROOM_WIDTHS = { room_food: 1100, room_master: 980, room_chief: 980, room_ot: 980 };
       const cheats = { god: false, ammo: false }; // тест из меню: бессмертие и бесконечные патроны
       const roomW = () => ROOM_WIDTHS[gameState.scene] || ROOM_WIDTH;
       const ROOM_EXIT_X = 100;
@@ -63,7 +63,8 @@
           case 'room_master':
           case 'room_econ':
           case 'room_food':
-          case 'room_chief': return roomW();
+          case 'room_chief':
+          case 'room_ot': return roomW();
           case 'office':
           case 'office_2f': return OFFICE_WIDTH;
           case 'sbo_hall': return SBO_HALL_WIDTH;
