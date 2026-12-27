@@ -6,7 +6,7 @@
       const fKettle = { state: 'idle', time: 0, hot: 0 }; // комната приёма пищи
       const tea = { chance: 0.25, ask: false, req: null, ignores: 0, held: null, out: false, outT: 75, walkX: 600, dir: 1 };
       function resetTea() { // шанс просьбы копится и между сменами, штрафы - только за смену
-        for (const n of [master, chief]) Object.assign(n, { x: n.seatX, state: 'sit', job: null, cup: newCup() });
+        for (const n of [master, chief]) Object.assign(n, { x: n.seatX, state: 'sit', job: null, serve: null, cup: newCup() });
         Object.assign(bKettle, { state: 'idle', time: 0, hot: 0 });
         Object.assign(fKettle, { state: 'idle', time: 0, hot: 0 });
         Object.assign(tea, { ask: false, req: null, ignores: 0, held: null, out: false, outT: 75 });
@@ -31,7 +31,49 @@
           if (c.cool <= 0) { c.cool = SIP_COOLDOWN; if (--c.sips <= 0) c.fill = null; }
         }
       }
+      // Мастер угощает Иванну чаем: start → switch → back → wait → fetch → carry → pour → deliver → home
+      const MY_DESK_X = 225; // где он стоит у стола Иванны
+      function updateMasterServe(dt) {
+        const m = master, step = m.serve;
+        if (!step) return;
+        const walk = to => {
+          const d = to - m.x, s = 90 * dt;
+          m.state = 'serve'; m.facing = d >= 0 ? 1 : -1;
+          if (Math.abs(d) > s) { m.x += m.facing * s; return false; }
+          m.x = to; return true;
+        };
+        if (step === 'start') {
+          if (m.state !== 'sit' && m.state !== 'serve') return; // сначала закончит со своей кружкой
+          m.serve = kettle.state === 'idle' ? 'switch' : 'wait';
+        } else if (step === 'switch') {
+          if (!walk(KETTLE_X - 34)) return;
+          if (kettle.state === 'idle') switchKettle();
+          m.serve = 'back';
+        } else if (step === 'back') {
+          if (!walk(m.seatX)) return;
+          m.state = 'sit'; m.facing = -1; m.serve = 'wait';
+          if (gameState.scene === 'room_master' && !activeDialogue && !gameState.modalOpen) startDialogue([{ speaker: 'Мастер участка', text: 'Сейчас подождём чутка, пока закипит.' }]);
+          else showToast('Мастер: «Сейчас подождём чутка, пока закипит»');
+        } else if (step === 'wait') {
+          if (kettle.state === 'done') m.serve = 'fetch';
+          else if (kettle.state === 'idle') m.serve = 'switch';
+        } else if (step === 'fetch') {
+          if (!walk(MY_DESK_X)) return;
+          if (mug.where !== 'desk') { showToast('Мастер: «Кружка у тебя — тогда наливай сама»'); m.serve = 'home'; return; }
+          mug.where = 'master'; m.serve = 'carry';
+        } else if (step === 'carry') {
+          if (walk(KETTLE_X - 34)) { m.serve = 'pour'; m.t = 4; }
+        } else if (step === 'pour') {
+          if ((m.t -= dt) > 0) return;
+          pourMug('hot'); showToast('Мастер налил тебе чаю'); m.serve = 'deliver';
+        } else if (step === 'deliver') {
+          if (!walk(MY_DESK_X)) return;
+          mug.where = 'desk'; m.serve = 'home';
+          showToast('Чай на твоём столе');
+        } else if (walk(m.seatX)) { m.state = 'sit'; m.facing = -1; m.serve = null; }
+      }
       function updateTea(dt) {
+        updateMasterServe(dt);
         updateWalker(master, dt); updateWalker(chief, dt);
         if (fKettle.state === 'heating') {
           fKettle.time += dt;
@@ -115,8 +157,10 @@
         } else {
           if (n === master) drawChair(734, groundY, -1); else drawBossChair(670, groundY);
           drawDesk(deskX, groundY, true);
-          drawCharacter(n.x, groundY, { ...look, facing: n.facing, walkPhase: n.state === 'pour' ? 0 : Date.now() / 110 });
-          drawSmallMug(n.x + n.facing * 18, groundY - 40, c.fill, c.fill === 'hot' ? 1 : 0);
+          drawCharacter(n.x, groundY, { ...look, facing: n.facing, walkPhase: n.state === 'pour' || n.serve === 'pour' ? 0 : Date.now() / 110 });
+          if (n.state !== 'serve') drawSmallMug(n.x + n.facing * 18, groundY - 40, c.fill, c.fill === 'hot' ? 1 : 0);
+          else if (mug.where === 'master') drawSmallMug(n.x + n.facing * 18, groundY - 40, mug.fill, mug.steam);
+          if (n.serve === 'pour') drawProgressBar(n.x, groundY - 120, 1 - n.t / 4, 'Наливает… ' + Math.ceil(n.t) + ' с');
           if (n.state === 'pour') drawProgressBar(n.x, groundY - 120, 1 - n.t / 4, 'Наливает… ' + Math.ceil(n.t) + ' с');
         }
       }
@@ -190,7 +234,7 @@
             kettle.state = 'done'; kettle.hot = HOT_KEEP_SEC; stopBoil();
             if (here) kettleClick();
             showToast('Щёлк! Чайник вскипел');
-            if (!master.cup.fill && master.state === 'sit') goKettle(master, 'pour');
+            if (!master.serve && !master.cup.fill && master.state === 'sit') goKettle(master, 'pour');
           }
         } else if (kettle.state === 'done') {
           kettle.hot -= dt;
@@ -206,7 +250,7 @@
         showToast(kind === 'hot' ? 'Налила кипяток, чай заваривается' : 'Налила холодную воду');
       }
       function useKettle() {
-        if (master.state === 'go' || master.state === 'pour') { showToast('Подождите: чай наливает мастер'); return; }
+        if (master.state === 'go' || master.state === 'pour' || master.serve === 'pour') { showToast('Подождите: чай наливает мастер'); return; }
         useWithMug(kettle, switchKettle);
       }
       function useWithMug(kettle, switchOn) {
@@ -538,7 +582,7 @@
             now.yaw += (aim.yaw - now.yaw) * 0.08; now.pitch += (aim.pitch - now.pitch) * 0.08;
             camera.rotation.set(-0.31 + now.pitch, now.yaw, 0);
             const t = performance.now() / 1000, held = mug.where === 'hand';
-            grip.visible = held; hands[1].visible = !held;
+            grip.visible = held; hands[1].visible = !held; cup.visible = mug.where !== 'master';
             camera.updateMatrixWorld();
             // k: 0 - кружка в руке перед собой, 1 - у рта
             const p = mug.sip > 0 ? 1 - mug.sip / SIP_SEC : 0;
@@ -565,6 +609,7 @@
       }
 
       function takeMug() {
+        if (mug.where === 'master') { showToast('Кружка у мастера'); return; }
         if (tea.held) { showToast('Руки заняты'); return; }
         if (gameState.heldDrinks.length >= 2) showToast('Руки заняты');
         else mug.where = 'hand';

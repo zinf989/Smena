@@ -252,7 +252,7 @@
         let lines = [];
         let leaveAfter = false;
 
-        if (roll < 0.50) {
+        if (needed || roll < 0.50) { // по заданию они травят анекдоты
           topic = 'joke';
           const joke = WORKSHOP_JOKES[Math.floor(Math.random() * WORKSHOP_JOKES.length)];
           lines = [

@@ -315,7 +315,7 @@
         } else if (near.id === 'sling_stand') {
           startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })));
         } else if (near.id === 'master') {
-          startDialogue([{ speaker: 'Мастер участка', text: 'Иванна, твой стол свободен. Заказы оформляй, начальник цеха ждёт.' }]);
+          talkMaster();
         } else if (near.id === 'economist') {
           startDialogue([{ speaker: 'Экономист', text: 'Свожу отчёт по производительности цеха. Цифры пока сходятся!' }]);
         } else if (near.id === 'storekeeper') {

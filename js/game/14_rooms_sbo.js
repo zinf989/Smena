@@ -333,8 +333,8 @@
         else if (introStep === 0) text = 'Получите робу и каску у кладовщика';
         else if (introStep === 1) text = gameState.playerOutfit === 'work' ? 'Вернитесь к начальнику цеха' : 'Переоденьтесь в шкафчике №21 (СБО)';
         else {
-          count = introMet.size + '/2';
-          text = '«Первый рабочий день»: ' + (introStep === 3 ? 'выполнено' : introMet.size < 2 ? 'познакомьтесь с работниками цеха' : 'вернитесь к начальнику');
+          count = introMet.size + '/3';
+          text = '«Первый рабочий день»: ' + (introStep === 3 ? 'выполнено' : introMet.size < 3 ? 'познакомьтесь с персоналом' : 'вернитесь к начальнику');
         }
         ui.questText.textContent = text; ui.questCounter.textContent = count;
       }
@@ -366,7 +366,7 @@
           });
           return true;
         }
-        if (introStep === 2 && introMet.size === 2) {
+        if (introStep === 2 && introMet.size === 3) {
           startDialogue([
             bossLine('Ну как, познакомилась с народом?'),
             ivannaLine('Да, немного осмотрелась. Вроде разобралась.'),
@@ -380,7 +380,7 @@
       function bossStoryReminder() {
         const text = otStep < 4 ? 'Сначала пройди инструктаж по охране труда в 209-м кабинете.'
           : introStep === 0 ? 'Сначала сходи к кладовщику за робой и каской.'
-          : introStep === 2 ? 'Сходи в цех, познакомься с рабочими. Потом вернёшься ко мне.'
+          : introStep === 2 ? 'Познакомься с мастером участка и рабочими в цехе. Потом вернёшься ко мне.'
           : 'Осваивайся, работы у нас хватает.';
         startDialogue([bossLine(text)]);
       }
@@ -397,6 +397,30 @@
             : [say('Олег, сварщик. Завариваю трещины и латаю кузова вагонов.'), say('На дугу без маски не смотри. И под грузом не стой.')]),
           ivannaLine('Поняла, спасибо!')
         ], () => { introMet.add(id); updateQuestUI(); });
+      }
+
+      let masterGreeted = false;
+      function talkMaster() {
+        if (SAP_QUEST_ENABLED && introStep === 3) { startDialogue([{ speaker: 'Мастер участка', text: 'Иванна, твой стол свободен. Заказы оформляй, начальник цеха ждёт.' }]); return; }
+        const say = text => ({ speaker: 'Мастер участка', text });
+        const meet = () => { if (introStep === 2) { introMet.add('master'); updateQuestUI(); } };
+        if (master.serve) {
+          meet();
+          if (master.serve === 'wait') startDialogue([say('Сейчас подождём чутка, пока закипит.')]);
+          else showToast('Мастер занят чаем');
+          return;
+        }
+        const hello = masterGreeted ? [] : [
+          say('О, новенькая! Иванна, да? Здравствуй. Я мастер участка, стол твой вон там.'),
+          ivannaLine('Здравствуйте. Приятно познакомиться.')
+        ];
+        masterGreeted = true;
+        if (mug.where !== 'desk' || mug.fill) { startDialogue([...hello, say('Вижу, кружка уже при деле. Осваивайся, если что — спрашивай.')], meet); return; }
+        const choice = (label, text, then) => ({ label, pick: () => { meet(); startDialogue([say(text)], then); } });
+        startDialogue([...hello, { ...say(hello.length ? 'Может, чайку с дороги?' : 'Ну что, Иванна, чайку сделать?'), choices: [
+          choice('☕ С удовольствием', 'Добро. Сейчас чайник поставлю.', () => { master.serve = 'start'; }),
+          choice('Спасибо, не сейчас', 'Ну смотри. Захочешь — скажи.')
+        ] }]);
       }
 
       function otBlackout() {

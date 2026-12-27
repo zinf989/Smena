@@ -1,11 +1,11 @@
       // --- ГЛАВНОЕ МЕНЮ ---
-      const MM_SPRITES = { civilian: 'pictures/menu_civilian.webp', work: 'pictures/menu_work.webp' }, MM_KEY = 'ivanna_outfit';
+      const MM_SPRITES = { civilian: 'pictures/menu_civilian.webp', work: 'pictures/menu_work.webp' }, MM_KEY = 'ivanna_outfit_v2'; // новый ключ: старое сохранённое значение не берём
       let mmOpen = true, mmStarted = false, mmOutfit = 'civilian';
       try { mmOutfit = localStorage.getItem(MM_KEY) === 'work' ? 'work' : 'civilian'; } catch (e) {}
       const mm = id => document.getElementById(id);
       function mmSave() { // полотенце не считается: остаётся прошлый наряд
         const o = gameState.playerOutfit;
-        if (!mmStarted || o === 'towel' || o === mmOutfit) return;
+        if (!mmStarted || o === 'towel' || o === mmOutfit || (o === 'civilian' && introStep === 0)) return; // гражданское на старте не затирает робу
         mmOutfit = o; try { localStorage.setItem(MM_KEY, o); } catch (e) {}
       }
       mm('main-menu').append(mm('mm-fullscreen-controls').content.cloneNode(true));
