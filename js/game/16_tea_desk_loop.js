@@ -791,8 +791,9 @@
         const zoom = sceneZoom(gameState.scene, cw, ch);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
-        const focusX = view ? view.x : kick ? kick.x : gameState.playerX;
-        const targetCamX = framedCameraX(sceneW, viewW, focusX);
+        const busCam = view || kick ? null : busCameraX();
+        const focusX = view ? view.x : kick ? kick.x : busCam ?? gameState.playerX;
+        const targetCamX = framedCameraX(busCam === null ? sceneW : STREET_VIEW_W, viewW, focusX);
         if ((view && view.scene !== gameLoop.viewScene) || gameLoop.viewW !== viewW) cameraX = targetCamX;
         gameLoop.viewScene = view ? view.scene : null;
         gameLoop.viewW = viewW;

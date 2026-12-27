@@ -196,26 +196,6 @@
         ctx.restore();
       }
 
-      // Остановка: серый навес с дугой, стенка из профлиста, лавка
-      function drawBusStop(cx, baseY) {
-        const l = cx - 115, w = 230;
-        ctx.save();
-        ctx.fillStyle = '#8d96a3'; ctx.fillRect(l + 6, baseY - 122, w - 12, 104);
-        ctx.fillStyle = '#7b8492';
-        for (let x = l + 14; x < l + w - 10; x += 14) ctx.fillRect(x, baseY - 122, 5, 104);
-        ctx.fillStyle = '#6b7280';
-        [l, l + w / 2 - 3, l + w - 6].forEach(px => ctx.fillRect(px, baseY - 142, 6, 142));
-        ctx.fillStyle = 'rgba(226,232,240,0.85)';
-        ctx.beginPath(); ctx.moveTo(l - 20, baseY - 138); ctx.quadraticCurveTo(cx, baseY - 188, l + w + 20, baseY - 138); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 5; ctx.stroke();
-        ctx.fillStyle = '#9ca3af'; ctx.fillRect(l + 14, baseY - 36, w - 28, 8);
-        ctx.fillStyle = '#6b7280'; [l + 30, cx - 3, l + w - 36].forEach(px => ctx.fillRect(px, baseY - 28, 6, 28));
-        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(cx - 58, baseY - 116, 116, 24);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('ОСТАНОВКА', cx, baseY - 100);
-        ctx.restore();
-      }
-
       // --- УЛИЦА ПЕРЕД ПРОХОДНОЙ ---
       function drawSpruce(x, baseY, h) {
         ctx.fillStyle = '#5b3a1e'; ctx.fillRect(x - 6, baseY - 22, 12, 22);
@@ -258,70 +238,6 @@
         ctx.font = '900 62px Inter, sans-serif';
         ctx.fillText('ЮЖКОКС', x - 66, groundY - 68, 300);
         ctx.restore();
-      }
-
-      function drawCheckpointStreet(groundY, cw) {
-        const t = Date.now() * 0.001;
-        const left = -cw, full = CP_STREET_WIDTH + cw * 2;
-        const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-        sky.addColorStop(0, '#0369a1'); sky.addColorStop(1, '#dbeafe');
-        ctx.fillStyle = sky; ctx.fillRect(left, 0, full, groundY);
-        ctx.fillStyle = '#0369a1'; ctx.fillRect(left, -1500, full, 1501);
-        drawYardCloud(150 + Math.sin(t * 0.1) * 14, 90, 1.1);
-        drawYardCloud(700 + Math.sin(t * 0.08 + 2) * 18, 60, 0.9);
-        drawYardCloud(1300 + Math.sin(t * 0.09 + 1) * 16, 80, 1);
-        drawYardCloud(1800 + Math.sin(t * 0.11 + 3) * 14, 64, 0.85);
-        // Дорога для автобуса
-        ctx.fillStyle = '#4b5563'; ctx.fillRect(left, groundY - 20, -left + STOP_SPACE + 20, 20);
-        drawBus(bus.x, groundY - 2);
-        drawBusStop(170, groundY - 4);
-        const S = STOP_SPACE;
-        drawSpruce(S + 70, groundY - 6, 230); drawSpruce(S + 170, groundY - 6, 165);
-        drawSpruce(S + 720, groundY - 6, 320);
-
-        // Здание проходной: серая крупная плитка
-        const bx = S + 820, bw = 400, bh = 230, top = groundY - bh;
-        ctx.fillStyle = '#9ca3af'; ctx.fillRect(bx, top, bw, bh);
-        ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2;
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) ctx.strokeRect(bx + c * bw / 6, top + r * bh / 4, bw / 6, bh / 4);
-        ctx.fillStyle = '#4b5563'; ctx.fillRect(bx - 8, top - 12, bw + 16, 14);
-        [bx + 26, bx + bw - 106].forEach(wx => {
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(wx, groundY - 130, 80, 68);
-          ctx.fillStyle = '#7dd3fc'; ctx.fillRect(wx + 5, groundY - 125, 33, 58); ctx.fillRect(wx + 42, groundY - 125, 33, 58);
-        });
-        const dx = CP_STREET_DOOR_X;
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(dx - 44, groundY - 122, 88, 122);
-        ctx.fillStyle = '#7dd3fc'; ctx.fillRect(dx - 34, groundY - 112, 68, 66);
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(dx - 34, groundY - 38, 68, 30);
-        ctx.fillStyle = '#64748b'; ctx.fillRect(dx + 26, groundY - 58, 6, 20);
-        ctx.fillStyle = '#334155'; ctx.fillRect(dx - 66, groundY - 134, 132, 12);
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(dx - 78, groundY - 172, 156, 28);
-        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 15px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('ПРОХОДНАЯ', dx, groundY - 153);
-
-        drawPratSign(S + 420, groundY - 4);
-        // Зелень у таблички
-        for (let k = 0; k < 9; k++) drawBush(S + 230 + k * 50, groundY - 12, 20 + (k % 3) * 4, k % 2 ? '#2f6b2f' : '#3f7f34', k === 2 || k === 6);
-        drawBush(S + 770, groundY - 10, 18, '#3f7f34', true);
-
-        // Газон, тротуар, дорожка к проходной
-        ctx.fillStyle = '#4d8b31'; ctx.fillRect(left, groundY, full, 500);
-        ctx.fillStyle = '#9ca3af'; ctx.fillRect(left, groundY - 4, full, 28);
-        ctx.fillStyle = '#b8a99a';
-        ctx.beginPath(); ctx.moveTo(dx - 50, groundY); ctx.lineTo(dx + 50, groundY); ctx.lineTo(dx + 150, groundY + 500); ctx.lineTo(dx - 190, groundY + 500); ctx.fill();
-        ctx.strokeStyle = '#8f8174'; ctx.lineWidth = 1.5;
-        for (let y = 36; y < 300; y += 28) {
-          ctx.beginPath(); ctx.moveTo(dx - 50 - y * 0.28, groundY + y); ctx.lineTo(dx + 50 + y * 0.2, groundY + y); ctx.stroke();
-        }
-        for (let cx = left; cx < CP_STREET_WIDTH + cw; cx += 28) {
-          if (cx > dx - 90 && cx < dx + 50) continue;
-          ctx.fillStyle = Math.floor((cx - left) / 28) % 2 ? '#111827' : '#f8fafc';
-          ctx.fillRect(cx, groundY + 24, 28, 8);
-        }
-        streetWorkers.forEach(n => drawWorker(n, groundY));
-        const near = (!activeDialogue && !isTransitioning) ? getNearbyInteractable() : null;
-        if (near && near.id === 'to_checkpoint') drawNameTag(dx, groundY - 182, 'Проходная ▸', true, '[E] Войти');
-        if (near && near.id === 'bench_stop' && !gameState.isSitting) drawNameTag(170, groundY - 46, 'Лавочка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
       }
 
       // --- ПРОХОДНАЯ ВНУТРИ ---
