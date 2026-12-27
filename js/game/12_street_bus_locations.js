@@ -22,7 +22,7 @@
       let bus, streetWorkers, insideWorkers;
 
       function resetBus() {
-        bus = { time: 0, x: -3000, phase: 'wait', spawned: 0, spawnTimer: 0.8, speed: 0 };
+        bus = { time: BUS_ARRIVE_AT - BUS_DRIVE_TIME - 0.3, x: -3000, phase: 'wait', spawned: 0, spawnTimer: 0.8, speed: 0 };
         streetWorkers = []; insideWorkers = [];
       }
       resetBus();
@@ -390,6 +390,7 @@
 
         drawPvcDoor(110, groundY, 'ВЫХОД В ГОРОД');
         drawPvcDoor(1090, groundY, 'НА ТЕРРИТОРИЮ');
+        drawPvcDoor(PASS_DOOR_X, groundY, 'ПРОПУСКА');
 
         // Кабинка охраны из металлопластика с охранником внутри
         const bx = 260, bw = 180;
@@ -430,6 +431,7 @@
         const near = (!activeDialogue && !isTransitioning) ? getNearbyInteractable() : null;
         const tags = {
           to_checkpoint_street: [110, 'Выход к табличке', '[E] Выйти'],
+          to_pass: [PASS_DOOR_X, 'Отдел пропусков', '[E] Войти'],
           cp_booth: [350, 'Кабинка охраны', '[E] Обратиться'],
           cp_guard_left: [580, 'Охранник Сергей', '[E] Поговорить'],
           cp_turnstile: [CP_TURNSTILE_X, open ? 'Проходите!' : 'Турникет', '[E] Приложить пропуск'],

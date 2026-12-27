@@ -11,6 +11,7 @@
           return [
             { id: 'to_checkpoint_street', x: 110, range: 70 },
             { id: 'cp_booth', x: 350, range: 90 },
+            { id: 'to_pass', x: PASS_DOOR_X, range: 45 },
             { id: 'cp_guard_left', x: 580, range: 50 },
             { id: 'cp_turnstile', x: CP_TURNSTILE_X, range: 55 },
             { id: 'cp_guard_right', x: 830, range: 50 },
@@ -40,6 +41,7 @@
         if (gameState.scene === 'room_master') {
           return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, { id: 'master', x: 690, range: 90 }, { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
+        if (gameState.scene === 'room_pass') return [exit, { id: 'pass_clerk', x: 540, range: 90 }];
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
           ...OT_CHAIRS.map(x => ({ id: 'bench_ot_' + x, x, range: 24, isBench: true }))];
         if (gameState.scene === 'room_econ') {
@@ -134,6 +136,7 @@
 
       function triggerAction() {
         if (activeDialogue) { advanceDialogue(); return; }
+        if (gameState.onBus) return;
         if (kick || watching) return;
         if (!ui.vendingModal.classList.contains('hidden')) {
           if (vendingPhase === 'ready') pickupVendingDrink();
@@ -216,6 +219,14 @@
           switchScene('checkpoint_street', CP_STREET_DOOR_X);
         } else if (near.id === 'to_yard_from_cp') {
           switchScene('yard', 1850);
+        } else if (near.id === 'to_pass') {
+          switchScene('room_pass', ROOM_EXIT_X + 50);
+        } else if (near.id === 'pass_clerk') {
+          talkPassClerk();
+        } else if (near.id === 'exit_room' && gameState.scene === 'room_pass') {
+          switchScene('checkpoint', PASS_DOOR_X);
+        } else if (!gameState.hasPass && /^cp_/.test(near.id)) {
+          refuseNoPass();
         } else if (near.id === 'cp_turnstile') {
           turnstileOpenUntil = Date.now() + 5000;
           playCoinSound();
@@ -456,7 +467,7 @@
 
       // Предметы по заданиям занимают пустые слоты рюкзака
       function renderJobItems() {
-        const items = [...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : [])];
+        const items = [...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : [])];
         inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
           const item = items[i];
           slot.textContent = item ? item[0] : '';

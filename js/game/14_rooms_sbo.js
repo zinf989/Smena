@@ -333,7 +333,9 @@
 
       function updateIntroQuestUI() {
         let text, count = '0/1';
-        if (otStep < 4) text = 'Пройдите инструктаж по охране труда (каб. 209)';
+        if (!gameState.hasPass) text = gameState.passRefused ? 'Оформите пропуск в отделе пропусков' : 'Дойдите до проходной';
+        else if (!gameState.passAdmitted) text = 'Пройдите через проходную';
+        else if (otStep < 4) text = 'Пройдите инструктаж по охране труда (каб. 209)';
         else if (otStep === 4) text = 'Отметьтесь у начальника цеха';
         else if (introStep === 0) text = 'Получите робу и каску у кладовщика';
         else if (introStep === 1) text = gameState.playerOutfit === 'work' ? 'Вернитесь к начальнику цеха' : 'Переоденьтесь в шкафчике №21 (СБО)';

@@ -726,7 +726,7 @@
           }
         }
 
-        if (!activeDialogue && !gameState.modalOpen && !isTransitioning && !kick && !watching && !seat && !gameState.isPlayerChanging && !gameState.isPlayerShowering) {
+        if (!activeDialogue && !gameState.modalOpen && !isTransitioning && !kick && !watching && !seat && !gameState.isPlayerChanging && !gameState.isPlayerShowering && !gameState.onBus) {
           if (gameState.isSitting && (gameState.isMovingLeft || gameState.isMovingRight)) {
             gameState.isSitting = false;
           }
@@ -747,6 +747,7 @@
 
         if (gameState.drinkAnimTimer > 0) gameState.drinkAnimTimer--;
         updateBus(dt);
+        updatePassIntro();
         updateBusSound();
         updateExtinguishers(dt, groundY);
         updateSafety(dt);
@@ -783,7 +784,7 @@
           gameState.scene = view.scene;
           if (view.scene !== realScene) updateOfficeNPCs(dt);
         }
-        const showPlayer = gameState.scene === realScene;
+        const showPlayer = gameState.scene === realScene && !(gameState.onBus && gameState.scene === 'checkpoint_street');
         const zoom = sceneZoom(gameState.scene, cw, ch);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
@@ -809,6 +810,7 @@
           case 'room_chief': drawRoom(groundY); break;
           case 'room_food': drawFoodRoom(groundY); break;
           case 'room_ot': drawOtRoom(groundY); break;
+          case 'room_pass': drawPassRoom(groundY); break;
           case 'yard': drawYard(groundY, viewW, viewTop, viewBottom); break;
           case 'checkpoint_street': drawCheckpointStreet(groundY, viewW); break;
           case 'checkpoint': drawCheckpoint(groundY); break;

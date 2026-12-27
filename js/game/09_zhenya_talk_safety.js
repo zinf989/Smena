@@ -162,6 +162,7 @@
       }
 
       function updateSafety(dt) {
+        if (!gameState.passAdmitted && !(escort && escort.guard)) return; // во вступлении инспектор не мешает
         if (isZhdcInfected()) { // после заражения инспектора убираем во всех локациях; охранник проходной остаётся
           inspector = null;
           if (escort && !escort.guard) escort = null;
@@ -340,7 +341,9 @@
       function skipQuest() {
         if (!canSkipQuest() || activeDialogue || kick || watching || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
         standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
-        if (otStep < 4) { otStep = 4; goToBoss(); } // инструктаж и экзамен
+        if (!gameState.hasPass) { gameState.hasPass = true; goToQuestSpot('checkpoint', PASS_DOOR_X + 40); } // пропуск
+        else if (!gameState.passAdmitted) { gameState.passAdmitted = true; goToQuestSpot('office_2f', OFFICE_2F_DOORS.find(d => d.id === 'door_209').x); }
+        else if (otStep < 4) { otStep = 4; goToBoss(); } // инструктаж и экзамен
         else if (otStep === 4) { otStep = 5; goToQuestSpot('room_econ', 650); } // к кладовщику
         else if (introStep === 0) { // роба получена, к шкафчику №21
           introStep = 1;
@@ -381,7 +384,8 @@
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
         const previousScene = gameState.scene;
-        gameState.scene = 'room_econ'; gameState.questStage = 0; gameState.playerX = 600; turnstileOpenUntil = 0; resetBus(); resetExtinguishers(); updateExtUI();
+        gameState.onBus = true; gameState.hasPass = false; gameState.passRefused = false; gameState.passAdmitted = false; gameState.facing = 1;
+        gameState.scene = 'checkpoint_street'; gameState.questStage = 0; gameState.playerX = BUS_STOP_X + BUS_LENGTH - 45; turnstileOpenUntil = 0; resetBus(); resetExtinguishers(); updateExtUI();
         gameState.playerOutfit = 'civilian'; gameState.isPlayerShowering = false; gameState.isSitting = false;
         gameState.hasBossSignature = false; gameState.hasPrintedSheets = false;
         gameState.questTargets = []; gameState.vendingInserted = 0; zhenyaOffered = false; coffeeTreat = null;

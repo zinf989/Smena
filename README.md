@@ -14,6 +14,7 @@
 | js/game/10_interact_controls.js | Интерактивные объекты (что происходит по E), управление |
 | js/game/11_draw_characters.js | Вспомогательная отрисовка, внешний вид персонажей |
 | js/game/12_street_bus_locations.js | Улица, автобус, проходная, отрисовка локаций |
+| js/game/12a_pass_intro.js | Вступление: приезд, охранник, отдел пропусков |
 | js/game/13_workshop_shop.js | Цех, молоток и зомби, магазин кладовщика |
 | js/game/13a_zhdc_infected_visuals.js | ЖДЦ после заражения: отрисовка и тестовое переключение |
 | js/game/13b_zhdc_peace_visuals.js | ЖДЦ до заражения: дополнительная графика (ZHDC_PEACE_ART) |

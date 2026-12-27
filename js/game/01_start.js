@@ -32,7 +32,7 @@
 
       // Пристройка в цеху: двери кабинетов
       const ROOM_WIDTH = 900;
-      const ROOM_WIDTHS = { room_food: 1100, room_master: 980, room_chief: 980, room_ot: 980 };
+      const ROOM_WIDTHS = { room_food: 1100, room_master: 980, room_chief: 980, room_ot: 980, room_pass: 900 };
       const cheats = { god: false, ammo: false }; // тест из меню: бессмертие и бесконечные патроны
       const roomW = () => ROOM_WIDTHS[gameState.scene] || ROOM_WIDTH;
       const ROOM_EXIT_X = 100;
@@ -64,7 +64,8 @@
           case 'room_econ':
           case 'room_food':
           case 'room_chief':
-          case 'room_ot': return roomW();
+          case 'room_ot':
+          case 'room_pass': return roomW();
           case 'office':
           case 'office_2f': return OFFICE_WIDTH;
           case 'sbo_hall': return SBO_HALL_WIDTH;
@@ -182,15 +183,20 @@
         restartBtn: document.getElementById('restart-btn')
       };
 
-      // --- СОСТОЯНИЕ ИГРЫ (старт на улице прямо перед СБО (баня)) ---
+      // --- СОСТОЯНИЕ ИГРЫ (старт: приезд на завод на автобусе) ---
       const SAP_QUEST_ENABLED = false; // квест с заказами SAP временно отключён; true — вернуть
       const gameState = {
-        scene: 'room_econ', // старт у кладовщика
+        scene: 'checkpoint_street', // вступление начинается у проходной
+        // Вступление: едет ли Иванна ещё в автобусе, пропуск, отказ и впуск на проходной
+        onBus: true,
+        hasPass: false,
+        passRefused: false,
+        passAdmitted: false,
         // ЖДЦ после заражения; false — мирная версия. Значение берётся из сохранения
         jdcInfected: (() => { try { return localStorage.getItem('smena.jdcInfected') === '1'; } catch (e) { return false; } })(),
         questStage: 0,
         weather: 'sun', // 'sun' | 'rain' | 'storm'
-        playerX: 600,
+        playerX: BUS_STOP_X + BUS_LENGTH - 45, // дверь автобуса
         facing: 1,
         walkPhase: 0,
         isMovingLeft: false,

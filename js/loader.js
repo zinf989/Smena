@@ -13,6 +13,7 @@
     '10_interact_controls',
     '11_draw_characters',
     '12_street_bus_locations',
+    '12a_pass_intro',
     '13_workshop_shop',
     '13a_zhdc_infected_visuals',
     '13b_zhdc_peace_visuals',
