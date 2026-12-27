@@ -474,6 +474,7 @@
       }
 
       function updateQuestUI() {
+        if (dayStage) { ui.questText.textContent = dayStage === 3 ? 'Первый рабочий день завершён' : 'Отправиться в столовую на обед'; ui.questCounter.textContent = dayStage === 3 ? '1/1' : '0/1'; return; }
         if (!SAP_QUEST_ENABLED || introStep < 3 || jobStep < 6) { updateIntroQuestUI(); return; }
         if (gameState.questStage === 0) { ui.questText.textContent = 'Поговорите с Евгением Викторовичем'; ui.questCounter.textContent = '0/1'; return; }
         if (gameState.questStage === 6) { ui.questText.textContent = 'Смена завершена!'; ui.questCounter.textContent = '1/1'; return; }

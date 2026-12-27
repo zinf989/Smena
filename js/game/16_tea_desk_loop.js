@@ -769,6 +769,7 @@
         updateWatch();
         updateSboNPCs(dt);
         updateCanteen(dt);
+        updateDayEnd(dt);
         setCanteenSound(gameState.scene === 'canteen');
 
         if (gameState.scene === 'workshop' && Math.random() < 0.25) {
@@ -791,9 +792,7 @@
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
         const focusX = view ? view.x : kick ? kick.x : gameState.playerX;
-        const yardView = gameState.scene === 'yard' && viewW >= 1180;
-        const yardCenter = Math.max(focusX - viewW * .44, Math.min(focusX + viewW * .44, 1158));
-        const targetCamX = framedCameraX(sceneW, viewW, yardView ? yardCenter : focusX);
+        const targetCamX = framedCameraX(sceneW, viewW, focusX);
         if ((view && view.scene !== gameLoop.viewScene) || gameLoop.viewW !== viewW) cameraX = targetCamX;
         gameLoop.viewScene = view ? view.scene : null;
         gameLoop.viewW = viewW;
@@ -826,6 +825,7 @@
           case 'sbo_men_shower': drawSboShower(groundY, false, timeSec); break;
           case 'sbo_women_shower': drawSboShower(groundY, true, timeSec); break;
         }
+        drawLunchCrowd(groundY);
         drawExtinguisherScene(groundY);
         drawSafety(groundY);
         drawZombies(groundY);

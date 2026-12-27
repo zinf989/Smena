@@ -330,7 +330,7 @@
       function generateSmokingAreaEvent() {
         smokingAreaGroup = [];
         smokingChatState = { started: false, finished: false, lineIdx: 0, timer: 0, lineDuration: 5.4 };
-        if (Math.random() > 0.70) return;
+        if (raining() || dayStage || Math.random() > 0.70) return;
         const count = 3 + Math.floor(Math.random() * 3);
         const presets = [
           { jacketColor: '#334155', accentColor: '#38bdf8', helmetColor: '#facc15', pantsColor: '#1e293b' },
@@ -356,6 +356,7 @@
       }
 
       function updateSmokingAreaChat(dt) {
+        if (raining()) smokingAreaGroup.length = 0; // в дождь курить не выходят
         if (gameState.scene !== 'yard' || smokingAreaGroup.length === 0 || smokingChatState.finished) return;
         const inView = (185 >= cameraX) && (50 <= cameraX + canvas.width);
         if (!smokingChatState.started) {

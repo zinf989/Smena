@@ -349,7 +349,10 @@
 
       function standFromLunch() { if (canteenSeated()) lunch.state = 'carry'; }
 
-      function returnDishes() { lunch = null; showToast('Посуда убрана. Спасибо!'); }
+      function returnDishes() {
+        lunch = null; showToast('Посуда убрана. Спасибо!');
+        if (dayStage === 2) finishFirstDay();
+      }
 
       // Какое блюдо сейчас едят: по очереди, общее время — LUNCH_SEC
       function lunchCourse() {
@@ -479,6 +482,100 @@
         if (!canteenSeated()) return;
         const c = lunchCourse();
         if (c) drawProgressBar(gameState.playerX, groundY - (CANTEEN_TABLES[lunch.seat[0]].back ? 134 : 112), lunch.time / LUNCH_SEC, (c.dish.slot === 'drink' ? 'Пьёт: ' : 'Ест: ') + c.dish.name);
+      }
+
+      // --- КОНЕЦ ДНЯ: звонок, обеденный перерыв, переход на новый день ---
+      // dayStage: 0 — обычная работа, 1 — звонок, 2 — идти на обед, 3 — финал
+      var dayStage = 0, workDay = 1, bellTime = 0, lunchCrowd = [], crowdClock = 0;
+
+      // Электрический заводской звонок: дребезжащие гармоники
+      function playFactoryBell() {
+        ensureAudio();
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime, out = audioCtx.createGain(), hit = audioCtx.createGain(), lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.5, t + 0.03);
+        out.gain.setValueAtTime(0.5, t + 2.6); out.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
+        hit.gain.value = 0.55; depth.gain.value = 0.45; lfo.type = 'square'; lfo.frequency.value = 22;
+        lfo.connect(depth); depth.connect(hit.gain); hit.connect(out); out.connect(audioCtx.destination);
+        [[760, 0.4], [1180, 0.3], [1930, 0.22], [2710, 0.14]].forEach(([f, v]) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = f < 1000 ? 'square' : 'sine'; o.frequency.value = f; g.gain.value = v;
+          o.connect(g); g.connect(hit); o.start(t); o.stop(t + 3.2);
+        });
+        lfo.start(t); lfo.stop(t + 3.2);
+      }
+
+      // Рабочие идут к выходу из заводоуправления и по двору в столовую
+      function crowdWalker(scene, x, delay) {
+        const n = crowdClock++;
+        return { scene, x, start: x, delay, walk: 0, look: n % CANTEEN_LOOKS.length, speed: 80 + n % 3 * 18, target: scene === 'yard' ? CANTEEN_DOOR_X : OFFICE_WIDTH / 2 };
+      }
+
+      function startLunchBreak() {
+        dayStage = 1; bellTime = 0; gameState.modalOpen = true;
+        gameState.isMovingLeft = gameState.isMovingRight = false;
+        smokingAreaGroup.length = 0;
+        const x = gameState.playerX, door = WORLD_WIDTH - 175 + YARD_OFFSET_X;
+        lunchCrowd = [
+          ...[-260, 230, 330, -380].map((d, i) => crowdWalker('office', x + d, 3 + i * 0.6)),
+          // часть уже в пути по двору, чтобы их было видно сразу
+          ...[0, 1, 2, 3, 4, 5].map(i => ({ ...crowdWalker('yard', door + i * 130, 0), start: door }))
+        ];
+        playFactoryBell(); showToast('🔔 Обеденный перерыв');
+      }
+
+      function updateDayEnd(dt) {
+        if (dayStage && paperStep !== 2) { dayStage = 0; lunchCrowd = []; updateQuestUI(); } // началась новая смена
+        if (!dayStage) {
+          if (paperStep === 2 && !activeDialogue && !gameState.modalOpen && !isTransitioning && !kick && !watching) startLunchBreak();
+          return;
+        }
+        for (const w of lunchCrowd) {
+          if (w.scene !== gameState.scene) continue;
+          if (w.delay > 0) { w.delay -= dt; w.walk = 0; continue; }
+          const d = w.target - w.x;
+          if (Math.abs(d) < 4) { w.x = w.start; w.delay = 2 + Math.random() * 5; }
+          else { w.x += Math.sign(d) * Math.min(Math.abs(d), w.speed * dt); w.walk += dt * w.speed / 10; }
+        }
+        if (dayStage === 1 && (bellTime += dt) > 4.2) { // звонок отзвенел, короткая пауза
+          gameState.modalOpen = false; dayStage = 2; updateQuestUI();
+          startDialogue([
+            { speaker: 'Рабочий', text: 'Ну наконец-то, обед!' },
+            { speaker: 'Другой рабочий', text: 'Пошли скорее, а то опять очередь будет.' },
+            { speaker: 'Иванна', text: 'Похоже, пора и мне перекусить.' }
+          ]);
+        }
+      }
+
+      function drawLunchCrowd(groundY) {
+        for (const w of lunchCrowd) {
+          if (w.scene !== gameState.scene || (w.delay > 0 && w.scene === 'yard')) continue;
+          const look = CANTEEN_LOOKS[w.look], facing = w.target >= w.x ? 1 : -1;
+          drawCharacter(w.x, groundY - 2, { ...look, facing, walkPhase: w.walk });
+          canteenHair(w.x, groundY - 2, facing, look.hair);
+        }
+      }
+
+      // Плавное затемнение, вывеска нового дня, плавное осветление
+      function showNewDay() {
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#171a1f;color:#e5e7eb;font-family:Inter,sans-serif;text-align:center;opacity:0;transition:opacity 1.6s';
+        box.innerHTML = '<div style="font-size:14px;letter-spacing:1px;color:#9ca3af">ЗАВОД ЮЖКОКС</div>' +
+          '<div style="font-size:34px;font-weight:800;color:#fff;margin:12px 0 10px">ДЕНЬ ' + (++workDay) + '</div>' +
+          '<div style="width:130px;height:1px;background:#9ca3af"></div>' +
+          '<div style="font-size:15px;margin-top:10px">НОВАЯ СМЕНА</div>';
+        document.body.appendChild(box);
+        gameState.modalOpen = true;
+        gameState.isMovingLeft = gameState.isMovingRight = false;
+        requestAnimationFrame(() => requestAnimationFrame(() => { box.style.opacity = '1'; }));
+        setTimeout(() => { newShift(); gameState.modalOpen = true; }, 1700); // мир меняется под чёрным экраном
+        setTimeout(() => { box.style.opacity = '0'; }, 5200);
+        setTimeout(() => { box.remove(); gameState.modalOpen = false; }, 6900);
+      }
+
+      function finishFirstDay() {
+        dayStage = 3; updateQuestUI();
+        startDialogue([{ speaker: 'Иванна', text: 'Ну вот, первый рабочий день и прошёл.' }], showNewDay);
       }
 
       // --- СТЕНЫ И ПОЛ ---
