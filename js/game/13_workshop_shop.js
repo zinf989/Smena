@@ -518,6 +518,10 @@
         ctx.save();
         ctx.translate(gameState.playerX, groundY + (gameState.isSitting ? 12 : 0));
         ctx.scale(dir, 1);
+        drawWeaponArm();
+        ctx.restore();
+      }
+      function drawWeaponArm() { // оружие вместе с рукой, в координатах фигуры
         if (weapon === 'shotgun') {
           ctx.fillStyle = '#7c4a21'; ctx.beginPath(); ctx.moveTo(-8, -50); ctx.lineTo(14, -52); ctx.lineTo(14, -45); ctx.lineTo(-8, -39); ctx.fill();
           ctx.save(); ctx.translate(14, -49); ctx.rotate(reload ? 0.6 : 0); // при перезарядке ствол переломлен
@@ -564,7 +568,6 @@
           ctx.restore();
           drawArm(3, -57, hx, hy);
         }
-        ctx.restore();
       }
 
       function drawWorkbench(x, groundY) {

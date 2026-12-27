@@ -732,7 +732,7 @@
             gameState.isSitting = false;
           }
           if (!gameState.isSitting) {
-            const speed = 260 * dt;
+            const speed = 260 * dt * (cokeBreathing() ? 0.2 : 1); // отдышка: 20% скорости
             const prevX = gameState.playerX;
             if (gameState.isMovingLeft) { gameState.playerX -= speed; gameState.facing = -1; gameState.walkPhase += dt * 10; }
             else if (gameState.isMovingRight) { gameState.playerX += speed; gameState.facing = 1; gameState.walkPhase += dt * 10; }
@@ -755,7 +755,7 @@
         updateZombies(dt);
         updateCoke(dt);
         const actionLabel = ui.btnAction.querySelector('span');
-        const actionText = gameState.scene === 'coke' ? (coke && coke.down ? 'Удар' : 'Прыжок') : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
+        const actionText = gameState.scene === 'coke' ? (coke && (coke.down || coke.ended) ? 'Удар' : 'Прыжок') : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
         if (actionLabel.textContent !== actionText) actionLabel.textContent = actionText;
         updateWeather(dt);
         updateVendingQueue(dt);
@@ -850,7 +850,7 @@
           isCrouched: gameState.isSitting
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
-        if (!(coke && (coke.dead || coke.fall))) drawHeldHammer(cokeG(groundY));
+        if (!(coke && (coke.dead || coke.fall)) && !cokeOwnsWeapon()) drawHeldHammer(cokeG(groundY));
         if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawCanteenCarry(groundY);
         drawExtinguisherFront(groundY);

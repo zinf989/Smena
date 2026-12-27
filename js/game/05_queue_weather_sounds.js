@@ -29,7 +29,11 @@
       const raining = () => gameState.weather !== 'sun';
       const isOutdoor = scene => scene === 'yard' || scene === 'checkpoint_street' || scene === 'coke';
 
+      // коксовый цех — всегда гроза; первый рабочий день — без дождя
+      const forcedWeather = () => gameState.scene === 'coke' ? 'storm' : workDay === 1 ? 'sun' : null;
+      let weatherBeforeCoke = null;
       function setWeather(kind, silent) {
+        kind = forcedWeather() || kind;
         if (!WEATHER[kind]) return;
         gameState.weather = kind; weatherTimer = 150 + Math.random() * 150;
         boltFlash = 0; bolt = null; boltTimer = 1.5 + Math.random() * 3;
@@ -78,6 +82,10 @@
 
       function updateWeather(dt) {
         weatherTimer -= dt;
+        if (gameState.scene === 'coke') { if (weatherBeforeCoke === null) weatherBeforeCoke = gameState.weather; }
+        else if (weatherBeforeCoke !== null) { const back = weatherBeforeCoke; weatherBeforeCoke = null; setWeather(back, true); }
+        const forced = forcedWeather();
+        if (forced && gameState.weather !== forced) setWeather(forced, true);
         if (weatherTimer <= 0 && !activeDialogue && !gameState.modalOpen) setWeather(randomWeather());
         const w = WEATHER[gameState.weather], out = isOutdoor(gameState.scene);
         setRainVolume(w.sound * (out ? 1 : 0.25));

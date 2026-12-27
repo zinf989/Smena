@@ -36,7 +36,7 @@
         // fire — только сейчас активные двери
         coke = { fire: new Map(), next: 1, dsm: DSM_START, moving: false, hit: 0, crush: 0, burn: 0, lives: 3, time: 0, cool: new Map(),
           jump: -1, fall: null, run: 0, moved: false, px: CZ_START_X, side: CZ_START_SIDE,
-          down: true, top: false, climb: null, triggered: false, drop: null, dead: null, speed: DSM_SPEED, downTime: 0, wave: 0,
+          down: true, top: false, climb: null, triggered: false, drop: null, dead: null, speed: DSM_SPEED, downTime: 0, wave: 0, ended: false, breath: -1, puffs: 0, rested: false, heart: true,
           pits: COKE_PITS.map(([x, shaky]) => ({ x, shaky: !!shaky, t: -1, open: !shaky })) };
         czSpawnAll(); czHide();
         gameState.playerX = CZ_START_X; gameState.depth = 0; gameState.facing = 1; cameraX = 0;
@@ -84,6 +84,8 @@
           coke.speed = 300; coke.intro = true;
           showToast('ДСМ сзади! Беги!');
         }
+        czUpdateRest(dt);
+        czUpdateHeart();
         czUpdateZombies(dt);
         if (coke.dead) return;
         const x = gameState.playerX;
@@ -202,13 +204,22 @@
           }
           return;
         }
+        if (cokeBreathing()) { drawCokeRunner(x, g, gameState.facing, coke.run * 0.6, coke.breath); return; }
         const j = coke.jump < 0 ? 0 : coke.jump / JUMP_TIME, y = g - 4 * JUMP_HIGH * j * (1 - j);
         if (coke.jump >= 0) drawCokeRunner(x, y, gameState.facing, 1.2);
         else if (coke.moved) drawCokeRunner(x, y, gameState.facing, coke.run);
         else drawCharacter(x, y, opts);
       }
 
-      function drawCokeRunner(x, y, facing, ph) {
+      // в беге, прыжке и при отдышке оружие рисует сама фигурка (или оно не видно)
+      function cokeOwnsWeapon() { return gameState.scene === 'coke' && !!coke && (coke.jump >= 0 || coke.moved || !!coke.drop || cokeBreathing()); }
+
+      // tired — секунды отдышки: согнулась, тяжело дышит
+      function drawCokeRunner(x, y, facing, ph, tired) {
+        const rest = tired !== undefined, amp = !rest ? 1 : coke.moved ? 0.35 : 0;
+        const heave = rest ? Math.sin(tired * Math.PI * 2 / BREATH_CYCLE) : 0;
+        const lean = rest ? 0.6 + heave * 0.09 : 0.22;
+        const armed = !!weapon && !heldExt && !coke.fall;
         const outfit = gameState.playerOutfit, towel = outfit === 'towel', civil = outfit === 'civilian';
         const jacket = towel ? '#f472b6' : civil ? '#f5ead6' : '#4b5563', skin = '#f8d5b8';
         const pants = towel ? '#f1c2a0' : civil ? '#334155' : '#3f444c';
@@ -217,25 +228,28 @@
           ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke();
         };
         const leg = s => {
-          const a = Math.sin(s) * 0.8, b = a - 0.25 - Math.max(0, Math.cos(s)) * 1.3;
+          const a = Math.sin(s) * 0.8 * amp + (rest ? 0.2 : 0), b = a - (0.25 + Math.max(0, Math.cos(s)) * 1.3) * amp - (rest ? 0.35 : 0);
           const kx = Math.sin(a) * 16, ky = -32 + Math.cos(a) * 16, fx = kx + Math.sin(b) * 15, fy = ky + Math.cos(b) * 15;
           limb(pants, 8, 0, -32, kx, ky, fx, fy);
           cokeRect(fx - 4, fy - 3, 11, 5, towel ? '#e2b08d' : civil ? '#64748b' : '#111827');
         };
         const arm = s => {
+          if (rest) { // ладонь упирается в колено
+            limb(towel ? skin : jacket, 6.5, 0, -56, 0, -39, 11, -24); cokeRect(8, -27, 6, 6, skin); return;
+          }
           const a = -Math.sin(s) * 1.1, ex = Math.sin(a) * 13, ey = -56 + Math.cos(a) * 13;
           const hx = ex + Math.sin(a + 1.5) * 12, hy = ey + Math.cos(a + 1.5) * 12;
           limb(towel ? skin : jacket, 6.5, 0, -56, ex, ey, hx, hy);
           cokeRect(hx - 3, hy - 3, 6, 6, skin);
         };
-        ctx.save(); ctx.translate(x, y - Math.abs(Math.cos(ph)) * 3); ctx.scale(facing, 1);
+        ctx.save(); ctx.translate(x, y - Math.abs(Math.cos(ph)) * 3 * amp); ctx.scale(facing, 1);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         leg(ph + Math.PI);
-        ctx.save(); ctx.translate(0, -32); ctx.rotate(0.22); ctx.translate(0, 32);
+        ctx.save(); ctx.translate(0, -32); ctx.rotate(lean); ctx.translate(0, 32);
         arm(ph + Math.PI);
         ctx.restore();
         leg(ph);
-        ctx.translate(0, -32); ctx.rotate(0.22); ctx.translate(0, 32); // наклон вперёд
+        ctx.translate(0, -32); ctx.rotate(lean); ctx.translate(0, 32); // наклон вперёд
         if (civil) cokeRect(-21, -60, 11, 28, '#111827');
         cokeRect(-12, -64, 24, 36, jacket);
         if (!civil && !towel) {
@@ -258,7 +272,17 @@
           else drawMetinvestEmblem(ctx, 5, -89, 4.2);
         }
         drawWet(playerWet, 0, 0);
-        arm(ph);
+        if (rest) { // открытый рот и пар на выдохе
+          cokeRect(5, -72, 4, 3 + Math.max(0, -heave) * 2, '#7f1d1d');
+          const q = (tired / BREATH_CYCLE + 0.5) % 1;
+          if (q < 0.6) { ctx.fillStyle = 'rgba(226,232,240,' + 0.6 * (1 - q / 0.6) + ')'; ctx.beginPath(); ctx.arc(14 + q * 26, -71 + q * 6, 2 + q * 8, 0, Math.PI * 2); ctx.fill(); }
+        }
+        if (armed) { // та же рука, что машет при беге, держит оружие
+          ctx.translate(5, -55);
+          ctx.rotate(rest ? 0.5 : swing || isFiring() || coke.jump >= 0 ? 0 : Math.sin(ph) * 0.18);
+          ctx.translate(-3, 57);
+          drawWeaponArm();
+        } else arm(ph);
         ctx.restore();
       }
 
@@ -594,6 +618,7 @@
         drawDebris2(g);
         czDraw2(g, false);
         drawLadders2(g);
+        czDrawHeart(g);
       }
 
       // ДСМ: неподвижная часть. Начало координат — px - 520 (x), рельс g (y); холст от (-90, -630)

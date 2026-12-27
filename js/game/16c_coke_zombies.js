@@ -6,8 +6,8 @@
       const CZ_SIDE_MIN = -1.2, CZ_SIDE_MAX = 12; // ширина дороги (вбок), метры
       const CZ_DSM_SIDE = 5.2;                 // правый край ДСМ: правее неё не давит
       const CZ_DROP_TIME = 1.7;            // прыжок через перила — короткая катсцена
-      const CZ_ROOF_X = cokeDoorX(60);         // Виктор Ковальчук на крыше у двери №60
-      const VIKTOR_NAME = 'Виктор Ковальчук', VIKTOR_HP = 2; // выстрелов на одного зомби крыши
+      const CZ_ROOF_X = cokeDoorX(60);         // Максим Громов на крыше у двери №60
+      const VIKTOR_NAME = 'Максим Громов', VIKTOR_HP = 2; // выстрелов на одного зомби крыши
       const CZ_MAX_DRAWN = 30;                 // сколько зомби максимум рисуется в 3D (для телефона)
 
       // оружие в коксовом цеху внизу: кого достаём
@@ -31,12 +31,12 @@
 
       // кнопка действия / пробел / клик: наверху прыжок (второй раз в прыжке — через перила), внизу удар
       function cokeAction() {
-        if (cokeBusy() || coke.dead || coke.drop) return;
+        if (cokeBusy() || coke.dead || coke.drop || cokeBreathing()) return;
         if (coke.down) { if (!weapon) czArm(); if (weapon) attack(); else showToast('Возьмите оружие'); return; }
         const f = coke.fall;
         if (coke.climb) return;
         if (f) { if (coke3On && f.hop < 0 && f.t > FALL_DOWN + FALL_LIE3 + 0.3) f.hop = 0; return; }
-        if (cokeAhead().length) { attack(); return; } // машинист под рукой — удар вместо прыжка
+        if (coke.ended) { if (weapon) attack(); else showToast('Нет оружия'); return; } // ДСМ встала: прыжка больше нет
         if (coke.jump < 0) coke.jump = 0;
         else if (coke.jump > 0.08 && !coke.top) czDrop();
       }
@@ -71,11 +71,11 @@
         coke.zs = []; coke.bits = []; coke.stains = [];
         for (let x = CZ_ZOMBIE_X; x < COKE_WIDTH - 150; x += 35 + Math.random() * 50)
           coke.zs.push(czZombie(x, CZ_SIDE_MIN + 0.5 + Math.random() * (CZ_SIDE_MAX - CZ_SIDE_MIN - 1), false));
-        coke.boss = Object.assign(czZombie(0, 0, true), { out: -1, stopT: 0, waitX: 0 }); // машинист ДСМ; out < 0 — сидит в кабине
+        coke.boss = Object.assign(czZombie(0, 0, true), { out: -1, waitX: 0 }); // машинист ДСМ; out < 0 — сидит в кабине
       }
 
       function czDrop() {
-        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead || coke.fall) return;
+        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead || coke.fall || cokeBreathing()) return;
         let spot = gameState.playerX;
         coke.pits.forEach(h => { if (Math.abs(spot - h.x) < PIT_W / 2 + 15) spot = h.x - PIT_W / 2 - 20; });
         if (spot > DEBRIS_A - 20 && spot < DEBRIS_B + 20) spot = gameState.playerX = coke.px = DEBRIS_B + 25; // не в завал
@@ -209,13 +209,56 @@
         });
       }
 
-      // --- МАШИНИСТ ДСМ: сидит в кабине, после остановки в конце батареи выходит на рампу ---
-      const BOSS_DELAY = 2, BOSS_EXIT = 0.8, BOSS_SPEED = 135;
+      // --- ОТДЫШКА после погони: ДСМ встала в конце батареи ---
+      const BREATH_TIME = 5, BREATH_CYCLE = 0.9;
+      function cokeBreathing() { return gameState.scene === 'coke' && !!coke && !coke.dead && coke.breath >= 0 && !coke.rested; }
+      function czUpdateRest(dt) {
+        if (coke.rested) return;
+        if (coke.triggered && coke.dsm >= COKE_END) coke.ended = true;
+        if (!coke.ended) return;
+        if (coke.breath < 0) { // сначала долезть или приземлиться
+          if (coke.climb || coke.fall || coke.drop || coke.jump >= 0) return;
+          coke.breath = 0; sprayHeldDown = false; firing = 0; swing = null; reload = null; sawSound(false);
+        }
+        if (coke.breath >= coke.puffs * BREATH_CYCLE) { coke.puffs++; czBreathSound(); }
+        coke.breath += dt;
+        if (coke.breath >= BREATH_TIME) coke.rested = true;
+      }
+      function czBreathSound() { // вдох и выдох из шума
+        ensureAudio(); if (!audioCtx) return;
+        [[0, 0.32, 1500, 0.16], [0.42, 0.42, 750, 0.3]].forEach(([at, dur, freq, vol]) => {
+          const t = audioCtx.currentTime + at, src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+          src.buffer = noiseBuffer(dur); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+          g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(t);
+        });
+      }
+
+      // --- СЕРДЕЧКО в пузыре у последней лестницы: +1 жизнь ---
+      const HEART_X = cokeDoorX(5) + 405;
+      function czUpdateHeart() {
+        if (!coke.heart || coke.lives >= 3 || !cokeOnRamp() || Math.abs(gameState.playerX - HEART_X) > 30) return;
+        coke.heart = false; coke.lives++; showToast('+1 ❤️');
+      }
+      function czDrawHeart(g) {
+        if (!coke || !coke.heart) return;
+        const t = coke.time, y = g - 65 + Math.sin(t * 2.2) * 6, r = 22 + Math.sin(t * 4.4);
+        ctx.save(); ctx.translate(HEART_X, y);
+        ctx.fillStyle = 'rgba(186,230,253,.25)'; ctx.strokeStyle = 'rgba(224,242,254,.9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(0, 12);
+        ctx.bezierCurveTo(-20, -2, -12, -18, 0, -6); ctx.bezierCurveTo(12, -18, 20, -2, 0, 12); ctx.fill();
+        zaDot('rgba(255,255,255,.85)', -r * 0.45, -r * 0.5, 5, 3, -0.7);
+        ctx.restore();
+      }
+
+      // --- МАШИНИСТ ДСМ: сидит в кабине, после отдышки героини выходит на рампу ---
+      const BOSS_EXIT = 0.8, BOSS_SPEED = 135;
       const cokeOnRamp = () => !coke.down && !coke.top && !coke.climb && !coke.drop && !coke.fall;
       function czUpdateBoss(dt) {
         const z = coke.boss, px = gameState.playerX;
         if (z.out < 0) {
-          if (!coke.dead && coke.triggered && coke.dsm >= COKE_END && (z.stopT += dt) >= BOSS_DELAY) { z.out = 0; z.x = z.waitX = COKE_END - 140; }
+          if (!coke.dead && coke.rested) { z.out = 0; z.x = z.waitX = COKE_END - 140; }
           return;
         }
         if (z.hp <= 0) { z.dead += dt; return; }
@@ -377,7 +420,7 @@
       function czUi() {
         const d = coke && gameState.scene === 'coke' && !mmOpen ? coke.dead : null;
         const show = !!d && (d.kind === 'zombie' || d.t > (d.kind === 'fire' ? 2.8 : 1.5));
-        const label = !d || d.kind === 'zombie' ? 'Пропустить ⏭' : '↩ В начало уровня';
+        const label = '↩ В начало уровня';
         if (czButton.textContent !== label) czButton.textContent = label;
         if (show && czButton.style.display === 'none' && document.pointerLockElement) document.exitPointerLock();
         czButton.style.display = show ? 'block' : 'none';
@@ -607,7 +650,7 @@
       // куда можно подняться или спуститься с того места, где стоит героиня
       function climbOptions() {
         const out = {};
-        if (!coke || coke.dead || coke.drop || coke.fall || coke.climb || coke.jump >= 0) return out;
+        if (!coke || coke.dead || coke.drop || coke.fall || coke.climb || coke.jump >= 0 || cokeBreathing()) return out;
         const level = cokeLevel();
         LINKS.forEach(l => [[l.a, l.b, l.via, 'up'], [l.b, l.a, [...l.via].reverse(), 'down']].forEach(([from, to, via, dir]) => {
           if (from.level !== level || Math.abs(gameState.playerX - from.x) > 70) return;
