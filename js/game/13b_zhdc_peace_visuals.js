@@ -44,6 +44,7 @@
           zhdcBox(x + 20, groundY - 101, 3, 8, '#1e293b'); zhdcBox(x + 9, groundY - 110, 8, 6, '#facc15');
           zhdcBox(x + 12, groundY - 128, 3, 10, '#0f172a');
         }
+        if (!isZhdcInfected()) drawZhdcPeaceWallDetail(groundY);
       }
 
       // --- ОКНА (после старых стёкол): те же места и размеры, что в drawFactoryWindows ---
@@ -120,6 +121,7 @@
           zhdcBox(x1, y + h, x2 - x1, 2, '#111827'); zhdcBox(x1, y, x2 - x1, h, '#64748b'); zhdcBox(x1, y, x2 - x1, 1.5, '#dbe4ee');
         }
         zhdcSpan(24, x1, x2, x => { zhdcDot(x + 4, railY + 17, 1.5, '#cbd5e1'); zhdcDot(x + 10, railY + 17, 1.5, '#cbd5e1'); });
+        if (!isZhdcInfected()) drawZhdcPeaceFloorDetail(groundY);
       }
 
       // --- ДЕТАЛИ ТЕПЛОВОЗА И ВАГОНОВ: те же сдвиг и масштаб, что в drawWorkshop ---
@@ -151,6 +153,7 @@
         // ступицы колёс
         for (const x of [34, 72, 152, 190]) zhdcDot(x, -10, 3.5, '#94a3b8');
         for (const x of [270, 495, 720, 945]) for (const k of [32, 62, 146, 176]) zhdcDot(x + k, -10, 3, '#94a3b8');
+        if (!isZhdcInfected()) drawZhdcPeaceTrainDetail();
         ctx.restore();
       }
 
@@ -180,8 +183,140 @@
 
       // --- СВЕТ ОТ ЛАМП: те же x, что в drawLamps ---
       function drawZhdcPeaceLight(groundY) {
+        if (!isZhdcInfected()) drawZhdcPeaceProps(groundY); // пристройки, двери, верстаки, бочки
         zhdcSpan(290, 225, WORKSHOP_WIDTH - 100, x => {
           for (const [rx, ry, a] of [[110, 20, 0.05], [78, 14, 0.07], [46, 9, 0.09]]) zhdcOval(x, groundY + 14, rx, ry, 'rgba(254,240,170,' + a + ')');
           zhdcOval(x, groundY - 232, 34, 12, 'rgba(254,240,170,0.14)');
         });
+      }
+
+      // =====================================================================
+      // ДЕТАЛИ ТОЛЬКО МИРНОГО ЦЕХА. Всё, что выше, видно и в заражённом,
+      // поэтому новые мирные детали добавляются только сюда.
+      // =====================================================================
+
+      function drawZhdcPeaceWallDetail(groundY) {
+        // потёки под балкой
+        zhdcSpan(83, 20, WORKSHOP_WIDTH, (x, i) => zhdcBox(x + zhdcRnd(i + 31) * 40, groundY - 136, 2, 16 + zhdcRnd(i + 8) * 40, 'rgba(15,23,42,0.18)'));
+        // фланцы и вентили на зелёной трубе
+        zhdcSpan(360, 190, WORKSHOP_WIDTH, x => {
+          zhdcBox(x, groundY - 65, 5, 12, '#2f5448'); zhdcBox(x + 9, groundY - 65, 5, 12, '#2f5448');
+          zhdcBox(x + 6, groundY - 71, 2, 9, '#94a3b8');
+          ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + 7, groundY - 72, 7, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
+        });
+        // распределительные коробки на кабельной трассе
+        zhdcSpan(410, 260, WORKSHOP_WIDTH, x => {
+          zhdcBox(x, groundY - 133, 18, 14, '#64748b'); zhdcBox(x, groundY - 133, 18, 2, '#94a3b8');
+          zhdcDot(x + 4, groundY - 126, 1.2, '#1e293b'); zhdcDot(x + 14, groundY - 126, 1.2, '#1e293b');
+        });
+      }
+
+      function drawZhdcPeaceFloorDetail(groundY) {
+        // заплатки бетона разного оттенка и трапы слива
+        zhdcSpan(410, 30, WORKSHOP_WIDTH, (x, i) => {
+          zhdcBox(x + zhdcRnd(i + 2) * 120, groundY + 58 + zhdcRnd(i + 6) * 30, 90, 26, 'rgba(148,163,184,0.07)');
+          const gx = x + 250;
+          zhdcBox(gx, groundY + 24, 34, 9, '#1f2937');
+          for (let k = 3; k < 32; k += 5) zhdcBox(gx + k, groundY + 25, 2, 7, '#64748b');
+        });
+        // потёртости на жёлтой разметке
+        zhdcSpan(97, 15, WORKSHOP_WIDTH, (x, i) => zhdcBox(x + zhdcRnd(i + 12) * 40, groundY + 9, 8 + zhdcRnd(i) * 10, 3, 'rgba(58,71,90,0.6)'));
+      }
+
+      // вызывается внутри сдвига и масштаба поезда
+      function drawZhdcPeaceTrainDetail() {
+        // пыль и мазут по низу, блик по верху кузова
+        zhdcBox(2, -44, 231, 4, 'rgba(40,28,16,0.28)'); zhdcBox(2, -90, 156, 2, 'rgba(255,255,255,0.14)');
+        for (let k = 0; k < 12; k++) zhdcBox(12 + k * 18 + zhdcRnd(k) * 8, -40, 1.5, 4 + zhdcRnd(k + 4) * 7, 'rgba(15,23,42,0.3)');
+        [270, 495, 720, 945].forEach((x, i) => {
+          // умеренная ржавчина и подтёки на полувагонах
+          for (let k = 0; k < 7; k++) {
+            const rx = x + 6 + zhdcRnd(i * 11 + k) * 190, top = -80 + zhdcRnd(i * 5 + k + 3) * 16;
+            zhdcBox(rx, top, 2, 8 + zhdcRnd(k + i) * 18, 'rgba(120,53,15,0.4)'); zhdcDot(rx + 1, top, 2, 'rgba(146,64,14,0.55)');
+          }
+          zhdcBox(x, -40, 208, 9, 'rgba(30,20,12,0.22)');
+        });
+      }
+
+      // разнотон кирпича: рисуется один раз
+      let zhdcBrickTint = null;
+      function zhdcBrickTexture() {
+        if (zhdcBrickTint) return zhdcBrickTint;
+        const c = document.createElement('canvas'); c.width = 600; c.height = 180;
+        const g = c.getContext('2d');
+        for (let row = 0; row < 12; row++) for (let col = -1; col < 19; col++) {
+          const n = row * 23 + col + 2, v = zhdcRnd(n);
+          if (v < 0.55) continue;
+          g.fillStyle = v > 0.85 ? 'rgba(120,113,108,0.16)' : 'rgba(100,116,139,0.09)';
+          g.fillRect(col * 32 + (row % 2 ? 17 : 1), row * 15 + 1, 30, 13);
+        }
+        return (zhdcBrickTint = c);
+      }
+
+      // стена пристройки: разнотон, тень под крышей, пыль у пола, козырёк и водосток
+      function zhdcPeaceAnnexWall(x, w, groundY) {
+        const top = groundY - 180;
+        ctx.save(); ctx.beginPath(); ctx.rect(x, top, w, 171);
+        // двери и таблички не перекрываем
+        for (const d of [...ANNEX_DOORS.map(a => a.x), FOOD_DOOR_X]) {
+          ctx.rect(d - 39, groundY - 121, 78, 121); ctx.rect(d - 81, groundY - 149, 162, 24);
+        }
+        ctx.clip('evenodd');
+        ctx.drawImage(zhdcBrickTexture(), 0, 0, w, 180, x, top, w, 180);
+        const shade = ctx.createLinearGradient(0, top, 0, groundY);
+        shade.addColorStop(0, 'rgba(30,41,59,0.3)'); shade.addColorStop(0.18, 'rgba(30,41,59,0)');
+        shade.addColorStop(0.75, 'rgba(87,70,52,0)'); shade.addColorStop(1, 'rgba(87,70,52,0.28)');
+        zhdcBox(x, top, w, 180, shade);
+        ctx.restore();
+        zhdcBox(x - 8, top - 10, w + 16, 2, '#94a3b8'); zhdcBox(x - 8, top - 2, w + 16, 2, '#334155');
+        zhdcBox(x + w - 7, top, 4, 171, '#64748b');
+        for (let y = top + 20; y < groundY - 20; y += 45) zhdcBox(x + w - 9, y, 8, 3, '#475569');
+      }
+
+      // филёнки, петли, ручка и отбойная пластина; жёлтая рамка «рядом» остаётся видна
+      function zhdcPeaceDoor(x, plateW, groundY) {
+        for (const [y, h] of [[108, 40], [62, 36]]) {
+          zhdcBox(x - 27, groundY - y, 42, h, 'rgba(0,0,0,0.16)');
+          zhdcBox(x - 27, groundY - y + h - 2, 42, 2, 'rgba(255,220,180,0.18)'); zhdcBox(x - 27, groundY - y, 42, 2, 'rgba(0,0,0,0.3)');
+        }
+        zhdcBox(x - 31, groundY - 20, 62, 16, '#78716c'); zhdcBox(x - 31, groundY - 20, 62, 2, '#a8a29e');
+        for (const y of [106, 62, 30]) zhdcBox(x - 34, groundY - y, 4, 11, '#a8a29e');
+        zhdcBox(x + 17, groundY - 59, 10, 6, '#94a3b8'); zhdcBox(x + 12, groundY - 57, 12, 3, '#cbd5e1');
+        zhdcBox(x - 40, groundY - 3, 80, 3, '#475569');
+        for (const dx of [-plateW / 2 + 4, plateW / 2 - 4]) zhdcDot(x + dx, groundY - 137, 1.3, '#94a3b8');
+      }
+
+      function drawZhdcPeaceProps(groundY) {
+        zhdcPeaceAnnexWall(40, 600, groundY);
+        zhdcPeaceAnnexWall(FOOD_DOOR_X - 110, 220, groundY);
+        for (const d of ANNEX_DOORS) zhdcPeaceDoor(d.x, 148, groundY);
+        zhdcPeaceDoor(FOOD_DOOR_X, 160, groundY);
+        // мелочи в простенках: пожарный знак, выключатель с кабелем, указатель выхода
+        for (const x of [240, 440]) {
+          zhdcBox(x - 8, groundY - 108, 16, 16, '#b91c1c'); zhdcBox(x - 3, groundY - 104, 6, 10, '#f8fafc'); zhdcBox(x - 1, groundY - 107, 5, 2, '#f8fafc');
+        }
+        for (const x of [198, 398, FOOD_DOOR_X + 56]) {
+          zhdcBox(x + 3, groundY - 171, 2, 103, '#94a3b8'); zhdcBox(x, groundY - 68, 8, 11, '#e2e8f0'); zhdcBox(x + 2, groundY - 65, 4, 5, '#475569');
+        }
+        zhdcBox(600, groundY - 110, 28, 14, '#15803d'); zhdcBox(605, groundY - 104, 13, 2, '#f8fafc');
+        zhdcPoly('#f8fafc', [[617, groundY - 107], [624, groundY - 103], [617, groundY - 99]]);
+        // стенд строповки: крепёж и тень от рамы
+        zhdcBox(679, groundY - 44, 172, 3, 'rgba(15,23,42,0.3)');
+        for (const x of [682, 848]) for (const y of [165, 49]) zhdcDot(x, groundY - y, 1.8, '#94a3b8');
+        // верстаки: волокна, ящик, инструмент (сломанные не трогаем)
+        for (const x of [1920, 2070]) if (!broken.has('workshop:' + (x + 30))) {
+          for (let k = 0; k < 5; k++) zhdcBox(x - 58 + k * 25, groundY - 45 + (k % 2) * 2, 16, 1, 'rgba(69,26,3,0.6)');
+          zhdcBox(x - 30, groundY - 37, 46, 16, '#475569'); zhdcBox(x - 30, groundY - 37, 46, 2, '#94a3b8'); zhdcBox(x - 13, groundY - 30, 12, 2, '#cbd5e1');
+          zhdcBox(x - 8, groundY - 58, 34, 2, '#991b1b'); zhdcDot(x + 9, groundY - 54, 2, '#e2e8f0');
+          zhdcBox(x - 26, groundY - 51, 15, 3, '#94a3b8'); zhdcDot(x - 26, groundY - 50, 3, '#94a3b8');
+        }
+        // бочки: крышка, вмятины краски, ржавчина по низу
+        for (const x of [666, 2165, 2203, 2241]) if (!broken.has('workshop:' + x)) {
+          zhdcBox(x - 15, groundY - 53, 30, 2, '#94a3b8');
+          for (let k = 0; k < 5; k++) zhdcDot(x - 11 + zhdcRnd(x + k) * 22, groundY - 6 - zhdcRnd(x + k + 9) * 6, 1 + zhdcRnd(k) * 1.5, 'rgba(120,53,15,0.7)');
+          zhdcBox(x + 9, groundY - 48, 5, 44, 'rgba(15,23,42,0.22)');
+        }
+        // подсказка у двери рисуется заново поверх новых деталей
+        const near = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+        if (near) drawZhdcInfectedTags(groundY, near.id);
       }
