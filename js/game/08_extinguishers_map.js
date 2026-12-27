@@ -222,6 +222,14 @@
         ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 14, bottom - 32, 28, 13);
         ctx.fillStyle = '#111827'; ctx.font = 'bold 8px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
         ctx.fillText(ext.type, x, bottom - 22.5, 26);
+        if (gameState.scene === 'checkpoint') { // объём, манометр и блик на проходной
+          const g = ctx.createLinearGradient(x - 14, 0, x + 14, 0);
+          g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.3, 'rgba(255,255,255,0.25)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.4)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - 14, bottom - 50, 28, 50, [9, 9, 3, 3]); ctx.fill();
+          ctx.fillStyle = '#374151'; ctx.fillRect(x - 13, bottom - 5, 26, 4);
+          ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.arc(x, bottom - 40, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, bottom - 40); ctx.lineTo(x + 2, bottom - 42); ctx.stroke();
+        }
       }
 
       // Всё, что рисуется между локацией и персонажем

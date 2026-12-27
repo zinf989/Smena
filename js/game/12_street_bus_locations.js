@@ -251,17 +251,6 @@
         ctx.fillText('ОХРАНА', x, groundY - 44);
       }
 
-      function drawCamera(x, y, dir, t) {
-        ctx.save(); ctx.translate(x, y);
-        ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-4, -14, 8, 14);
-        ctx.scale(dir, 1); ctx.rotate(0.3 + Math.sin(t * 0.7) * 0.15);
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-6, -6, 34, 14);
-        ctx.fillStyle = '#111827'; ctx.fillRect(28, -4, 6, 10);
-        ctx.fillStyle = Math.floor(t * 2) % 2 ? '#ef4444' : '#7f1d1d';
-        ctx.beginPath(); ctx.arc(20, 1, 2.5, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-
       function drawPvcDoor(x, groundY, label) {
         ctx.fillStyle = '#f8fafc'; ctx.fillRect(x - 46, groundY - 134, 92, 134);
         ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(x - 46, groundY - 134, 92, 134);
@@ -275,68 +264,373 @@
         ctx.fillText(label, x, groundY - 149);
       }
 
+      // Металл: вертикальный цилиндр с бликом
+      function cpSteel(x, w) {
+        const g = ctx.createLinearGradient(x, 0, x + w, 0);
+        g.addColorStop(0, '#5b6673'); g.addColorStop(0.22, '#eef2f6'); g.addColorStop(0.42, '#aeb8c4');
+        g.addColorStop(0.75, '#7b8695'); g.addColorStop(1, '#4a5461');
+        return g;
+      }
+      function cpBox(x, y, w, h, fill, r = 0) {
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+      }
+      function cpText(str, x, y, size, color, maxW) {
+        ctx.fillStyle = color; ctx.font = 'bold ' + size + 'px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(str, x, y, maxW);
+      }
+      function cpLine(points, color, width = 1) {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(points[0], points[1]);
+        for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+        ctx.stroke();
+      }
+      function cpScrews(x, y, w, h) {
+        [[x + 4, y + 4], [x + w - 4, y + 4], [x + 4, y + h - 4], [x + w - 4, y + h - 4]].forEach(([sx, sy]) => {
+          ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+      function cpShadow(x, y, rx, a = 0.28) {
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g.addColorStop(0, 'rgba(15,23,42,' + a + ')'); g.addColorStop(1, 'rgba(15,23,42,0)');
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.22); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+
+      // --- Стены, потолок и пол: рисуются один раз в отдельный холст ---
+      const CP_UP = 1100, CP_DOWN = 420, CP_RES = 1.5;
+      let cpBackdrop = null;
+      function buildCpBackdrop() {
+        const canvas2 = document.createElement('canvas');
+        canvas2.width = CP_WIDTH * CP_RES; canvas2.height = (CP_UP + CP_DOWN) * CP_RES;
+        const c = canvas2.getContext('2d');
+        c.scale(CP_RES, CP_RES); c.translate(0, CP_UP); // y = 0 — линия пола
+        let seed = 7;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const rect = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+        const grad = (x1, y1, x2, y2, ...stops) => {
+          const g = c.createLinearGradient(x1, y1, x2, y2);
+          stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+          return g;
+        };
+        const speckle = (x, y, w, h, n) => {
+          for (let i = 0; i < n; i++) {
+            const s = rnd() < 0.92 ? 1 + rnd() : 2 + rnd() * 2;
+            rect(x + rnd() * (w - s), y + rnd() * (h - s), s, s, rnd() < 0.5 ? 'rgba(30,41,59,0.17)' : 'rgba(241,245,249,0.17)');
+          }
+        };
+        const blot = (x, y, r, color) => {
+          const g = c.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+        };
+        const crack = (x, y, len, dir) => {
+          const pts = [[x, y]];
+          for (let i = 0; i < len; i++) { x += dir * (3 + rnd() * 6); y += 2 + rnd() * 7; pts.push([x, y]); }
+          [['rgba(255,255,255,0.28)', 1.2], ['rgba(45,55,72,0.55)', 0]].forEach(([color, off]) => {
+            c.strokeStyle = color; c.lineWidth = 0.9; c.beginPath();
+            pts.forEach(([px, py], i) => i ? c.lineTo(px + off, py) : c.moveTo(px + off, py));
+            c.stroke();
+          });
+        };
+
+        // Бетонные панели с прежней сеткой швов
+        for (let x = 0; x < CP_WIDTH; x += 120) for (let y = 0, r = 0; y > -CP_UP; y -= 90, r++) {
+          const tone = ((x / 120 + r) % 2 ? 160 : 151) + Math.floor(rnd() * 9) - 4;
+          rect(x, y - 90, 120, 90, `rgb(${tone},${tone + 5},${tone + 11})`);
+          for (let i = 0; i < 3; i++) blot(x + 20 + rnd() * 80, y - 70 + rnd() * 50, 14 + rnd() * 26,
+            rnd() < 0.5 ? 'rgba(51,65,85,0.11)' : 'rgba(248,250,252,0.13)');
+          speckle(x, y - 90, 120, 90, 150);
+          rect(x, y - 90, 120, 2, 'rgba(255,255,255,0.28)'); rect(x, y - 90, 2, 90, 'rgba(255,255,255,0.2)');
+          rect(x + 118, y - 90, 2, 90, 'rgba(51,65,85,0.55)'); rect(x, y - 2, 120, 2, 'rgba(51,65,85,0.55)');
+          [[10, 12], [110, 12], [10, 78], [110, 78]].forEach(([dx, dy]) => {
+            c.fillStyle = 'rgba(51,65,85,0.45)'; c.beginPath(); c.arc(x + dx, y - dy, 2, 0, Math.PI * 2); c.fill();
+          });
+        }
+        [[196, -262, 7, 1], [618, -176, 8, -1], [860, -268, 6, 1], [1180, -200, 9, -1], [42, -282, 5, 1],
+         [420, -470, 9, 1], [990, -420, 7, -1]].forEach(a => crack(...a));
+        // Потёки от стыков
+        for (let i = 0; i < 22; i++) {
+          const x = rnd() * CP_WIDTH, y = -90 * (2 + Math.floor(rnd() * 3)), h = 24 + rnd() * 60;
+          rect(x, y, 2 + rnd() * 5, h, grad(0, y, 0, y + h, 'rgba(71,85,105,0.3)', 'rgba(71,85,105,0)'));
+        }
+
+        // Крашеная нижняя панель, отбойный кант и плинтус
+        rect(0, -90, CP_WIDTH, 90, grad(0, -90, 0, 0, '#64788c', '#52657a', '#46576b'));
+        speckle(0, -90, CP_WIDTH, 90, 1100);
+        for (let x = 0; x < CP_WIDTH; x += 120) { rect(x, -90, 1, 90, 'rgba(15,23,42,0.35)'); rect(x + 1, -90, 1, 90, 'rgba(255,255,255,0.12)'); }
+        for (let i = 0; i < 90; i++) rect(rnd() * CP_WIDTH, -26 + rnd() * 18, 2 + rnd() * 9, 1, 'rgba(203,213,225,0.4)');
+        rect(0, -94, CP_WIDTH, 5, grad(0, -94, 0, -89, '#e2e8f0', '#64748b'));
+        rect(0, -9, CP_WIDTH, 9, grad(0, -9, 0, 0, '#475569', '#1f2937'));
+
+        // Потолок: перекрытие, балки, трубы, кабельный лоток
+        rect(0, -CP_UP, CP_WIDTH, CP_UP - 302, grad(0, -600, 0, -302, '#2b333f', '#4b5563'));
+        speckle(0, -520, CP_WIDTH, 218, 1600);
+        for (let x = 0; x <= CP_WIDTH; x += 240) {
+          rect(x - 12, -CP_UP, 24, CP_UP - 318, grad(x - 12, 0, x + 12, 0, '#232a35', '#556070', '#232a35'));
+        }
+        [[-372, 14, '#64748b'], [-352, 9, '#7f5f4a']].forEach(([y, h, color]) => {
+          rect(0, y, CP_WIDTH, h, color); rect(0, y + 1, CP_WIDTH, 3, 'rgba(255,255,255,0.3)'); rect(0, y + h - 3, CP_WIDTH, 3, 'rgba(0,0,0,0.3)');
+          for (let x = 60; x < CP_WIDTH; x += 190) rect(x, y - 2, 7, h + 4, '#2f3946');
+        });
+        rect(0, -336, CP_WIDTH, 3, '#94a3b8'); rect(0, -324, CP_WIDTH, 3, '#64748b');
+        for (let x = 0; x < CP_WIDTH; x += 16) rect(x, -336, 2, 15, '#7b8695');
+        [['#111827', -329], ['#1e3a8a', -332]].forEach(([color, y]) => rect(0, y, CP_WIDTH, 2.5, color));
+        rect(0, -318, CP_WIDTH, 18, grad(0, -318, 0, -300, '#8b95a3', '#4b5563'));
+        for (let x = 30; x < CP_WIDTH; x += 80) { c.fillStyle = '#cbd5e1'; c.beginPath(); c.arc(x, -309, 2.2, 0, Math.PI * 2); c.fill(); }
+        rect(0, -300, CP_WIDTH, 26, grad(0, -300, 0, -274, 'rgba(15,23,42,0.45)', 'rgba(15,23,42,0)'));
+
+        // Подвесы и мягкое свечение светильников (без лучей и конусов)
+        [200, 600, 1000].forEach(x => {
+          rect(x - 42, -302, 3, 40, '#64748b'); rect(x + 39, -302, 3, 40, '#64748b');
+          c.save(); c.translate(x, -251); c.scale(1, 0.55); blot(0, 0, 170, 'rgba(254,249,225,0.3)'); c.restore();
+        });
+        // Кабель-каналы, распредкоробки, розетки
+        rect(0, -232, CP_WIDTH, 5, '#cbd5e1'); rect(0, -228, CP_WIDTH, 1.5, 'rgba(51,65,85,0.6)');
+        [480, 940].forEach(x => { rect(x - 2, -230, 4, 20, '#cbd5e1'); rect(x - 8, -234, 16, 11, '#e2e8f0'); });
+        [[206, -44], [582, -44], [1022, -44]].forEach(([x, y]) => {
+          rect(x, y, 14, 14, '#e2e8f0'); rect(x + 3, y + 5, 3, 3, '#334155'); rect(x + 8, y + 5, 3, 3, '#334155');
+        });
+        // Мягкие тени от объектов на стене
+        c.save(); c.shadowColor = 'rgba(15,23,42,0.6)'; c.shadowBlur = 24; c.shadowOffsetX = 12; c.shadowOffsetY = 12;
+        [[64, -134, 92, 134], [464, -134, 92, 134], [1044, -134, 92, 134], [260, -165, 180, 165], [900, -140, 110, 62]]
+          .forEach(([x, y, w, h]) => rect(x, y, w, h, '#64748b'));
+        c.restore();
+
+        // Пол: бетонные плиты, дорожка износа, разметка
+        for (let x = 0; x < CP_WIDTH; x += 100) for (let y = 0, r = 0; y < CP_DOWN; y += 44, r++) {
+          const tone = ((x / 100 + r) % 2 ? 108 : 116) + Math.floor(rnd() * 7) - 3;
+          rect(x, y, 100, 44, `rgb(${tone},${tone + 7},${tone + 18})`);
+          blot(x + 20 + rnd() * 60, y + 22, 18 + rnd() * 14, rnd() < 0.5 ? 'rgba(30,41,59,0.14)' : 'rgba(226,232,240,0.1)');
+          speckle(x, y, 100, 44, 80);
+          rect(x, y, 100, 1.5, 'rgba(255,255,255,0.2)'); rect(x, y + 42.5, 100, 1.5, 'rgba(30,41,59,0.6)');
+          rect(x + 98.5, y, 1.5, 44, 'rgba(30,41,59,0.6)');
+        }
+        c.save(); c.translate(600, 22); c.scale(1, 0.05); blot(0, 0, 560, 'rgba(226,232,240,0.22)'); c.restore();
+        for (let i = 0; i < 130; i++) rect(80 + rnd() * 1040, 4 + rnd() * 34, 3 + rnd() * 9, 1.2, 'rgba(30,41,59,0.28)');
+        [[300, 48, 5, 1], [905, 96, 6, -1], [150, 140, 5, 1]].forEach(a => crack(...a));
+        [200, 600, 1000].forEach(x => { c.save(); c.translate(x, 70); c.scale(1, 0.28); blot(0, 0, 130, 'rgba(254,249,225,0.16)'); c.restore(); });
+        for (let x = 628; x < 772; x += 18) rect(x, 30, 11, 4, 'rgba(202,166,55,0.8)');
+        rect(0, 0, CP_WIDTH, 16, grad(0, 0, 0, 16, 'rgba(15,23,42,0.4)', 'rgba(15,23,42,0)'));
+        // Затемнение по краям и внизу
+        rect(0, -CP_UP, 90, CP_UP + CP_DOWN, grad(0, 0, 90, 0, 'rgba(15,23,42,0.28)', 'rgba(15,23,42,0)'));
+        rect(CP_WIDTH - 90, -CP_UP, 90, CP_UP + CP_DOWN, grad(CP_WIDTH - 90, 0, CP_WIDTH, 0, 'rgba(15,23,42,0)', 'rgba(15,23,42,0.28)'));
+        rect(0, 60, CP_WIDTH, CP_DOWN - 60, grad(0, 60, 0, CP_DOWN, 'rgba(15,23,42,0)', 'rgba(15,23,42,0.3)'));
+        return canvas2;
+      }
+
+      function cpLamp(x, y) {
+        cpBox(x - 62, y - 9, 124, 10, cpSteel(x - 62, 124), 2);
+        ctx.save(); ctx.shadowColor = 'rgba(254,249,195,0.9)'; ctx.shadowBlur = 14;
+        cpBox(x - 55, y, 110, 9, '#fefce8', 3); ctx.restore();
+        cpBox(x - 52, y + 2, 104, 2, '#ffffff'); cpBox(x - 61, y - 1, 7, 12, '#64748b', 2); cpBox(x + 54, y - 1, 7, 12, '#64748b', 2);
+        [-18, 18].forEach(d => cpBox(x + d, y, 2, 9, 'rgba(148,163,184,0.6)'));
+      }
+
+      // Дверь проходной (размеры и место те же)
+      function cpDoor(x, groundY, label) {
+        const y = groundY - 134;
+        cpBox(x - 49, y - 4, 98, 138, '#475569', 2);
+        cpBox(x - 46, y, 92, 134, cpSteel(x - 46, 92)); cpBox(x - 43, y + 3, 86, 131, '#e8edf2');
+        [[y + 10, 72], [y + 92, 32]].forEach(([gy, h]) => {
+          cpBox(x - 38, gy - 2, 76, h + 4, '#334155', 2);
+          const g = ctx.createLinearGradient(x - 36, gy, x + 36, gy + h);
+          g.addColorStop(0, '#b8d6ec'); g.addColorStop(0.5, '#7ba7c9'); g.addColorStop(1, '#4f7596');
+          cpBox(x - 36, gy, 72, h, g);
+          ctx.save(); ctx.beginPath(); ctx.rect(x - 36, gy, 72, h); ctx.clip();
+          [[-22, 16], [2, 6]].forEach(([dx, w]) => {
+            ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath();
+            ctx.moveTo(x + dx, gy + h); ctx.lineTo(x + dx + 34, gy); ctx.lineTo(x + dx + 34 + w, gy); ctx.lineTo(x + dx + w, gy + h); ctx.fill();
+          });
+          ctx.restore();
+        });
+        rainPane(x - 36, y + 10, 72, 72);
+        cpBox(x - 43, y + 122 + 4, 86, 7, cpSteel(x - 43, 86));
+        [18, 66, 112].forEach(d => cpBox(x - 47, y + d, 5, 11, '#64748b', 1));
+        cpBox(x + 27, y + 68, 9, 24, cpSteel(x + 27, 9), 2); // накладка замка
+        cpBox(x + 17, y + 75, 18, 5, '#1f2937', 2); cpBox(x + 19, y + 75.5, 14, 1.5, '#cbd5e1');
+        ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(x + 31.5, y + 86, 2, 0, Math.PI * 2); ctx.fill();
+        cpBox(x + 2, y - 1, 24, 6, '#475569', 2); cpLine([x + 24, y + 2, x + 40, y - 3], '#475569', 2); // доводчик
+        const ly = groundY - 164;
+        cpBox(x - 48, ly + 3, 96, 22, 'rgba(15,23,42,0.35)', 3);
+        const lg = ctx.createLinearGradient(0, ly, 0, ly + 22); lg.addColorStop(0, '#1f7a46'); lg.addColorStop(1, '#14532d');
+        cpBox(x - 48, ly, 96, 22, lg, 3);
+        ctx.strokeStyle = '#d1fae5'; ctx.lineWidth = 1; ctx.strokeRect(x - 46, ly + 2, 92, 18);
+        cpText(label, x, ly + 15, 10, '#ffffff', 86);
+      }
+
+      function cpBooth(groundY) {
+        const bx = 260, bw = 180, wy = groundY - 138, deskY = groundY - 54;
+        cpBox(bx - 3, groundY - 169, bw + 6, 7, cpSteel(bx - 3, bw + 6), 2);
+        cpBox(bx, groundY - 165, bw, 165, '#dfe5ec'); cpBox(bx, groundY - 165, 6, 165, '#f8fafc'); cpBox(bx + bw - 6, groundY - 165, 6, 165, '#a9b4c2');
+
+        // Внутри поста
+        ctx.save(); ctx.beginPath(); ctx.rect(bx + 10, wy, bw - 20, 84); ctx.clip();
+        const bg = ctx.createLinearGradient(0, wy, 0, deskY); bg.addColorStop(0, '#3d5874'); bg.addColorStop(1, '#263b52');
+        cpBox(bx + 10, wy, bw - 20, 84, bg);
+        cpBox(bx + 16, wy + 26, 40, 3, '#94a3b8'); // полка с папками
+        [['#7f1d1d', 0], ['#1e3a8a', 7], ['#14532d', 14], ['#475569', 21]].forEach(([color, d]) => {
+          cpBox(bx + 18 + d, wy + 8, 6, 18, color, 1); cpBox(bx + 19 + d, wy + 12, 4, 5, '#e2e8f0');
+        });
+        cpBox(bx + 94, wy + 8, 28, 20, '#8b6b47', 1); // ключница
+        for (let i = 0; i < 6; i++) {
+          const kx = bx + 99 + (i % 3) * 9, ky = wy + 13 + Math.floor(i / 3) * 8;
+          cpBox(kx, ky, 2, 5, '#facc15'); cpBox(kx - 1, ky - 1, 4, 2, '#e2e8f0');
+        }
+        cpBox(bx + 128, wy + 6, 34, 18, '#f1f5f9', 1); cpText('ГРАФИК', bx + 145, wy + 13, 5, '#1e293b');
+        [16, 20].forEach(d => cpLine([bx + 131, wy + d, bx + 159, wy + d], '#94a3b8'));
+        drawGuard(bx + 70, groundY - 22, 1);
+
+        // Монитор с видеонаблюдением: 4 камеры
+        cpBox(bx + 126, deskY - 10, 12, 6, '#1f2937'); cpBox(bx + 118, deskY - 5, 28, 3, '#111827', 1);
+        cpBox(bx + 108, deskY - 40, 48, 32, '#0b1220', 2);
+        for (let i = 0; i < 4; i++) {
+          const mx = bx + 111 + (i % 2) * 22, my = deskY - 37 + Math.floor(i / 2) * 13;
+          cpBox(mx, my, 20, 12, i % 3 ? '#35617a' : '#3f7590');
+          cpBox(mx, my + 8, 20, 4, '#4b5b6b'); cpBox(mx + 4 + i * 3, my + 4, 2, 6, '#0f172a');
+          cpText('CAM' + (i + 1), mx + 7, my + 4, 3.5, '#e2e8f0');
+        }
+        const scan = deskY - 37 + (Date.now() / 90) % 25;
+        cpBox(bx + 111, scan, 42, 1, 'rgba(186,230,253,0.35)');
+        cpBox(bx + 155, deskY - 10, 1.5, 1.5, '#22c55e');
+        // Стол: клавиатура, мышь, телефон, рация, лампа
+        cpBox(bx + 10, deskY - 4, bw - 20, 4, '#6b4f36');
+        cpBox(bx + 96, deskY - 8, 30, 4, '#111827', 1);
+        for (let i = 0; i < 9; i++) cpBox(bx + 98 + i * 3, deskY - 7, 2, 1.5, '#94a3b8');
+        cpBox(bx + 160, deskY - 7, 6, 3, '#111827', 2);
+        cpBox(bx + 16, deskY - 10, 18, 6, '#7f1d1d', 2); cpLine([bx + 17, deskY - 11, bx + 33, deskY - 12], '#111827', 3);
+        cpBox(bx + 38, deskY - 17, 6, 13, '#111827', 1); cpLine([bx + 40, deskY - 17, bx + 40, deskY - 24], '#111827', 1.5);
+        cpBox(bx + 39, deskY - 14, 4, 3, '#22c55e');
+        cpLine([bx + 92, deskY - 4, bx + 92, deskY - 26, bx + 101, deskY - 31], '#cbd5e1', 2);
+        cpBox(bx + 98, deskY - 35, 11, 6, '#14532d', 2);
+        // Стекло с отражениями
+        cpBox(bx + 10, wy, bw - 20, 84, 'rgba(186,230,253,0.09)');
+        [[24, 16], [48, 5], [122, 10]].forEach(([d, w]) => {
+          ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.beginPath();
+          ctx.moveTo(bx + d, deskY); ctx.lineTo(bx + d + 34, wy); ctx.lineTo(bx + d + 34 + w, wy); ctx.lineTo(bx + d + w, deskY); ctx.fill();
+        });
+        ctx.restore();
+
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 5; ctx.strokeRect(bx + 10, wy, bw - 20, 84);
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.strokeRect(bx + 13, wy + 3, bw - 26, 78);
+        cpBox(bx + bw / 2 - 3, wy, 6, 84, cpSteel(bx + bw / 2 - 3, 6));
+        for (let i = 0; i < 9; i++) { // переговорная решётка
+          ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(bx + 70 + (i % 3) * 4, wy + 44 + Math.floor(i / 3) * 4, 1.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Стойка: столешница, журнал, документы
+        cpBox(bx - 6, deskY, bw + 12, 4, '#cbd5e1', 1); cpBox(bx - 6, deskY + 4, bw + 12, 5, '#64748b', 1);
+        cpBox(bx - 5, deskY + 0.5, bw + 10, 1, '#ffffff'); cpBox(bx, deskY + 9, bw, 4, 'rgba(15,23,42,0.25)');
+        cpBox(bx + 14, deskY - 4, 17, 4, '#f8fafc'); cpBox(bx + 31, deskY - 4, 17, 4, '#e2e8f0'); // раскрытый журнал
+        cpBox(bx + 12, deskY - 1, 38, 2, '#1e3a8a'); cpLine([bx + 17, deskY - 2.5, bx + 28, deskY - 2.5], '#64748b');
+        cpLine([bx + 40, deskY - 2, bx + 55, deskY - 6], '#1d4ed8', 1.5);
+        cpBox(bx + 138, deskY - 3, 30, 3, '#475569'); cpBox(bx + 140, deskY - 6, 26, 3, '#f8fafc'); cpBox(bx + 141, deskY - 8, 25, 2, '#fde68a');
+        cpBox(bx + 14, deskY + 16, bw - 28, 30, '#c9d2dd', 2);
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.5; ctx.strokeRect(bx + 14, deskY + 16, bw - 28, 30);
+        [70, 110].forEach(d => { cpLine([bx + d, deskY + 17, bx + d, deskY + 45], '#94a3b8'); });
+        cpBox(bx + 20, deskY + 21, 44, 11, '#1e293b', 1); cpText('ПОСТ №1', bx + 42, deskY + 29, 7, '#e2e8f0');
+        cpBox(bx + 126, deskY + 22, 28, 3, '#475569', 1); cpText('ПРОПУСКА', bx + 140, deskY + 35, 5, '#334155');
+        cpBox(bx, groundY - 7, bw, 7, cpSteel(bx, bw));
+
+        const sg = ctx.createLinearGradient(0, groundY - 162, 0, groundY - 144); sg.addColorStop(0, '#2b56b8'); sg.addColorStop(1, '#1e3a8a');
+        cpBox(bx + 40, groundY - 162, 100, 18, sg, 3); cpScrews(bx + 40, groundY - 162, 100, 18);
+        cpText('ОХРАНА', bx + 90, groundY - 149, 11, '#ffffff');
+      }
+
+      // Настенные таблички и мелочи
+      function cpSigns(groundY) {
+        const g = groundY;
+        cpBox(220, g - 122, 22, 22, '#b91c1c', 2); // знак огнетушителя
+        cpBox(226, g - 114, 7, 11, '#ffffff', 2); cpBox(228, g - 118, 3, 4, '#ffffff'); cpLine([231, g - 117, 237, g - 113, 236, g - 107], '#ffffff', 1.5);
+        cpBox(212, g - 34, 38, 3, '#475569'); cpBox(218, g - 72, 26, 4, '#475569'); // кронштейн
+        cpBox(178, g - 222, 52, 18, '#15803d', 2); cpText('← ВЫХОД', 204, g - 210, 8, '#ffffff'); // эвакуация
+        cpBox(318, g - 213, 66, 30, '#f1f5f9', 2); cpScrews(318, g - 213, 66, 30);
+        cpText('ВЕДЁТСЯ', 351, g - 201, 7, '#1e293b'); cpText('ВИДЕОНАБЛЮДЕНИЕ', 351, g - 191, 6, '#1e293b', 58);
+        cpBox(620, g - 140, 46, 56, '#e2e8f0', 2); cpScrews(620, g - 140, 46, 56); // стенд с правилами
+        cpBox(624, g - 136, 38, 10, '#1e3a8a'); cpText('ПРАВИЛА', 643, g - 128, 6, '#ffffff');
+        for (let i = 0; i < 7; i++) cpBox(625, g - 120 + i * 5, i % 3 === 2 ? 24 : 36, 1.5, '#64748b');
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(770, g - 136); ctx.lineTo(790, g - 102); ctx.lineTo(750, g - 102); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.stroke(); cpText('!', 770, g - 107, 18, '#111827');
+        cpBox(844, g - 132, 20, 28, '#64748b', 2); // кнопка аварийного открытия
+        ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.arc(854, g - 118, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f87171'; ctx.beginPath(); ctx.arc(852, g - 120, 2, 0, Math.PI * 2); ctx.fill();
+
+        cpBox(900, g - 140, 110, 62, cpSteel(900, 110), 3); cpBox(904, g - 136, 102, 54, '#f7efc4', 1); cpScrews(900, g - 140, 110, 62);
+        cpBox(908, g - 132, 94, 4, '#b91c1c'); cpBox(908, g - 90, 94, 4, '#b91c1c');
+        cpText('ПРЕДЪЯВИ', 955, g - 111, 12, '#7f1d1d'); cpText('ПРОПУСК!', 955, g - 96, 12, '#7f1d1d');
+      }
+
+      function drawCamera(x, y, dir, t) {
+        ctx.save(); ctx.translate(x, y);
+        cpBox(-8, -17, 16, 5, '#94a3b8', 1); cpBox(-3, -13, 6, 12, cpSteel(-3, 6));
+        cpLine([-2, -15, -10 * dir, -8, -4 * dir, 3], '#1f2937', 1.5);
+        ctx.scale(dir, 1); ctx.rotate(0.3 + Math.sin(t * 0.7) * 0.15);
+        const g = ctx.createLinearGradient(0, -6, 0, 8); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#94a3b8');
+        cpBox(-6, -6, 34, 14, g, 3); cpBox(-4, -9, 38, 4, '#e2e8f0', 2); // козырёк
+        cpBox(4, -5, 1, 12, '#94a3b8'); cpBox(-8, -3, 3, 8, '#475569');
+        cpBox(27, -5, 7, 12, '#111827', 2);
+        ctx.fillStyle = '#1e3a5f'; ctx.beginPath(); ctx.arc(32, 1, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(33, -0.5, 1.1, 0, Math.PI * 2); ctx.fill();
+        [-3, 5].forEach(d => cpBox(28, d, 1.5, 1.5, '#7f1d1d'));
+        ctx.fillStyle = Math.floor(t * 2) % 2 ? '#ef4444' : '#7f1d1d';
+        ctx.beginPath(); ctx.arc(20, 1, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(1, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function cpClock(x, y) {
+        const circle = (r, fill, cx = x, cy = y) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); };
+        circle(25, 'rgba(15,23,42,0.3)', x + 4, y + 5); circle(24, cpSteel(x - 24, 48)); circle(20.5, '#f8fafc');
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6, r = i % 3 ? 17.5 : 15.5;
+          cpLine([x + Math.sin(a) * r, y - Math.cos(a) * r, x + Math.sin(a) * 19, y - Math.cos(a) * 19], '#334155', i % 3 ? 1 : 2);
+        }
+        const d = new Date(), ha = (d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, ma = d.getMinutes() * Math.PI / 30, sa = d.getSeconds() * Math.PI / 30;
+        cpLine([x, y, x + Math.sin(ha) * 10, y - Math.cos(ha) * 10], '#111827', 3);
+        cpLine([x, y, x + Math.sin(ma) * 16, y - Math.cos(ma) * 16], '#111827', 2);
+        cpLine([x, y, x + Math.sin(sa) * 17, y - Math.cos(sa) * 17], '#b91c1c', 1);
+        circle(2, '#111827');
+      }
+
       function drawTurnstile(x, baseY, open) {
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 13, baseY - 56, 26, 56);
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x - 13, baseY - 56, 8, 56);
-        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(x - 16, baseY - 66, 32, 12, 4); ctx.fill();
+        cpShadow(x + 2, baseY, 30, 0.45);
+        cpBox(x - 17, baseY - 3, 34, 5, '#475569', 1);
+        [-13, 13].forEach(d => cpBox(x + d - 1, baseY - 2, 2, 2, '#e2e8f0'));
+        cpBox(x - 13, baseY - 56, 26, 55, cpSteel(x - 13, 26));
+        cpBox(x - 13, baseY - 18, 26, 1, '#475569'); cpBox(x - 9, baseY - 14, 18, 9, 'rgba(51,65,85,0.25)', 1);
+        cpBox(x - 16, baseY - 66, 32, 12, '#2b3645', 4); cpBox(x - 14, baseY - 65, 28, 2, '#64748b', 1);
+        cpBox(x - 10, baseY - 62, 11, 6, '#0ea5e9', 1); cpText('CARD', x - 4.5, baseY - 57.5, 3.5, '#ffffff'); // считыватель
+        cpText(open ? '➜' : '✖', x + 8, baseY - 56.5, 8, open ? '#4ade80' : '#f87171');
+        ctx.save(); ctx.shadowColor = open ? '#22c55e' : '#ef4444'; ctx.shadowBlur = 9;
         ctx.fillStyle = open ? '#22c55e' : '#ef4444';
-        ctx.beginPath(); ctx.arc(x, baseY - 42, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(x, baseY - 32);
-        if (open) ctx.lineTo(x + 5, baseY - 4); else ctx.lineTo(x + 36, baseY - 32);
-        ctx.stroke(); ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.arc(x, baseY - 42, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, baseY - 42, 6, 0, Math.PI * 2); ctx.stroke();
+        const ex = open ? x + 5 : x + 36, ey = open ? baseY - 4 : baseY - 32;
+        ctx.lineCap = 'round';
+        cpLine([x, baseY - 32, ex, ey], '#64748b', 5.5); cpLine([x, baseY - 33, ex, ey - 1], '#f1f5f9', 2.5);
+        ctx.lineCap = 'butt';
+        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(x, baseY - 32, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(x, baseY - 32, 1.8, 0, Math.PI * 2); ctx.fill();
       }
 
       function drawCheckpoint(groundY) {
         const t = Date.now() * 0.001, open = isTurnstileLit();
-        // Стены и пол: серая крупная плитка
-        ctx.fillStyle = '#9ca3af'; ctx.fillRect(0, 0, CP_WIDTH, groundY);
-        for (let x = 0; x < CP_WIDTH; x += 120) for (let y = groundY, r = 0; y > 0; y -= 90, r++) {
-          ctx.fillStyle = (x / 120 + r) % 2 ? '#a3aab5' : '#969da9'; ctx.fillRect(x, y - 90, 120, 90);
-          ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2; ctx.strokeRect(x, y - 90, 120, 90);
-        }
-        for (let x = 0; x < CP_WIDTH; x += 100) for (let y = 0; y < 200; y += 44) {
-          ctx.fillStyle = (x / 100 + y / 44) % 2 ? '#6b7280' : '#737a86'; ctx.fillRect(x, groundY + y, 100, 44);
-          ctx.strokeStyle = '#4b5563'; ctx.strokeRect(x, groundY + y, 100, 44);
-        }
-        [200, 600, 1000].forEach(x => {
-          ctx.fillStyle = 'rgba(254,249,195,0.18)'; ctx.fillRect(x - 70, groundY - 262, 140, 22);
-          ctx.fillStyle = '#fefce8'; ctx.fillRect(x - 55, groundY - 256, 110, 9);
-        });
+        if (!cpBackdrop) cpBackdrop = buildCpBackdrop();
+        ctx.drawImage(cpBackdrop, 0, groundY - CP_UP, CP_WIDTH, CP_UP + CP_DOWN);
+        [200, 600, 1000].forEach(x => cpLamp(x, groundY - 256));
 
-        drawPvcDoor(110, groundY, 'ВЫХОД В ГОРОД');
-        drawPvcDoor(1090, groundY, 'НА ТЕРРИТОРИЮ');
-        drawPvcDoor(PASS_DOOR_X, groundY, 'ПРОПУСКА');
+        cpDoor(110, groundY, 'ВЫХОД В ГОРОД');
+        cpDoor(1090, groundY, 'НА ТЕРРИТОРИЮ');
+        cpDoor(PASS_DOOR_X, groundY, 'ПРОПУСКА');
+        cpSigns(groundY);
+        cpShadow(350, groundY + 2, 120, 0.4);
+        cpBooth(groundY);
 
-        // Кабинка охраны из металлопластика с охранником внутри
-        const bx = 260, bw = 180;
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(bx, groundY - 165, bw, 165);
-        ctx.fillStyle = '#1e3a5f'; ctx.fillRect(bx + 10, groundY - 138, bw - 20, 84);
-        ctx.save(); ctx.beginPath(); ctx.rect(bx + 10, groundY - 138, bw - 20, 84); ctx.clip();
-        drawGuard(bx + 70, groundY - 22, 1);
-        ctx.fillStyle = '#111827'; ctx.fillRect(bx + 112, groundY - 90, 40, 28);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx + 115, groundY - 87, 34, 22);
-        ctx.fillStyle = 'rgba(186,230,253,0.18)'; ctx.fillRect(bx + 10, groundY - 138, bw - 20, 84);
-        ctx.restore();
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 5; ctx.strokeRect(bx + 10, groundY - 138, bw - 20, 84);
-        ctx.beginPath(); ctx.moveTo(bx + bw / 2, groundY - 138); ctx.lineTo(bx + bw / 2, groundY - 54); ctx.stroke();
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(bx - 4, groundY - 54, bw + 8, 7);
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.strokeRect(bx + 14, groundY - 40, bw - 28, 32);
-        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(bx + 40, groundY - 162, 100, 18);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('ОХРАНА', bx + 90, groundY - 149);
-
-        // Камеры, часы, стенд, огнетушитель
         drawCamera(480, groundY - 198, 1, t); drawCamera(940, groundY - 198, -1, t + 2);
-        ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(700, groundY - 198, 24, 0, Math.PI * 2); ctx.fill();
-        const d = new Date(), ha = (d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, ma = d.getMinutes() * Math.PI / 30;
-        ctx.strokeStyle = '#111827'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(700, groundY - 198); ctx.lineTo(700 + Math.sin(ha) * 12, groundY - 198 - Math.cos(ha) * 12);
-        ctx.moveTo(700, groundY - 198); ctx.lineTo(700 + Math.sin(ma) * 19, groundY - 198 - Math.cos(ma) * 19); ctx.stroke();
-        ctx.fillStyle = '#fef9c3'; ctx.fillRect(900, groundY - 140, 110, 62);
-        ctx.strokeStyle = '#a16207'; ctx.lineWidth = 3; ctx.strokeRect(900, groundY - 140, 110, 62);
-        ctx.fillStyle = '#7f1d1d'; ctx.font = 'bold 11px Inter, sans-serif';
-        ctx.fillText('ПРЕДЪЯВИ', 955, groundY - 114); ctx.fillText('ПРОПУСК!', 955, groundY - 97);
+        cpClock(700, groundY - 198);
+
+        // Тени под людьми
+        ['L', 'R'].forEach(side => cpShadow(guardX(side), groundY - 7, 22));
+        insideWorkers.forEach(n => cpShadow(n.x, groundY + 1, 22));
+        cpShadow(gameState.playerX, groundY + 1, 24);
 
         // Охранники по разные стороны турникетов и дальний турникет
         drawCpGuard('L', groundY);
