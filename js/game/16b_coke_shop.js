@@ -281,94 +281,451 @@
         ctx.restore();
       }
 
-      function cokeRect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
-      function cokePoly(color, ...p) {
-        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-        ctx.closePath(); ctx.fill();
+      function cokeRect(x, y, w, h, color, c = ctx) { c.fillStyle = color; c.fillRect(x, y, w, h); }
+      function cokePolyOn(c, color, p) {
+        c.fillStyle = color; c.beginPath(); c.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+        c.closePath(); c.fill();
       }
-      function cokeLine(color, w, x1, y1, x2, y2) {
-        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      function cokePoly(color, ...p) { cokePolyOn(ctx, color, p); }
+      function cokeLine(color, w, x1, y1, x2, y2, c = ctx) {
+        c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
       }
       // объёмный блок: лицевая, верхняя и боковая грани
-      function cokeBox(x, y, w, h, front, top, side, d = 26) {
+      function cokeBox(x, y, w, h, front, top, side, d = 26, c = ctx) {
         const e = d * 0.65;
-        cokePoly(top, x, y, x + d, y - e, x + w + d, y - e, x + w, y);
-        cokePoly(side, x + w, y, x + w + d, y - e, x + w + d, y + h - e, x + w, y + h);
-        cokeRect(x, y, w, h, front);
+        cokePolyOn(c, top, [x, y, x + d, y - e, x + w + d, y - e, x + w, y]);
+        cokePolyOn(c, side, [x + w, y, x + w + d, y - e, x + w + d, y + h - e, x + w, y + h]);
+        cokeRect(x, y, w, h, front, c);
       }
-      function cokeRail(x, y, w) { // жёлтое ограждение
-        for (let k = 0; k <= w; k += 36) cokeRect(x + k, y - 34, 4, 34, '#eab308');
-        cokeRect(x, y - 35, w + 4, 5, '#facc15'); cokeRect(x, y - 18, w + 4, 3, '#ca8a04');
+      function cokeRail(x, y, w, c = ctx) { // двойные жёлтые перила с отбортовкой
+        for (let k = 0; k <= w; k += 36) { cokeRect(x + k + 3, y - 33, 3, 33, 'rgba(0,0,0,.3)', c); cokeRect(x + k, y - 36, 4, 36, '#d9a514', c); }
+        [-37, -20].forEach((dy, i) => {
+          cokeRect(x, y + dy + 3, w + 4, 3, 'rgba(0,0,0,.3)', c);
+          cokeRect(x, y + dy, w + 4, i ? 3 : 5, '#f2c218', c); cokeRect(x, y + dy, w + 4, 1, '#ffe98a', c);
+        });
+        cokeRect(x, y - 5, w + 4, 5, '#a97f10', c);
       }
-      function cokeStairs(x1, y1, x2, y2) {
-        cokeLine('#565b60', 12, x1 + 22, y1 - 14, x2 + 22, y2 - 14);
-        for (let k = 0; k <= 10; k++) {
-          const x = x1 + (x2 - x1) * k / 10, y = y1 + (y2 - y1) * k / 10;
-          cokeLine('#8b9095', 4, x, y, x + 22, y - 14);
-          cokeRect(x, y - 36, 3, 36, '#eab308');
+      function cokeStairs(x1, y1, x2, y2, c = ctx) { // наклонная лестница: косоуры, ступени, двойные перила
+        cokeLine('#3f4347', 10, x1 + 22, y1 - 14, x2 + 22, y2 - 14, c);
+        cokeLine('#8a6a12', 3, x1 + 22, y1 - 50, x2 + 22, y2 - 50, c);
+        const n = Math.max(6, Math.round(Math.abs(y2 - y1) / 16));
+        for (let k = 0; k <= n; k++) {
+          const x = x1 + (x2 - x1) * k / n, y = y1 + (y2 - y1) * k / n;
+          cokeLine('#4a4e52', 5, x, y + 3, x + 22, y - 11, c); cokeLine('#a4a9ae', 3, x, y, x + 22, y - 14, c);
+          if (k % 3 === 0) cokeRect(x - 1, y - 38, 3, 38, '#d9a514', c);
         }
-        cokeLine('#a8adb2', 10, x1, y1, x2, y2); cokeLine('#facc15', 5, x1, y1 - 36, x2, y2 - 36);
+        cokeLine('#6b7075', 10, x1, y1 + 2, x2, y2 + 2, c); cokeLine('#c2c6ca', 2, x1, y1 - 3, x2, y2 - 3, c);
+        cokeLine('#f2c218', 4, x1, y1 - 37, x2, y2 - 37, c); cokeLine('#d9a514', 2, x1, y1 - 20, x2, y2 - 20, c);
+      }
+
+      // --- ГРАФИКА БАТАРЕИ: всё неподвижное рисуется один раз в отдельные холсты ---
+      const COKE_SS = 1.4; // запас чёткости заготовок
+      function cokeSprite(w, h, paint, ss = COKE_SS) {
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil(w * ss); cv.height = Math.ceil(h * ss);
+        const c = cv.getContext('2d'); c.scale(ss, ss); paint(c, w, h);
+        return { cv, w, h };
+      }
+      const cokePut = (s, x, y) => ctx.drawImage(s.cv, x, y, s.w, s.h);
+      function cokeRand(seed) { // одинаковый «шум» при каждом запуске
+        let s = seed * 2654435761 % 2147483647 || 1;
+        return () => (s = s * 16807 % 2147483647) / 2147483647;
+      }
+      function cokeGrad(c, x1, y1, x2, y2, ...stops) {
+        const g = c.createLinearGradient(x1, y1, x2, y2);
+        stops.forEach((col, i) => g.addColorStop(i / (stops.length - 1), col));
+        return g;
+      }
+      function cokeNoise(c, r, x, y, w, h, n, colors, size = 2.5) {
+        for (let i = 0; i < n; i++) cokeRect(x + r() * w, y + r() * h, 1 + r() * size, 1 + r() * size, colors[i % colors.length], c);
+      }
+      function cokeBolt(c, x, y, r = 2.6) {
+        c.fillStyle = '#141210'; c.beginPath(); c.arc(x + 0.8, y + 0.8, r, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#7d766e'; c.beginPath(); c.arc(x, y, r * 0.8, 0, Math.PI * 2); c.fill();
+        cokeRect(x - r * 0.45, y - r * 0.45, r * 0.6, r * 0.6, '#c3bcb2', c);
+      }
+      function cokeHazard(c, x, y, w, h) { // жёлто-чёрная штриховка
+        c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+        cokeRect(x, y, w, h, '#f2c218', c);
+        for (let k = -h; k < w + h; k += 18) cokePolyOn(c, '#17150f', [x + k, y + h, x + k + h, y, x + k + h + 9, y, x + k + 9, y + h]);
+        c.restore();
+      }
+      function cokeSoft(rgb, size = 64, mid = 0.5) { // мягкое круглое пятно
+        return cokeSprite(size, size, c => {
+          const g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+          g.addColorStop(0, 'rgba(' + rgb + ',1)'); g.addColorStop(0.5, 'rgba(' + rgb + ',' + mid + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+          c.fillStyle = g; c.fillRect(0, 0, size, size);
+        }, 1);
+      }
+
+      // дверь с нишей: 130×410, верх — g-440
+      function cokePaintDoor(c, seed) {
+        const r = cokeRand(seed);
+        cokeRect(0, 0, 130, 410, '#2a2624', c);
+        for (let y = 8; y < 410; y += 14) for (let x = (y / 14 % 2) * 12 - 12; x < 130; x += 24) // закопчённая кладка
+          cokeRect(x + 1, y, 22, 12, r() < 0.5 ? '#35302c' : '#302b28', c);
+        cokeRect(20, 30, 90, 380, cokeGrad(c, 20, 0, 110, 0, '#070606', '#2c2724', '#2c2724', '#070606'), c); // ниша
+        cokeRect(27, 36, 76, 372, '#4b443e', c); cokeRect(27, 36, 76, 3, '#7b7169', c); // рама
+        cokeRect(27, 36, 3, 372, '#6b625a', c); cokeRect(100, 36, 3, 372, '#1d1a18', c);
+        for (let y = 50; y < 400; y += 32) { cokeBolt(c, 33, y); cokeBolt(c, 97, y); }
+        cokeRect(37, 42, 56, 360, cokeGrad(c, 37, 0, 93, 0, '#3b3430', '#645a52', '#4e4640', '#2a2522'), c); // полотно
+        cokeRect(47, 54, 36, 336, 'rgba(0,0,0,.22)', c);
+        for (let y = 62; y < 385; y += 27) { cokeRect(47, y, 36, 3, '#2a2421', c); cokeRect(47, y + 3, 36, 1.5, '#7a6f66', c); }
+        for (let i = 0; i < 11; i++) { // потёки ржавчины
+          const x = 30 + r() * 68, y = 40 + r() * 230, h = 40 + r() * 140, w = 2 + r() * 5;
+          cokeRect(x, y, w, h, cokeGrad(c, 0, y, 0, y + h, 'rgba(168,78,28,.75)', 'rgba(120,52,20,.3)', 'rgba(120,52,20,0)'), c);
+        }
+        cokeNoise(c, r, 37, 42, 56, 360, 260, ['rgba(150,75,30,.5)', 'rgba(0,0,0,.4)', 'rgba(210,190,170,.18)']);
+        [66, 154, 268, 356].forEach(y => { // ригели с замками
+          cokeRect(28, y + 14, 74, 6, 'rgba(0,0,0,.45)', c);
+          cokeRect(28, y, 74, 15, cokeGrad(c, 0, y, 0, y + 15, '#8a8178', '#423c37', '#211e1b'), c);
+          [33, 97].forEach(x => cokeBolt(c, x, y + 7, 3.4));
+          cokeRect(55, y - 6, 20, 27, '#1c1917', c); cokeRect(57, y - 4, 16, 23, '#564e47', c); cokeBolt(c, 65, y + 7, 4);
+        });
+        cokeRect(78, 58, 4, 330, 'rgba(0,0,0,.5)', c); // вертикальная тяга
+        cokeRect(75, 56, 5, 330, cokeGrad(c, 75, 0, 80, 0, '#3a3531', '#a59b90', '#3a3531'), c);
+        for (let y = 100; y < 380; y += 70) { cokeRect(72, y, 11, 8, '#221f1c', c); cokeRect(73, y + 1, 9, 2, '#80766d', c); }
+        for (let i = 0; i < 46; i++) { // копоть по краям
+          const x = r() < 0.5 ? 26 + r() * 14 : 90 + r() * 14, y = r() < 0.3 ? 30 + r() * 30 : r() * 400;
+          c.fillStyle = 'rgba(5,4,4,' + (0.12 + r() * 0.2) + ')'; c.beginPath(); c.ellipse(x, y, 3 + r() * 8, 6 + r() * 20, 0, 0, Math.PI * 2); c.fill();
+        }
+        cokeRect(20, 30, 90, 50, cokeGrad(c, 0, 30, 0, 80, 'rgba(0,0,0,.75)', 'rgba(0,0,0,0)'), c); // тень в нише
+        cokeRect(0, 0, 130, 60, cokeGrad(c, 0, 0, 0, 60, 'rgba(0,0,0,.8)', 'rgba(0,0,0,0)'), c); // тень козырька
+      }
+
+      // анкерная колонна: 34×420
+      function cokePaintColumn(c) {
+        const r = cokeRand(7);
+        cokeRect(26, 6, 8, 414, 'rgba(0,0,0,.45)', c);
+        cokeRect(2, 0, 26, 420, cokeGrad(c, 2, 0, 28, 0, '#57504a', '#3a3530', '#1d1a18'), c);
+        cokeRect(2, 0, 5, 420, '#6e665e', c); cokeRect(3, 0, 1.5, 420, '#b5aca1', c); // блик
+        cokeRect(22, 0, 6, 420, '#4a433d', c); cokeRect(12, 0, 6, 420, '#262220', c);
+        for (let y = 20; y < 420; y += 18) { cokeBolt(c, 7, y, 2); cokeBolt(c, 24, y + 9, 2); }
+        for (let y = 56; y < 400; y += 84) { // рёбра жёсткости и тяжи
+          cokeRect(0, y, 32, 11, '#5d554e', c); cokeRect(0, y, 32, 2, '#968c82', c); cokeRect(0, y + 11, 32, 4, 'rgba(0,0,0,.5)', c);
+          cokePolyOn(c, '#38332f', [7, y + 11, 15, y + 11, 7, y + 24]);
+          cokeBolt(c, 4, y + 5, 2.4); cokeBolt(c, 28, y + 5, 2.4);
+        }
+        cokeNoise(c, r, 2, 0, 26, 420, 220, ['rgba(160,80,30,.5)', 'rgba(0,0,0,.45)']);
+        cokeRect(0, 402, 34, 18, '#2b2724', c); cokeRect(0, 402, 34, 3, '#7a7169', c);
+      }
+
+      // козырёк-галерея над дверями: 520×92, верх — g-500 (это пол рабочей площадки)
+      function cokePaintGallery(c) {
+        const r = cokeRand(11);
+        cokeRect(0, 58, 520, 34, cokeGrad(c, 0, 58, 0, 92, 'rgba(0,0,0,.7)', 'rgba(0,0,0,0)'), c);
+        cokeRect(0, 0, 520, 50, cokeGrad(c, 0, 0, 0, 50, '#5a544f', '#35302d', '#1b1816'), c);
+        cokeRect(0, 0, 520, 6, '#8a837b', c); cokeRect(0, 6, 520, 2, '#1b1816', c);
+        for (let x = 0; x < 520; x += 6) cokeRect(x, 1, 3, 4, '#3f3a36', c); // решётчатый настил
+        for (let x = 0; x < 520; x += 65) {
+          cokeRect(x + 26, 8, 8, 42, '#4a433e', c); cokeRect(x + 26, 8, 2, 42, '#80776e', c);
+          cokeLine('#3b3531', 4, x + 30, 10, x + 62, 46, c);
+          cokePolyOn(c, '#26221f', [x + 18, 50, x + 42, 50, x + 30, 68]);
+          [12, 24, 36].forEach(y => cokeBolt(c, x + 30, y, 2));
+        }
+        cokeRect(0, 40, 520, 8, '#484340', c); cokeRect(0, 40, 520, 1.5, '#8d857d', c);
+        cokeRect(0, 52, 520, 17, cokeGrad(c, 0, 52, 0, 69, '#8b9096', '#585d62', '#25282b'), c); // газосборник
+        cokeRect(0, 55, 520, 2, 'rgba(255,255,255,.3)', c);
+        for (let x = 40; x < 520; x += 130) { cokeRect(x, 49, 10, 23, '#2c2f32', c); cokeRect(x + 1, 49, 2, 23, '#858a8f', c); }
+        cokeNoise(c, r, 0, 8, 520, 60, 420, ['rgba(150,75,30,.4)', 'rgba(0,0,0,.4)']);
+      }
+
+      // решётчатые перила площадки: 180×44
+      function cokePaintGrate(c) {
+        for (let x = 4; x < 180; x += 12) cokeRect(x, 14, 1.5, 28, '#55524e', c);
+        cokeRect(0, 27, 180, 1.5, '#55524e', c);
+        cokeRail(0, 44, 180, c);
+      }
+
+      // уступ под дверями и рампа: 520×46, верх — g-30
+      function cokePaintRamp(c) {
+        const r = cokeRand(23);
+        cokeRect(0, 0, 520, 30, cokeGrad(c, 0, 0, 0, 30, '#7b746c', '#514b46'), c); cokeRect(0, 0, 520, 3, '#a39a90', c);
+        for (let x = 0; x < 520; x += 130) cokeRect(x, 0, 2, 30, '#3a3530', c);
+        cokeRect(0, 30, 520, 16, '#8d877f', c); cokeRect(0, 30, 520, 3.5, '#bdb6ab', c); cokeRect(0, 43, 520, 3, '#5c564f', c);
+        cokeNoise(c, r, 0, 0, 520, 45, 900, ['rgba(0,0,0,.25)', 'rgba(255,245,230,.18)', 'rgba(60,40,25,.35)']);
+        for (let i = 0; i < 26; i++) { // сажа и грязь
+          c.fillStyle = 'rgba(20,17,14,' + (0.12 + r() * 0.22) + ')'; c.beginPath(); c.ellipse(20 + r() * 480, 6 + r() * 36, 6 + r() * 18, 2 + r() * 5, 0, 0, Math.PI * 2); c.fill();
+        }
+        for (let i = 0; i < 12; i++) { // трещины
+          let x = 10 + r() * 490, y = r() < 0.6 ? 31 : 2;
+          for (let k = 0; k < 4; k++) { const nx = x + (r() - 0.5) * 16, ny = y + 2 + r() * 4; cokeLine('rgba(30,24,20,.75)', 1.2, x, y, nx, ny, c); x = nx; y = ny; }
+        }
+        for (let i = 0; i < 9; i++) { const x = 8 + r() * 500; cokePolyOn(c, '#4f4a44', [x, 30, x + 5 + r() * 6, 30, x + 4, 34 + r() * 3]); } // сколы
+        for (let x = 0; x < 520; x += 60) cokePolyOn(c, 'rgba(0,0,0,.28)', [x, 43, x + 5, 43, x + 19, 33, x + 14, 33]); // тень перил
+      }
+
+      // цоколь под рампой: 520×214, верх — g+16
+      function cokePaintBase(c) {
+        const r = cokeRand(31);
+        cokeRect(0, 0, 520, 214, cokeGrad(c, 0, 0, 0, 214, '#6d665e', '#827a70', '#554e47'), c);
+        cokeNoise(c, r, 0, 0, 520, 214, 2200, ['rgba(0,0,0,.16)', 'rgba(255,245,230,.12)']);
+        cokeRect(0, 0, 520, 14, '#35302b', c); cokeRect(0, 14, 520, 14, cokeGrad(c, 0, 14, 0, 28, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'), c);
+        for (let x = 0; x < 520; x += 130) {
+          cokeRect(x, 14, 18, 200, '#645d55', c); cokeRect(x, 14, 3, 200, '#90877c', c); cokeRect(x + 18, 14, 6, 200, 'rgba(0,0,0,.35)', c);
+          cokeRect(x + 40, 58, 66, 52, '#8b8277', c); cokeRect(x + 45, 63, 56, 42, '#171411', c); // вентиляционное окно
+          for (let y = 68; y < 104; y += 8) { cokeRect(x + 45, y, 56, 3, '#4d4742', c); cokeRect(x + 45, y, 56, 1, '#8d857b', c); }
+          cokeRect(x + 72, 63, 3, 42, '#3a3531', c);
+          cokeRect(x + 36, 110, 74, 5, '#a39a8e', c);
+          cokeRect(x + 45, 115, 56, 16, cokeGrad(c, 0, 115, 0, 131, 'rgba(20,16,12,.6)', 'rgba(20,16,12,0)'), c);
+        }
+        [[34, 10, '#b89422'], [128, 14, '#3f7a4a'], [150, 11, '#8a9096'], [176, 16, '#a14a32']].forEach(([y, h, color]) => { // трубы
+          cokeRect(0, y + h - 1, 520, 6, 'rgba(0,0,0,.35)', c);
+          cokeRect(0, y, 520, h, color, c);
+          cokeRect(0, y, 520, h, cokeGrad(c, 0, y, 0, y + h, 'rgba(255,255,255,.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.6)'), c);
+          for (let x = 26; x < 520; x += 104) { cokeRect(x, y - 3, 8, h + 6, '#2d2a27', c); cokeRect(x + 1, y - 3, 2, h + 6, '#8b847c', c); cokeBolt(c, x + 4, y - 3, 2); }
+        });
+        for (let i = 0; i < 30; i++) {
+          const x = r() * 514, y = 14 + r() * 100, h = 30 + r() * 80;
+          cokeRect(x, y, 2 + r() * 5, h, cokeGrad(c, 0, y, 0, y + h, r() < 0.5 ? 'rgba(40,28,18,.55)' : 'rgba(150,72,26,.45)', 'rgba(0,0,0,0)'), c);
+        }
+        cokeRect(0, 200, 520, 14, 'rgba(20,16,12,.45)', c);
+      }
+
+      // нижний путь: 520×600, верх — уровень колёс ДСМ
+      function cokePaintGround(c) {
+        const r = cokeRand(47), stones = ['#6a625a', '#3b3530', '#847b71', '#2b2622'];
+        cokeRect(0, 0, 520, 600, '#4b4540', c);
+        cokeNoise(c, r, 0, 0, 514, 80, 1700, stones, 4); // гравий у путей
+        cokeNoise(c, r, 0, 80, 514, 514, 2600, stones, 3);
+        const track = y => {
+          for (let x = 4; x < 520; x += 40) { // шпалы
+            cokeRect(x, y + 5, 24, 17, '#2e241d', c); cokeRect(x, y + 5, 24, 3, '#6a5645', c); cokeRect(x + 4, y + 12, 16, 1, '#17120e', c);
+            cokeRect(x + 3, y + 7, 4, 4, '#8f969d', c); cokeRect(x + 17, y + 7, 4, 4, '#8f969d', c);
+          }
+          cokeRect(0, y + 8, 520, 4, 'rgba(0,0,0,.45)', c);
+          cokeRect(0, y, 520, 9, cokeGrad(c, 0, y, 0, y + 9, '#eef1f4', '#8b9299', '#4a4f55'), c);
+        };
+        track(0); track(36);
+      }
+
+      // фон в торце батареи и над ней: эстакады, фермы, трубы в дыму
+      function cokePaintFar(c, w, h) {
+        const r = cokeRand(53), col = '#62676c';
+        const truss = (x, y, len, ht) => {
+          cokeRect(x, y, len, 4, col, c); cokeRect(x, y + ht, len, 4, col, c);
+          for (let k = 0; k < len; k += ht) { cokeLine(col, 2.5, x + k, y, x + k + ht, y + ht, c); cokeLine(col, 2.5, x + k, y + ht, x + k + ht, y, c); cokeRect(x + k, y, 3, ht, col, c); }
+        };
+        const tower = (x, top, bw) => {
+          for (let y = top; y < h; y += bw) { cokeLine(col, 2.5, x, y, x + bw, y + bw, c); cokeLine(col, 2.5, x + bw, y, x, y + bw, c); cokeRect(x, y, bw, 3, col, c); }
+          cokeRect(x, top, 4, h - top, col, c); cokeRect(x + bw, top, 4, h - top, col, c);
+        };
+        [[90, 30, 26], [430, 70, 20]].forEach(([x, top, tw]) => { // дымовые трубы
+          cokePolyOn(c, '#7a7d80', [x, h, x + 5, top, x + tw - 5, top, x + tw, h]);
+          for (let y = top + 8; y < top + 70; y += 22) cokeRect(x + 3, y, tw - 6, 9, '#8d7570', c);
+        });
+        tower(30, 190, 44); tower(280, 150, 50); tower(470, 260, 36);
+        cokePolyOn(c, col, [0, 215, w, 128, w, 160, 0, 247]); // наклонная конвейерная галерея
+        for (let x = 6; x < w; x += 26) cokeRect(x, 225 - x * 0.167, 12, 8, '#9a9fa3', c);
+        truss(0, 300, w, 34); truss(0, 420, w, 26);
+        cokeRect(150, 250, 90, 50, col, c); cokePolyOn(c, col, [150, 250, 195, 222, 240, 250]);
+        cokeNoise(c, r, 0, 200, w, h - 200, 300, ['rgba(120,100,85,.35)']);
+      }
+
+      let cokeArtCache = null;
+      function cokeArt() {
+        if (cokeArtCache) return cokeArtCache;
+        return cokeArtCache = {
+          doors: [1, 2, 3, 4].map(s => cokeSprite(130, 410, c => cokePaintDoor(c, s))),
+          column: cokeSprite(34, 420, cokePaintColumn),
+          gallery: cokeSprite(520, 92, cokePaintGallery),
+          grate: cokeSprite(180, 44, cokePaintGrate),
+          ramp: cokeSprite(520, 46, cokePaintRamp),
+          base: cokeSprite(520, 214, cokePaintBase),
+          ground: cokeSprite(520, 600, cokePaintGround, 1),
+          far: cokeSprite(560, 520, cokePaintFar, 1),
+          sky: cokeSprite(4, 900, c => cokeRect(0, 0, 4, 900, cokeGrad(c, 0, 0, 0, 900, '#6f767d', '#979b9d', '#b7aea0'), c), 1),
+          haze: cokeSoft('200,196,190'), smoke: cokeSoft('38,33,31', 64, 0.6), glow: cokeSoft('255,130,30', 128, 0.35),
+          shade: cokeSoft('0,0,0', 64, 0.6),
+          dsm: cokeSprite(680, 660, cokePaintDSM),
+          numbers: new Map()
+        };
+      }
+
+      function cokePlate(art, num) { // крашеный трафарет на тёмной табличке
+        let s = art.numbers.get(num);
+        if (!s) art.numbers.set(num, s = cokeSprite(52, 30, c => {
+          cokeRect(0, 0, 52, 30, '#8c857c', c); cokeRect(2, 2, 48, 26, '#141210', c);
+          c.fillStyle = '#f6f1e2'; c.font = 'bold 23px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(num, 26, 16);
+          cokeRect(25, 3, 2, 6, '#141210', c); cokeRect(25, 24, 2, 4, '#141210', c); // перемычки трафарета
+          [5, 47].forEach(x => cokeBolt(c, x, 15, 1.8));
+        }, 2));
+        return s;
       }
 
       function drawCoke(groundY, viewW) {
-        const left = cameraX - 20, right = cameraX + viewW + 20, g = groundY, w = right - left;
-        cokeRect(left, g - 900, w, 900, '#8fb4d0'); // небо
+        const art = cokeArt(), left = cameraX - 20, right = cameraX + viewW + 20, g = groundY, w = right - left;
+        const t = coke ? coke.time : 0;
+        const tiles = (s, y) => { for (let x = Math.floor(left / s.w) * s.w; x < right; x += s.w) cokePut(s, x, y); };
+        ctx.drawImage(art.sky.cv, left, g - 1100, w, 900);
+        cokeRect(left, g - 200, w, 200, '#aaa397');
+        for (let x = Math.floor(left / 560) * 560; x < right; x += 560) cokePut(art.far, x, g - 790); // дальний план над батареей
         for (let i = 0; i <= COKE_DOORS + 6; i++) {
           const x = COKE_FIRST + i * COKE_STEP;
           if (x < left - COKE_STEP || x > right + COKE_STEP) continue;
-          cokeRect(x - 65, g - 440, COKE_STEP, 440, '#201b19');
+          cokePut(art.doors[(i * 7 + 3) % 4], x - 65, g - 440);
           const d = coke && coke.fire.get(i);
-          const warn = d && d.t < d.warn, open = d && d.t >= d.warn;
-          if (warn) { // телеграф
-            ctx.save(); ctx.shadowColor = '#ff5a1f'; ctx.shadowBlur = 35;
-            cokeRect(x - 34, g - 404, 68, 370, d.long ? (Math.floor(d.t * 4) % 2 ? '#ffd21f' : '#ff9a1f') : (Math.floor(d.t * 10) % 2 ? '#ff1f0a' : '#8f1206'));
+          if (d && d.t < d.warn) { // телеграф: мигающий контур двери
+            const color = d.long ? (Math.floor(d.t * 4) % 2 ? '#ffd21f' : '#ff9a1f') : (Math.floor(d.t * 10) % 2 ? '#ff1f0a' : '#8f1206');
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75;
+            ctx.drawImage(art.glow.cv, x - 75, g - 450, 150, 470);
             ctx.restore();
+            ctx.strokeStyle = color; ctx.lineWidth = 7; ctx.strokeRect(x - 31, g - 401, 62, 364);
+            ctx.globalAlpha = 0.4; cokeRect(x - 28, g - 398, 56, 358, color); ctx.globalAlpha = 1;
+          } else if (d) { // дверь открыта: раскалённый кокс
+            cokeRect(x - 30, g - 400, 60, 362, '#2a0d05'); cokeRect(x - 25, g - 396, 50, 356, '#d9480f');
+            cokeRect(x - 16, g - 392, 32, 350, '#ffb020'); cokeRect(x - 7, g - 390, 14, 346, '#fff0a8');
+            for (let k = 0; k < 9; k++) cokeRect(x - 23 + (k * 17) % 38, g - 380 + k * 37, 10, 8, '#8f2a0a');
           }
-          cokeRect(x - 28, g - 398, 56, 360, open ? '#ffb020' : '#35302d');
-          if (open) cokeRect(x - 12, g - 390, 24, 345, '#ffe77a');
-          else {
-            cokeRect(x - 16, g - 378, 32, 320, warn ? '#a5421c' : '#4a423d');
-            cokeRect(x - 16, g - 378, 5, 320, '#6a5f57');
-            [-390, -300, -160, -64].forEach(h => { cokeRect(x - 24, g + h, 48, 16, '#171311'); cokeRect(x - 8, g + h + 3, 16, 10, '#7a6e64'); });
-          }
-          cokeBox(x + 44, g - 440, 24, 420, '#3f3733', '#5a4f48', '#282220', 10); // стойка
-          if (i >= 0 && i < COKE_DOORS) {
-            ctx.fillStyle = '#f1ece0'; ctx.font = 'bold 24px Inter, sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText(COKE_TOP_NUM - i, x, g - 412);
-          }
+          if (i >= 0 && i < COKE_DOORS) cokePut(cokePlate(art, COKE_TOP_NUM - i), x - 26, g - 432);
+          cokePut(art.column, x + 49, g - 440);
         }
         cokeEndWall(g);
-        cokeRect(left, g - 500, w, 62, '#2b2624'); cokeRect(left, g - 500, w, 8, '#514a45'); // верх батареи
-        cokeRect(left, g - 486, w, 24, '#4b4f54'); cokeRect(left, g - 484, w, 6, '#777d83'); // газопровод
-        cokeRail(Math.floor(left / 36) * 36, g - 500, Math.ceil(w / 36) * 36 + 36);
+        tiles(art.gallery, g - 500);
+        tiles(art.grate, g - 544);
         czDrawRoof2(g);
-        cokeRect(left, g - 30, w, 30, '#6d655d'); cokeRect(left, g - 30, w, 5, '#9a9086'); // уступ под дверями
-        // верхний уровень: рампа обслуживания дверей
-        cokeRect(left, g, w, 16, '#8b847b'); cokeRect(left, g, w, 4, '#b7b0a5');
-        cokeRect(left, g + 16, w, COKE_DROP, '#6f665d'); cokeRect(left, g + 16, w, 12, '#3f3934'); // подпорная стена
-        for (let x = Math.floor(left / 130) * 130; x < right; x += 130) {
-          cokeRect(x, g + 28, 16, COKE_DROP - 28, '#59514a');
-          cokeRect(x + 45, g + 80, 50, 36, '#342f2b');
-        }
-        cokeRect(left, g + 140, w, 7, '#b9932a'); cokeRect(left, g + 156, w, 5, '#4b4f54'); // трубы
+        tiles(art.ramp, g - 30);
+        tiles(art.base, g + 16);
         if (coke && !coke.down) drawCokePits(g);
-        // нижний уровень: пол, шпалы и рельс ДСМ
         const f = g + COKE_DROP;
-        cokeRect(left, f, w, 600, '#4a4540');
-        for (let x = Math.floor(left / 44) * 44; x < right; x += 44) cokeRect(x, f + 10, 22, 16, '#2f251f');
-        cokeRect(left, f, w, 10, '#9ca3af'); cokeRect(left, f, w, 3, '#e5e7eb');
+        tiles(art.ground, f);
+        // пар у печей: тонкие струйки
+        for (let i = Math.max(1, Math.floor((left - COKE_FIRST) / COKE_STEP)); COKE_FIRST + i * COKE_STEP < right; i++) {
+          if (i % 3 !== 1) continue;
+          const x = COKE_FIRST + i * COKE_STEP + 40;
+          for (let k = 0; k < 4; k++) {
+            const q = (t * 0.22 + k / 4 + i * 0.31) % 1, s = 14 + q * 46;
+            ctx.globalAlpha = 0.3 * Math.sin(q * Math.PI);
+            ctx.drawImage(art.haze.cv, x + Math.sin(q * 5 + i) * 12 - s / 2, (i % 2 ? g - 40 : g - 430) - q * 120 - s / 2, s, s);
+          }
+        }
+        ctx.globalAlpha = 1;
         drawDebris2(g);
         czDraw2(g, false);
         drawLadders2(g);
       }
 
+      // ДСМ: неподвижная часть. Начало координат — px - 520 (x), рельс g (y); холст от (-90, -630)
+      function cokePaintDSM(c) {
+        const x = 90, g = 630, r = cokeRand(61);
+        c.lineCap = 'butt';
+        const beam = (bx, y, w, h) => {
+          cokeRect(bx, y + h, w, 6, 'rgba(0,0,0,.35)', c);
+          cokeRect(bx, y, w, h, cokeGrad(c, 0, y, 0, y + h, '#9aa0a5', '#666c72', '#3c4045'), c);
+          cokeRect(bx, y, w, 3, '#c6cacd', c);
+          for (let k = bx + 14; k < bx + w - 6; k += 30) { cokeRect(k, y + 3, 3, h - 3, '#4c5156', c); cokeBolt(c, k + 9, y + h / 2, 2); }
+        };
+        const post = (px, top, bottom, w = 14) => {
+          cokeRect(px, top, w, bottom - top, cokeGrad(c, px, 0, px + w, 0, '#aab0b4', '#6e7479', '#3f4347'), c);
+          cokeRect(px + 2, top, 2, bottom - top, '#d6dadd', c);
+        };
+        const xbrace = (x1, y1, x2, y2) => {
+          cokeLine('#545a5f', 6, x1, y1, x2, y2, c); cokeLine('#545a5f', 6, x1, y2, x2, y1, c);
+          cokeLine('#a9afb3', 1.5, x1, y1 - 2, x2, y2 - 2, c);
+          cokeRect((x1 + x2) / 2 - 7, (y1 + y2) / 2 - 7, 14, 14, '#60666b', c); cokeBolt(c, (x1 + x2) / 2, (y1 + y2) / 2);
+        };
+        // дальние стойки и связи
+        [x + 110, x + 250, x + 390].forEach(px => cokeRect(px, g - 570, 9, 370, '#4a4f54', c));
+        cokeLine('#4a4f54', 4, x + 114, g - 318, x + 254, g - 460, c); cokeLine('#4a4f54', 4, x + 254, g - 318, x + 394, g - 460, c);
+        // портальные опоры и рама между тележками
+        [x + 80, x + 350].forEach(bx => {
+          cokePolyOn(c, '#575d63', [bx, g - 66, bx + 30, g - 186, bx + 72, g - 186, bx + 104, g - 66, bx + 74, g - 66, bx + 52, g - 140, bx + 30, g - 66]);
+          cokeLine('#9ca2a7', 3, bx + 1, g - 68, bx + 31, g - 185, c);
+          [0, 1, 2].forEach(k => { cokeBolt(c, bx + 40 + k * 11, g - 165); cokeBolt(c, bx + 40 + k * 11, g - 148); });
+        });
+        xbrace(x + 190, g - 176, x + 345, g - 80); beam(x + 150, g - 90, 240, 14);
+        // ходовые тележки с буферами
+        [x + 60, x + 340].forEach(bx => {
+          cokeBox(bx, g - 68, 140, 30, '#44413d', '#6b665f', '#2a2724', 18, c);
+          cokeHazard(c, bx, g - 68, 140, 11);
+          [bx - 12, bx + 140].forEach(px => { cokeRect(px, g - 58, 12, 14, '#22201e', c); cokeRect(px + (px < bx ? -4 : 12), g - 62, 5, 22, '#8d9094', c); });
+        });
+        // главная балка (палуба 1)
+        beam(x, g - 204, 494, 34);
+        cokeBox(x, g - 208, 494, 7, '#7a8085', '#aeb3b7', '#494d51', 34, c);
+        cokeHazard(c, x, g - 182, 70, 14); cokeHazard(c, x + 424, g - 182, 70, 14);
+        // стойки и фермы этажей
+        [x + 30, x + 180, x + 330, x + 446].forEach(px => post(px, g - 576, g - 204));
+        xbrace(x + 190, g - 310, x + 328, g - 214); xbrace(x + 44, g - 452, x + 178, g - 328);
+        xbrace(x + 344, g - 452, x + 444, g - 328); xbrace(x + 44, g - 566, x + 178, g - 482); xbrace(x + 344, g - 566, x + 444, g - 482);
+        // голубой ресивер
+        [x + 66, x + 178].forEach(px => cokePolyOn(c, '#3c4045', [px, g - 208, px + 8, g - 238, px + 26, g - 238, px + 34, g - 208]));
+        c.fillStyle = cokeGrad(c, 0, g - 300, 0, g - 222, '#c4ecfb', '#57b0da', '#2a7ba8', '#174a68');
+        c.beginPath(); c.roundRect(x + 40, g - 300, 200, 78, 36); c.fill();
+        [x + 80, x + 140, x + 196].forEach(px => { cokeRect(px, g - 301, 7, 80, 'rgba(15,45,65,.55)', c); cokeRect(px, g - 301, 2, 80, 'rgba(255,255,255,.35)', c); });
+        cokeRect(x + 66, g - 289, 140, 5, 'rgba(255,255,255,.55)', c);
+        cokeLine('#2b2f33', 5, x + 110, g - 300, x + 110, g - 314, c); cokeLine('#2b2f33', 5, x + 110, g - 312, x + 262, g - 312, c);
+        cokeLine('#2b2f33', 5, x + 262, g - 314, x + 262, g - 226, c); cokeLine('#c0392b', 4, x + 254, g - 270, x + 272, g - 270, c);
+        c.fillStyle = '#eef0ee'; c.beginPath(); c.arc(x + 165, g - 311, 8, 0, Math.PI * 2); c.fill(); cokeLine('#222', 1.5, x + 165, g - 311, x + 170, g - 315, c);
+        // кабина машиниста
+        cokeBox(x + 330, g - 304, 130, 96, '#c9a227', '#e6c24a', '#8c701a', 26, c);
+        cokeRect(x + 340, g - 292, 110, 56, '#1b1d20', c);
+        cokeRect(x + 344, g - 288, 102, 48, cokeGrad(c, x + 344, g - 288, x + 446, g - 240, '#1d3440', '#4c7483', '#132129'), c);
+        cokeRect(x + 356, g - 262, 76, 22, 'rgba(255,190,90,.35)', c); // свет внутри
+        cokePolyOn(c, 'rgba(255,255,255,.22)', [x + 354, g - 288, x + 376, g - 288, x + 352, g - 240, x + 344, g - 240, x + 344, g - 264]);
+        cokeRect(x + 394, g - 292, 4, 56, '#1b1d20', c);
+        cokeLine('#0c0d0e', 3, x + 440, g - 242, x + 412, g - 272, c); cokeLine('#0c0d0e', 5, x + 404, g - 265, x + 422, g - 282, c); // дворник
+        cokePolyOn(c, '#4b4f54', [x + 322, g - 304, x + 470, g - 304, x + 484, g - 292, x + 336, g - 294]); // козырёк
+        cokeRect(x + 340, g - 228, 110, 4, '#8c701a', c); cokeHazard(c, x + 330, g - 218, 130, 10);
+        cokeRail(x + 8, g - 208, 72, c); cokeRail(x + 252, g - 208, 72, c);
+        // палуба 2: электрошкаф и машинное отделение
+        beam(x + 24, g - 326, 446, 18);
+        cokeBox(x + 60, g - 404, 74, 78, '#8b939a', '#b9c0c5', '#5b6268', 18, c);
+        cokeRect(x + 96, g - 400, 2, 70, '#4a5056', c); cokeRect(x + 88, g - 368, 5, 12, '#2a2e32', c); cokeRect(x + 102, g - 368, 5, 12, '#2a2e32', c);
+        cokePolyOn(c, '#f2c218', [x + 76, g - 394, x + 68, g - 378, x + 84, g - 378]); cokeRect(x + 75, g - 389, 2, 7, '#111', c);
+        cokeBox(x + 200, g - 408, 126, 82, '#6f716d', '#9d9f98', '#474945', 24, c);
+        for (let k = 0; k < 6; k++) { cokeRect(x + 212 + k * 18, g - 394, 9, 52, '#33342f', c); cokeRect(x + 212 + k * 18, g - 394, 2, 52, '#a2a49d', c); }
+        cokeRail(x + 28, g - 326, 432, c);
+        // палуба 3 и верхний короб
+        beam(x + 24, g - 480, 446, 18);
+        cokeBox(x + 240, g - 560, 170, 80, '#a9b0ae', '#cfd4d2', '#767d7b', 28, c);
+        for (let k = 1; k < 4; k++) cokeRect(x + 240 + k * 42, g - 556, 2, 72, '#767d7b', c);
+        for (let k = 0; k < 7; k++) { cokeBolt(c, x + 248 + k * 26, g - 552, 2); cokeBolt(c, x + 248 + k * 26, g - 488, 2); }
+        cokeRail(x + 28, g - 480, 204, c); cokeRail(x + 416, g - 480, 48, c);
+        cokeStairs(x + 54, g - 326, x + 176, g - 480, c);
+        // верхняя ферма
+        beam(x + 16, g - 604, 462, 10); beam(x + 16, g - 576, 462, 14);
+        for (let k = 0; k < 8; k++) { const px = x + 20 + k * 56; cokeLine('#636a70', 4, px, g - 576, px + 28, g - 598, c); cokeLine('#636a70', 4, px + 28, g - 598, px + 56, g - 576, c); }
+        // штанга съёма двери
+        cokeBox(x + 476, g - 566, 30, 506, '#565a5f', '#888c90', '#34373a', 14, c);
+        cokeRect(x + 480, g - 562, 4, 498, '#9a9fa4', c);
+        [g - 500, g - 370, g - 250, g - 130].forEach(y => {
+          cokeBox(x + 506, y, 14, 30, '#2b2d30', '#666a6e', '#1a1b1d', 8, c);
+          cokeHazard(c, x + 478, y + 40, 26, 30); cokeBolt(c, x + 491, y + 8, 4);
+        });
+        cokeStairs(x - 70, g - 4, x + 80, g - 204, c);
+        cokeStairs(x + 136, g - 210, x + 36, g - 326, c);
+        // кабели
+        c.strokeStyle = '#141414'; c.lineWidth = 3;
+        [[x + 134, g - 396, x + 170, g - 340, x + 200, g - 388], [x + 326, g - 390, x + 356, g - 330, x + 336, g - 300], [x + 40, g - 570, x + 120, g - 520, x + 240, g - 550], [x + 120, g - 168, x + 220, g - 110, x + 356, g - 168]].forEach(p => {
+          c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(p[2], p[3], p[4], p[5]); c.stroke();
+        });
+        // табличка
+        cokeRect(x + 188, g - 164, 130, 40, '#2a2d30', c); cokeRect(x + 191, g - 161, 124, 34, '#e9ebe6', c);
+        c.fillStyle = '#10233d'; c.font = 'bold 30px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ДСМ', x + 253, g - 143);
+        [[196, 156], [310, 156], [196, 132], [310, 132]].forEach(([dx, dy]) => cokeBolt(c, x + dx, g - dy));
+        cokeRect(x + 196, g - 172, 6, 8, '#3c4045', c); cokeRect(x + 304, g - 172, 6, 8, '#3c4045', c);
+        // прожектор (сам луч рисуется отдельно)
+        cokeRect(x + 462, g - 468, 8, 14, '#222', c); cokeBox(x + 456, g - 458, 26, 18, '#34373a', '#5a5e62', '#1c1e20', 8, c);
+        cokeRect(x + 462, g - 442, 16, 5, '#fff6c8', c);
+        // ржавчина и копоть только по нарисованному
+        c.save(); c.globalCompositeOperation = 'source-atop';
+        cokeNoise(c, r, 0, 0, 680, 660, 3200, ['rgba(130,66,24,.35)', 'rgba(0,0,0,.25)']);
+        for (let i = 0; i < 70; i++) {
+          const px = r() * 670, y = 30 + r() * 560, h = 12 + r() * 40;
+          cokeRect(px, y, 2 + r() * 2, h, cokeGrad(c, 0, y, 0, y + h, 'rgba(150,72,24,.55)', 'rgba(150,72,24,0)'), c);
+        }
+        c.restore();
+      }
+
       // ДСМ: px — передний край, колёса стоят на рельсе g
       function drawDSM(px, g, t, moving) {
-        const x = px - 520;
-        [x + 60, x + 360].forEach(bx => { // ходовые тележки
-          cokeBox(bx, g - 62, 120, 30, '#4b4743', '#6b665f', '#2e2b28', 18);
-          [bx + 28, bx + 92].forEach(wx => { // колесо как у вагона: реборда, обод, спицы
+        const art = cokeArt(), x = px - 520;
+        ctx.globalAlpha = 0.6; ctx.drawImage(art.shade.cv, x - 40, g - 34, 600, 76); ctx.globalAlpha = 1; // тень под машиной
+        cokePut(art.dsm, x - 90, g - 630);
+        [x + 60, x + 340].forEach(bx => {
+          [bx + 34, bx + 106].forEach(wx => { // колесо как у вагона: реборда, обод, спицы
             const disc = (color, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(wx, g - 27, r, 0, Math.PI * 2); ctx.fill(); };
             disc('#55595d', 29); disc('#c9ced3', 25); disc('#3a3d40', 22); disc('#1c1a19', 16);
             const a = px / 27;
@@ -379,75 +736,91 @@
             disc('#c9ced3', 6); disc('#1c1a19', 2);
           });
         });
-        cokeBox(x + 20, g - 190, 470, 128, '#8d9094', '#b4b8bc', '#5d6064', 34); // главная рама
-        [x + 55, x + 215].forEach(ox => { // окна в раме
-          ctx.fillStyle = '#26282b'; ctx.beginPath(); ctx.roundRect(ox, g - 174, 120, 90, 30); ctx.fill();
-          cokeLine('#54585c', 8, ox + 10, g - 90, ox + 110, g - 168);
-        });
-        const tank = ctx.createLinearGradient(0, g - 165, 0, g - 80); // ресивер
-        tank.addColorStop(0, '#d5dde0'); tank.addColorStop(1, '#5f6a70');
-        ctx.fillStyle = tank; ctx.beginPath(); ctx.roundRect(x + 360, g - 165, 120, 84, 40); ctx.fill();
-        [x + 40, x + 180, x + 320, x + 430].forEach(cx => cokeBox(cx, g - 560, 20, 370, '#73777b', '#999da1', '#4c4f53', 16)); // колонны
-        [x + 60, x + 200].forEach(cx => { cokeLine('#5d6166', 8, cx, g - 195, cx + 120, g - 305); cokeLine('#5d6166', 8, cx, g - 305, cx + 120, g - 195); });
-        cokeRail(x + 36, g - 204, 450);
-        cokeBox(x, g - 204, 490, 18, '#6c7075', '#a3a7ab', '#494c50', 34); // палуба 1
-        cokeBox(x + 200, g - 300, 120, 96, '#c9a227', '#e6c24a', '#8c701a'); // кабина
-        cokeRect(x + 214, g - 286, 42, 40, '#bfe3f5'); cokeRect(x + 266, g - 286, 42, 40, '#bfe3f5');
-        cokeBox(x + 30, g - 318, 430, 18, '#6c7075', '#a3a7ab', '#494c50', 30); // палуба 2
-        cokeRail(x + 34, g - 320, 420);
-        cokeBox(x + 90, g - 392, 190, 72, '#77736c', '#9d988f', '#4f4c47'); // машинное отделение
-        for (let k = 0; k < 6; k++) cokeRect(x + 110 + k * 26, g - 378, 12, 44, '#3c3935');
-        cokeBox(x + 30, g - 462, 430, 18, '#6c7075', '#a3a7ab', '#494c50', 30); // палуба 3
-        cokeRail(x + 34, g - 464, 420);
-        cokeStairs(x + 60, g - 318, x + 170, g - 462);
-        cokeBox(x + 250, g - 534, 160, 72, '#77736c', '#9d988f', '#4f4c47');
-        cokeBox(x + 20, g - 578, 450, 26, '#5f6367', '#8f9397', '#3f4246'); // верхняя балка
-        cokeBox(x + 476, g - 560, 30, 500, '#565a5f', '#888c90', '#34373a', 14); // штанга съёма двери
-        [g - 500, g - 370, g - 250, g - 130].forEach(y => {
-          cokeBox(x + 506, y, 14, 30, '#2b2d30', '#666', '#1a1b1d', 8);
-          for (let k = 0; k < 4; k++) cokeRect(x + 478, y + 40 + k * 8, 26, 5, k % 2 ? '#111' : '#facc15');
-        });
-        cokeStairs(x - 70, g - 4, x + 80, g - 204);
-        cokeStairs(x + 130, g - 204, x + 30, g - 318);
-        cokeRail(x, g - 186, 190);
-        cokeRect(x + 190, g - 142, 130, 36, '#e5e7eb');
-        ctx.fillStyle = '#111827'; ctx.font = 'bold 30px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ДСМ', x + 255, g - 114);
-        ctx.fillStyle = moving && Math.floor(t * 4) % 2 ? '#ff2d1a' : '#7f1d1d';
-        ctx.beginPath(); ctx.arc(x + 460, g - 596, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; // луч прожектора и свет в кабине
+        const beam = ctx.createLinearGradient(0, g - 437, 0, g - 210);
+        beam.addColorStop(0, 'rgba(255,235,170,.32)'); beam.addColorStop(1, 'rgba(255,235,170,0)');
+        cokePoly(beam, x + 462, g - 437, x + 478, g - 437, x + 580, g - 210, x + 470, g - 210);
+        ctx.globalAlpha = 0.22 + 0.03 * Math.sin(t * 3); ctx.drawImage(art.glow.cv, x + 335, g - 300, 120, 80);
+        ctx.restore();
+        const lit = moving && Math.floor(t * 4) % 2;
+        cokeRect(x + 454, g - 610, 12, 8, '#222');
+        ctx.fillStyle = lit ? '#ff2d1a' : '#7f1d1d'; ctx.beginPath(); ctx.arc(x + 460, g - 618, 12, 0, Math.PI * 2); ctx.fill();
+        if (lit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(art.glow.cv, x + 420, g - 658, 80, 80); ctx.restore(); }
       }
 
-      // клуб пламени рисуется один раз и дальше только копируется (без лагов)
-      const cokePuffs = ['220,38,38', '249,115,22', '253,224,71'].map(rgb => {
-        const c = document.createElement('canvas'); c.width = c.height = 64;
-        const p = c.getContext('2d'), grad = p.createRadialGradient(32, 32, 4, 32, 32, 32);
-        grad.addColorStop(0, 'rgba(' + rgb + ',1)'); grad.addColorStop(0.55, 'rgba(' + rgb + ',0.8)'); grad.addColorStop(1, 'rgba(' + rgb + ',0)');
-        p.fillStyle = grad; p.fillRect(0, 0, 64, 64);
-        return c;
-      });
+      // клубы и языки пламени рисуются один раз и дальше только копируются (без лагов)
+      const cokePuffs = ['220,38,38', '249,115,22', '253,224,71'].map(rgb => cokeSoft(rgb, 64, 0.75).cv);
+      const cokeTongues = [['#c2260c', 'rgba(220,60,10,0)'], ['#ff7a12', 'rgba(255,120,20,0)'], ['#ffd94a', 'rgba(255,220,80,0)']].map(([a, b]) => cokeSprite(48, 120, c => {
+        c.fillStyle = cokeGrad(c, 0, 120, 0, 0, a, a, b);
+        c.beginPath(); c.moveTo(24, 120);
+        c.bezierCurveTo(-6, 112, 2, 76, 16, 58); c.bezierCurveTo(24, 44, 14, 28, 28, 2);
+        c.bezierCurveTo(30, 30, 46, 40, 40, 66); c.bezierCurveTo(54, 92, 50, 116, 24, 120); c.fill();
+      }).cv);
 
-      // струя из щели двери по всей высоте: расширяется на выходе и уходит вправо-вниз, на зрителя
+      // огонь из двери: занимает всю опасную зону ±COKE_HALF, языки и искры уходят вверх, выше — дым
       function drawCokeFlame(x, g, t, grow) {
-        const top = g - 392, h = 350, reach = COKE_HALF * grow;
-        cokePoly('rgba(234,88,12,0.55)', x - 10, top, x + reach, top + 44, x + reach, g + 8, x - reach, g + 8, x - 16, top + h - 20);
-        cokePuffs.forEach((puff, layer) => {
-          const len = [1, 0.75, 0.45][layer];
-          for (let row = 0; row <= 8; row++) for (let k = 0; k < 4; k++) {
-            const s = (k / 4 + t * 1.8 + row * 0.13) % 1; // 0 у двери, 1 на выходе
-            const r = (15 + s * 30) * [1, 0.72, 0.46][layer] * grow;
-            const px = x + s * len * 34 * grow + Math.sin(row * 2.3 + k * 1.7 + t * 9) * s * len * (reach - 34);
-            const py = top + row * h / 8 + s * len * 42 + Math.sin(t * 13 + row + k) * 5;
-            ctx.globalAlpha = 1 - s * 0.35;
-            ctx.drawImage(puff, px - r, py - r, r * 2, r * 2);
-          }
-        });
+        const art = cokeArt(), reach = COKE_HALF * grow;
+        for (let k = 0; k < 7; k++) { // дым
+          const q = (t * 0.55 + k / 7) % 1, s = 50 + q * 90;
+          ctx.globalAlpha = 0.8 * grow * Math.sin(q * Math.PI);
+          ctx.drawImage(art.smoke.cv, x + Math.sin(k * 2.3 + q * 4) * 30 + q * 24 - s / 2, g - 350 - q * 230 - s / 2, s, s);
+        }
         ctx.globalAlpha = 1;
+        cokePoly('rgba(234,88,12,.42)', x - 12, g - 392, x + 22, g - 390, x + reach * 0.7, g - 190, x + reach, g - 60, x + reach, g + 8, x - reach, g + 8, x - reach, g - 60, x - reach * 0.6, g - 200);
+        const tongue = (layer, cx, base, w, h, lean) => {
+          ctx.save(); ctx.translate(cx, base); ctx.transform(1, 0, lean, 1, 0, 0);
+          ctx.drawImage(cokeTongues[layer], -w / 2, -h, w, h); ctx.restore();
+        };
+        for (let layer = 0; layer < 3; layer++) { // языки по всей высоте щели
+          const n = [9, 7, 5][layer];
+          for (let k = 0; k < n; k++) {
+            const q = (t * (1.3 + layer * 0.3) + k * 0.618) % 1, side = k % 2 ? 1 : -1;
+            ctx.globalAlpha = (1 - q * q) * (layer ? 0.9 : 0.75);
+            tongue(layer, x + side * q * (reach - 22) * [1, 0.65, 0.3][layer], g - 40 - (k % 4) * 80 - q * 60,
+              (46 - layer * 10) * grow, (150 - layer * 28 - q * 40) * grow, -side * 0.25 + Math.sin(t * 9 + k) * 0.18);
+          }
+          for (let k = 0; k < n; k++) { // стена пламени у пола
+            const cx = x + (k / (n - 1) * 2 - 1) * (reach - 14) * [1, 0.75, 0.45][layer];
+            ctx.globalAlpha = 0.85;
+            tongue(layer, cx, g + 10, (44 - layer * 8) * grow, (120 - layer * 26 + Math.sin(t * 11 + k * 2.1 + layer) * 26) * grow, Math.sin(t * 7 + k) * 0.22);
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; // раскалённое ядро у щели
+        for (let k = 0; k < 8; k++) {
+          const s = (34 + Math.sin(t * 17 + k * 1.9) * 7) * grow;
+          ctx.drawImage(cokePuffs[2], x - s / 2, g - 380 + k * 46 - s * 0.7, s, s * 1.8);
+        }
+        for (let k = 0; k < 12; k++) { const cw = (3 + Math.sin(t * 23 + k * 2.6) * 2) * grow; cokeRect(x - cw / 2 + Math.sin(t * 15 + k) * 2, g - 390 + k * 29, cw, 30, 'rgba(255,250,220,.6)'); }
+        ctx.restore();
+        for (let k = 0; k < 14; k++) { // искры и угольки
+          const q = (t * (0.7 + (k % 4) * 0.18) + k * 0.381) % 1;
+          ctx.globalAlpha = 1 - q;
+          cokeRect(x + Math.sin(k * 4.7) * (8 + q * reach) + Math.sin(t * 5 + k) * 6, g - 30 - (k * 67) % 300 - q * 150, k % 3 ? 2.5 : 4, k % 3 ? 4 : 4, k % 3 ? '#ffd45a' : '#ff6a14');
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // тёплый отсвет на соседних дверях, колоннах и полу
+      function drawCokeGlow(x, g, t, grow) {
+        const art = cokeArt(), flick = 0.9 + Math.sin(t * 19) * 0.06 + Math.sin(t * 31) * 0.04;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55 * grow * flick;
+        ctx.drawImage(art.glow.cv, x - 250, g - 500, 500, 620);
+        ctx.globalAlpha = 0.5 * grow * flick;
+        ctx.drawImage(art.glow.cv, x - 190, g - 45, 380, 100);
+        ctx.restore();
       }
 
       function drawCokeFront(groundY) { // огонь и ДСМ поверх героини
         if (!coke) return;
         const g = groundY;
         coke.fire.forEach((d, i) => {
-          if (d.t >= d.warn) drawCokeFlame(COKE_FIRST + i * COKE_STEP, g, coke.time + i * 0.37, Math.min(1, 0.4 + (d.t - d.warn) * 6));
+          if (d.t < d.warn) return;
+          const x = COKE_FIRST + i * COKE_STEP, grow = Math.min(1, 0.4 + (d.t - d.warn) * 6);
+          if (x < cameraX - 300 || x > cameraX + innerWidth * 3) return;
+          drawCokeGlow(x, g, coke.time + i, grow);
+          drawCokeFlame(x, g, coke.time + i * 0.37, grow);
         });
         // ограждение по краю рампы (перед героиней)
         const from = Math.floor(cameraX / 60) * 60 - 60, to = cameraX + innerWidth * 2.5;
@@ -461,7 +834,7 @@
         czDraw2(g, true);
       }
 
-      function drawCokeHud(cw, ch) {
+function drawCokeHud(cw, ch) {
         if (!coke) return;
         if (coke.hit > 0.9) cokeRect(0, 0, cw, ch, 'rgba(255,60,0,.25)');
         const msg = coke.dead ? (coke.dead.kind === 'crush' ? 'ДСМ задавила!' : '') : coke.fall && coke3On && coke.fall.t > FALL_DOWN + FALL_LIE3 ? 'Выбирайся: жми «Прыжок»' : coke.hit > 0.3 ? (coke.down ? (coke.downTime > 0.4 ? 'Укусили!' : '') : 'Горячо!') : '';

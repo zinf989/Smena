@@ -592,21 +592,35 @@
         [-18, 14].forEach(dx => cokeRect(LAD_X + dx, g - ROOF_H - 40, 5, floor - g + ROOF_H + 46, '#facc15'));
         for (let ly = floor - 6; ly > g - ROOF_H - 30; ly -= 22) cokeRect(LAD_X - 18, ly, 36, 4, '#a8adb2');
       }
-      function cokeFrontRail(g, from, to) { // ограждение края рампы с проходами к лестницам
+      function cokeFrontRail(g, from, to) { // двойное ограждение края рампы с проходами к лестницам
         const gaps = [[ST_X2 - 40, ST_X2 + 70], [LAD_X - 34, LAD_X + 34]];
-        for (let x = from; x < to; x += 60) if (!gaps.some(([a, b]) => x > a && x < b)) cokeRect(x, g - 26, 4, 32, '#eab308');
+        const run = (a, b) => {
+          cokeRect(a, g - 25, b - a, 3, 'rgba(0,0,0,.35)'); cokeRect(a, g - 28, b - a, 4, '#f2c218'); cokeRect(a, g - 28, b - a, 1, '#ffe98a');
+          cokeRect(a, g - 13, b - a, 3, '#d9a514'); cokeRect(a, g + 3, b - a, 3, '#a97f10');
+        };
+        for (let x = from; x < to; x += 60) if (!gaps.some(([a, b]) => x > a && x < b)) {
+          cokePoly('rgba(0,0,0,.25)', x, g + 6, x + 4, g + 6, x + 18, g + 1, x + 14, g + 1);
+          cokeRect(x + 3, g - 24, 3, 30, 'rgba(0,0,0,.35)'); cokeRect(x, g - 26, 4, 32, '#e3ae15'); cokeRect(x, g - 26, 1, 32, '#ffe98a');
+          cokeRect(x - 2, g + 4, 8, 3, '#3f3a33');
+        }
         let x = from;
-        gaps.forEach(([a, b]) => { if (a > x && a < to) cokeRect(x, g - 28, a - x, 4, '#facc15'); x = Math.max(x, b); });
-        if (to > x) cokeRect(x, g - 28, to - x, 4, '#facc15');
+        gaps.forEach(([a, b]) => { if (a >= to) return; if (a > x) run(x, a); x = Math.max(x, b); });
+        if (to > x) run(x, to);
       }
-      function cokeEndWall(g) { // торец печи в самом начале
+      function cokeEndWall(g) { // торец батареи в самом начале: открытый двор с эстакадами
         const x = COKE_FIRST - 65;
         if (cameraX - 20 > x) return;
-        cokeBox(x - 400, g - 440, 400, 440, '#7a4a35', '#8f5a42', '#4f2f22', 20);
-        for (let y = g - 420; y < g; y += 26) cokeRect(x - 400, y, 400, 3, '#5a3526');
+        const art = cokeArt(), left = cameraX - 20;
+        ctx.save(); ctx.beginPath(); ctx.rect(left, g - 900, x - left, 900); ctx.clip();
+        cokeRect(left, g - 440, x - left, 440, '#aaa397');
+        ctx.drawImage(art.sky.cv, left, g - 900, x - left, 900);
+        cokePut(art.far, x - 400, g - 520);
+        cokeRect(left, g - 40, x - left, 40, '#66615b');
+        ctx.restore();
+        cokePut(art.column, x - 20, g - 440); // торцевая колонна
       }
 
-      // --- ЗАВАЛ НА ДОРОГЕ сразу за стартовой лестницей: понизу не пройти, только по рампе ---
+// --- ЗАВАЛ НА ДОРОГЕ сразу за стартовой лестницей: понизу не пройти, только по рампе ---
       const DEBRIS_A = 1130, DEBRIS_B = 1430; // края завала
       let debrisToast = 0;
       function cokeDebrisStop() {
