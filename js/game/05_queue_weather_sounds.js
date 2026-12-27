@@ -436,7 +436,8 @@
         tree: 'sound/tree.mp3',
         coffee: 'sound/coffee.mp3',
         print: 'sound/print.mp3',
-        spray: 'sound/spray.mp3'
+        spray: 'sound/spray.mp3',
+        paper: 'sound/paper.mp3'
       };
       SFX_DATA.bank = 'sound/bank.mp3'; // звук уведомления Приват24 (privat-bank.mp3)
       const sfxBuffers = {};

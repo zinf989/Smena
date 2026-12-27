@@ -285,6 +285,8 @@
           '<img src="pictures/safety_card.png" alt="Анализ безопасности выполнения работ" style="width:100%;height:100%;object-fit:contain">' +
           hand('left', 1) + hand('right', -1) + '</div>';
         document.body.appendChild(view);
+        ensureAudio();
+        if (audioCtx && sfxBuffers.paper) { const src = audioCtx.createBufferSource(); src.buffer = sfxBuffers.paper; src.connect(audioCtx.destination); src.start(); } // шелест бумаги
         gameState.modalOpen = true;
         setTimeout(() => {
           view.remove(); gameState.modalOpen = false;
