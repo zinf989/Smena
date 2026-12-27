@@ -413,6 +413,133 @@
       }
 
       // --- ОТРИСОВКА ПЕРСОНАЖА (Иванна: work / civilian / towel) ---
+      // --- ГЕРОИНЯ (вид сбоку, «вариант А») ---
+      // Координаты взяты с эскиза: 5.2 точки эскиза = 1 точка игры, (1143, 582) — точка под ногами
+      const IV_INK = '#1a1d2b';
+      function ivShape(d, fill, width = 4) {
+        const p = new Path2D(d);
+        ctx.fillStyle = fill; ctx.fill(p);
+        if (width) { ctx.strokeStyle = IV_INK; ctx.lineWidth = width; ctx.stroke(p); }
+        return p;
+      }
+      function ivLine(d, color, width) {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(new Path2D(d));
+      }
+      function ivBegin(dy) {
+        ctx.save();
+        ctx.scale(1 / 5.2, 1 / 5.2); ctx.translate(-1143, -582 + dy * 5.2);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      }
+
+      // Волосы за спиной (рисуются до тела)
+      function ivHairBack() {
+        ivShape('M1100 168 C1068 180 1072 215 1076 230 C1058 248 1060 272 1070 290 C1054 318 1056 342 1074 364 C1084 346 1104 352 1112 336 C1132 322 1128 290 1122 275 L1140 170 Z', '#d29a62');
+        ivLine('M1086 200 C1072 225 1096 250 1080 275 C1066 300 1090 318 1075 340', '#f2cc8c', 5);
+        ivLine('M1108 215 C1094 245 1116 268 1100 295 C1090 312 1100 325 1096 338', '#a9713f', 4);
+      }
+
+      // Лицо, волосы спереди
+      function ivHead() {
+        ivShape('M1142 248 L1140 264 L1160 264 L1160 244 Z', '#eeb996', 0);
+        ivShape('M1112 165 L1192 165 C1198 176 1192 190 1196 196 L1203 207 L1193 212 C1196 220 1192 224 1194 228 C1190 242 1176 249 1160 247 C1135 244 1115 225 1112 200 Z', '#fad9c0');
+        ctx.fillStyle = 'rgba(240,128,128,0.45)';
+        ctx.beginPath(); ctx.ellipse(1165, 215, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6b3f22';
+        ctx.beginPath(); ctx.ellipse(1171, 192, 7, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(1171, 186, 4, 4);
+        ivLine('M1159 187 Q1170 178 1183 189', IV_INK, 4.5);
+        ivLine('M1176 227 Q1184 232 1192 226', '#b4534a', 5);
+        ctx.fillStyle = '#7c3a2a'; ctx.beginPath(); ctx.arc(1183, 214, 2.5, 0, Math.PI * 2); ctx.fill();
+        // Прядь у щеки и ухо
+        ivShape('M1094 170 C1084 200 1090 225 1108 245 C1096 265 1108 280 1122 285 C1112 300 1120 312 1134 314 C1146 295 1132 280 1140 262 C1150 240 1132 215 1134 190 L1150 170 Z', '#d29a62');
+        ivLine('M1108 180 C1098 205 1128 228 1120 252 C1112 270 1134 282 1128 300', '#f2cc8c', 5);
+        ivShape('M1122 196 C1136 194 1136 218 1122 218 C1108 218 1108 196 1122 196 Z', '#fad9c0', 2.5);
+        ivLine('M1124 201 Q1130 207 1122 212', '#e0a58c', 3);
+        ivLine('M1130 176 C1135 205 1140 228 1158 246', IV_INK, 3);
+      }
+
+      // Белая каска с эмблемой и ремешком
+      function ivHelmet() {
+        ivShape('M1076 158 C1076 112 1100 92 1140 92 C1184 92 1205 120 1205 160 Z', '#f8fafc');
+        ivShape('M1080 154 C1081 118 1097 101 1122 96 C1104 112 1097 132 1096 154 Z', '#d7dee8', 0);
+        ivLine('M1125 98 Q1158 96 1183 108', IV_INK, 2.5);
+        ivShape('M1073 159 Q1150 150 1223 163 L1221 173 Q1150 168 1074 173 Z', '#f1f5f9');
+        ivShape('M1120 160 L1150 160 L1150 175 L1120 175 Z', '#94a3b8', 2.5);
+        ctx.fillStyle = IV_INK; ctx.beginPath(); ctx.arc(1135, 168, 4, 0, Math.PI * 2); ctx.fill();
+        drawMetinvestEmblem(ctx, 1167, 130, 22);
+      }
+
+      // Всё тело в рабочей робе; wet — насколько промокла
+      function drawIvannaWork(swing, bob, c, wet) {
+        const shade = d => { if (wet >= 0.05) { ctx.fillStyle = 'rgba(8,20,45,' + 0.34 * wet + ')'; ctx.fill(new Path2D(d)); } };
+        ivBegin(c - bob); ivHairBack(); ctx.restore();
+
+        // Ноги: при приседе укорачиваются, стопы остаются на земле
+        const leg = (dx, back) => {
+          ctx.save();
+          ctx.translate(dx, 0); ctx.scale(1, (30 - c) / 30); ivBegin(0);
+          const pants = 'M1107 420 L1167 420 L1165 545 L1108 545 Z';
+          ivShape(pants, back ? '#3b3f48' : '#50545e');
+          ivShape('M1109 456 L1166 456 L1165 500 L1109 500 Z', '#22252e', 2);
+          ivLine('M1130 478 L1158 478 M1130 490 L1158 490', '#50545e', 3);
+          ivShape('M1108 522 L1165 522 L1165 536 L1108 536 Z', '#e2e8f0', 2);
+          shade(pants);
+          const boot = 'M1106 545 L1163 545 L1168 556 Q1186 560 1186 570 L1186 582 L1105 582 Z';
+          ivShape(boot, '#2a2d36');
+          ivShape('M1105 572 L1186 572 L1186 582 L1105 582 Z', '#101218', 0);
+          ivLine('M1148 553 L1160 558 M1153 563 L1165 567', '#8b909c', 4);
+          ctx.restore(); ctx.restore();
+        };
+        leg(-swing * 0.8, true);
+        leg(swing * 0.8 + 0.6, false);
+
+        ivBegin(c - bob);
+        const jacket = 'M1095 256 Q1138 240 1180 255 C1192 300 1190 330 1184 355 L1195 435 L1090 435 L1096 355 C1088 320 1090 290 1095 256 Z';
+        ivShape(jacket, '#62666f');
+        ivShape('M1097 262 L1114 257 L1114 350 L1098 350 Z M1097 376 L1114 376 L1103 425 L1092 425 Z', '#c8142f', 0);
+        ivShape('M1158 270 L1180 270 L1180 286 L1158 286 Z', '#f8fafc', 2);
+        ivLine('M1163 278 L1175 278', '#c8142f', 4);
+        ivShape('M1160 297 L1183 297 L1185 345 L1160 345 Z M1160 385 L1185 385 L1187 424 L1160 424 Z', '#777c86', 2.5);
+        ivShape('M1093 347 L1189 347 L1190 360 L1092 360 Z', '#e2e8f0', 2);
+        ivLine('M1094 374 L1188 374', '#4a4e57', 7);
+        ivShape('M1138 256 L1178 252 L1181 268 L1162 264 Z', '#c8142f', 2.5);
+        shade(jacket);
+        ivHead();
+
+        // Рука
+        ctx.save(); ctx.translate(1145, 280); ctx.rotate(-swing * 0.025); ctx.translate(-1145, -280);
+        const sleeve = 'M1126 272 Q1145 256 1164 272 L1162 398 L1128 398 Z';
+        ivShape(sleeve, '#62666f');
+        ivShape('M1129 280 L1139 272 L1139 342 L1128 342 Z M1129 366 L1139 366 L1137 380 L1129 380 Z', '#c8142f', 0);
+        ivShape('M1140 288 L1161 288 L1161 310 L1150 322 L1140 310 Z', '#c8142f', 2);
+        ivLine('M1145 300 L1157 300', '#ffffff', 4);
+        ivShape('M1127 345 L1163 345 L1162 360 L1128 360 Z', '#e2e8f0', 2);
+        ivShape('M1127 380 L1163 380 L1163 397 L1127 397 Z', '#4a4e57', 3);
+        ctx.fillStyle = IV_INK; ctx.beginPath(); ctx.arc(1154, 389, 3.5, 0, Math.PI * 2); ctx.fill();
+        ivShape('M1133 397 L1157 397 C1162 412 1157 428 1146 429 C1134 429 1130 414 1133 397 Z', '#fad9c0', 3);
+        ivLine('M1141 414 L1141 425 M1149 414 L1149 425', '#d9a184', 2.5);
+        shade(sleeve);
+        ctx.restore();
+
+        ivHelmet();
+        if (wet >= 0.05) {
+          const t = Date.now() * 0.001;
+          ctx.fillStyle = 'rgba(224,242,254,' + 0.75 * wet + ')';
+          for (let i = 0; i < 6; i++) {
+            const p = (t * 1.3 + i * 0.27) % 1;
+            ctx.fillRect([1085, 1200, 1105, 1175, 1130, 1095][i], 200 + i * 45 + p * 90, 8, 14);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Голова героини без каски для гражданской одежды и полотенца
+      function drawIvannaHead(c, bob) {
+        ivBegin(c - bob); ivHairBack(); ivHead();
+        ivShape('M1092 195 C1085 135 1110 118 1145 118 C1180 118 1197 140 1192 175 C1165 160 1140 165 1125 180 C1110 190 1100 195 1092 195 Z', '#d29a62');
+        ctx.restore();
+      }
+
       function drawCharacter(x, y, opts = {}) {
         if (reactionWalk) opts = { ...opts, walkPhase: reactionWalk };
         const {
@@ -446,12 +573,7 @@
           // Белая полоска внизу полотенца
           ctx.fillStyle = 'rgba(255,255,255,0.5)';
           ctx.fillRect(-13, -22 + c * 0.65 - bob, 26, 3);
-          // Рыжие волосы
-          ctx.fillStyle = '#c2410c';
-          ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-14, -74 + c - bob, 10, 22);
-          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + c - bob, 11, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + c - bob, 2.5, 2.5);
+          drawIvannaHead(c, bob);
           drawWet(playerWet, c, bob);
           ctx.restore();
           return;
@@ -477,13 +599,7 @@
           // Меховая опушка капюшона
           ctx.fillStyle = '#d6c3a5';
           ctx.fillRect(-15, -67 + c - bob, 30, 6);
-          // Рыжие волосы
-          ctx.fillStyle = '#c2410c';
-          ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-14, -74 + c - bob, 10, 22);
-          // Лицо
-          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + c - bob, 11, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + c - bob, 2.5, 2.5);
+          drawIvannaHead(c, bob);
           // Чёрная вязаная шапка с ушками/помпонами
           ctx.fillStyle = '#1e293b';
           ctx.beginPath(); ctx.arc(0, -82 + c - bob, 12, Math.PI, 0); ctx.fill();
@@ -499,8 +615,19 @@
           return;
         }
 
-        // Обычный режим / РАБОЧАЯ РОБА (стилизована под фото для Иванны)
-        const robe = isPlayer || opts.workRobe;
+        // РАБОЧАЯ РОБА героини
+        if (isPlayer && playerOutfit === 'work') {
+          drawIvannaWork(swing, bob, c, playerWet);
+          if (drinksCount > 0) {
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(8 - drinkingOffset * 4, -54 + c - bob - drinkingOffset * 20, 9, 12);
+            ctx.fillStyle = '#78350f'; ctx.fillRect(8 - drinkingOffset * 4, -50 + c - bob - drinkingOffset * 20, 9, 4);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // Обычный режим / РАБОЧАЯ РОБА остальных
+        const robe = opts.workRobe;
         ctx.fillStyle = pantsColor;
         ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
         ctx.fillRect(2 + swing * 0.4, -30 + c, 8, 26 - c);
@@ -539,11 +666,6 @@
           ctx.beginPath(); ctx.ellipse(-4, -73 + c - bob, 10, 13, -0.1, 0, Math.PI * 2); ctx.fill();
           ctx.fillRect(-13, -74 + c - bob, 8, 17);
         }
-        if (isPlayer) {
-          ctx.fillStyle = '#c2410c';
-          ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-14, -74 + c - bob, 10, 22);
-        }
         ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + c - bob, 11, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + c - bob, 2.5, 2.5);
         if (glasses) {
@@ -574,7 +696,7 @@
           ctx.fillStyle = folderColor; ctx.fillRect(10, -54 + c - bob, 11, 15);
           ctx.strokeStyle = '#334155'; ctx.lineWidth = 1; ctx.strokeRect(10, -54 + c - bob, 11, 15);
         }
-        drawWet(isPlayer ? playerWet : (raining() && isOutdoor(gameState.scene) && !smoking ? 0.8 : 0), c, bob);
+        drawWet((raining() && isOutdoor(gameState.scene) && !smoking ? 0.8 : 0), c, bob);
         ctx.restore();
       }
 

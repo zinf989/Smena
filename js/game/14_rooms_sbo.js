@@ -166,7 +166,7 @@
         if (scene === 'room_master') {
           drawReport(190, groundY - 220);
           drawBlueprint(620, groundY - 220);
-          if (seat) drawSitter(330, groundY, -1, { pantsColor: '#3f444c', longHair: '#c2410c', workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' });
+          if (seat) drawSitter(330, groundY, -1, { isPlayer: true });
           else drawChair(334, groundY, -1);
           drawDesk(290, groundY, true);
           if (mug.where === 'desk') drawSmallMug(256, groundY - 48, mug.fill, mug.steam);
