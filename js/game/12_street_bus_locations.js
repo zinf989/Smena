@@ -811,33 +811,258 @@
         if (nearbyId === 'vending_machine') drawNameTag(VENDING_MACHINE_X, groundY - 134, vendingQueue.length > 0 ? 'Очередь: ' + vendingQueue.length + ' чел.' : 'Кофеаппарат', true, vendingQueue.length > 0 ? '[E] Подождать' : '[E] Выбрать напиток');
       }
 
+      // --- ЗАВОДОУПРАВЛЕНИЕ: неподвижная графика коридоров ---
+      // Рисуется один раз на этаж (кусками, чтобы холст не был слишком широким для телефона).
+      const OFFICE_ART = { tile: 1100, top: 300, bottom: 180, scale: 2 };
+      const officeArtCache = {};
+
+      function officeWindow(x) {
+        cpBox(x - 50, -180, 100, 104, '#8b8a80', 2); cpBox(x - 46, -176, 92, 96, '#f1efe6');
+        const sky = ctx.createLinearGradient(0, -172, 0, -84);
+        sky.addColorStop(0, '#9cc4e0'); sky.addColorStop(1, '#e8eef0');
+        ctx.fillStyle = sky; ctx.fillRect(x - 41, -171, 82, 86);
+        // за окном: цеха и трубы комбината
+        cpBox(x - 41, -108, 34, 23, '#8d98a3'); cpBox(x - 9, -100, 26, 15, '#a1abb4'); cpBox(x + 15, -114, 26, 29, '#7f8a96');
+        for (let k = -36; k < 36; k += 10) cpBox(x + k, -96, 4, 4, '#cfd8de');
+        for (const [dx, top] of [[-28, -150], [22, -158]]) {
+          cpBox(x + dx, top, 7, -top - 100, '#8b929b'); cpBox(x + dx, top + 4, 7, 6, '#b4544a'); cpBox(x + dx, top + 16, 7, 6, '#b4544a');
+          for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(245,247,248,0.75)'; ctx.beginPath(); ctx.arc(x + dx + 5 + i * 7, top - 4 - i * 3, 5 + i * 1.5, 0, Math.PI * 2); ctx.fill(); }
+        }
+        cpBox(x - 2, -171, 4, 86, '#f1efe6'); cpBox(x - 41, -146, 82, 3, '#f1efe6');
+        cpLine([x - 34, -92, x - 10, -166], 'rgba(255,255,255,0.45)', 6);
+        cpBox(x - 54, -80, 108, 6, '#d9d5c6', 1); cpBox(x - 54, -74, 108, 3, 'rgba(0,0,0,0.22)');
+        // радиатор
+        for (let k = -36; k < 36; k += 9) { cpBox(x + k, -56, 7, 42, '#d5d6ca', 3); cpBox(x + k + 1, -53, 2, 36, '#eef0e6', 1); }
+        cpBox(x - 38, -49, 74, 3, '#b3b6a8'); cpBox(x - 38, -23, 74, 3, '#b3b6a8');
+      }
+
+      function officeBoard(x, title, color, photos) {
+        cpBox(x - 41, -176, 88, 88, 'rgba(0,0,0,0.2)', 3);
+        cpBox(x - 45, -180, 90, 88, '#7a5332', 3); cpBox(x - 41, -176, 82, 80, color);
+        cpText(title, x, -165, 8, '#f8f3e2', 78);
+        for (let i = 0; i < 6; i++) {
+          const px = x - 37 + (i % 3) * 26, py = -158 + Math.floor(i / 3) * 31;
+          cpBox(px, py, 22, 27, '#f4f1e6');
+          if (photos) { // портреты передовиков
+            cpBox(px + 3, py + 3, 16, 17, '#a9bccb');
+            ctx.fillStyle = '#6a5446'; ctx.beginPath(); ctx.arc(px + 11, py + 10, 4.5, 0, Math.PI * 2); ctx.fill();
+            cpBox(px + 5, py + 15, 12, 5, i % 2 ? '#4a5a70' : '#7a4a52', 2);
+            cpBox(px + 5, py + 22, 12, 1.5, '#8a8678');
+          } else {
+            for (let l = 5; l < 24; l += 4) cpBox(px + 3, py + l, 16 - (l * 3) % 7, 1.2, '#8a8f94');
+            ctx.fillStyle = '#b23b30'; ctx.beginPath(); ctx.arc(px + 11, py + 2, 1.7, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      function officePlant(x) {
+        cpBox(x - 18, -3, 36, 6, 'rgba(0,0,0,0.2)', 3);
+        ctx.fillStyle = '#9a5b3c'; ctx.beginPath(); ctx.moveTo(x - 13, -24); ctx.lineTo(x + 13, -24); ctx.lineTo(x + 9, 0); ctx.lineTo(x - 9, 0); ctx.fill();
+        cpBox(x - 15, -27, 30, 5, '#b06c48', 2);
+        for (let i = 0; i < 17; i++) {
+          ctx.fillStyle = ['#3f6b45', '#568256', '#6f9a66'][i % 3];
+          ctx.beginPath(); ctx.ellipse(x + Math.sin(i * 2.4) * 15, -34 - (i * 29) % 34, 9, 4.5, i * 0.9, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function officeDoor(d) {
+        const x = d.x, wood = d.isQuest ? '#8a5526' : '#7a4a28';
+        cpBox(x - 43, -124, 86, 124, '#d8d3c2', 2); cpBox(x - 40, -121, 80, 121, '#8f8a7a');
+        cpBox(x - 36, -118, 72, 118, wood);
+        for (let i = 0; i < 16; i++) cpLine([x - 33 + i * 4.4, -116, x - 33 + i * 4.4 + Math.sin(i * 7) * 2, -2], i % 3 ? 'rgba(40,20,8,0.18)' : 'rgba(255,210,160,0.14)');
+        for (const [y, h] of [[-110, 44], [-58, 46]]) {
+          cpBox(x - 27, y, 54, h, 'rgba(0,0,0,0.16)', 2);
+          cpLine([x - 27, y + h, x - 27, y, x + 27, y], 'rgba(30,14,4,0.6)', 1.5);
+          cpLine([x + 27, y, x + 27, y + h, x - 27, y + h], 'rgba(255,215,170,0.3)', 1.5);
+        }
+        cpBox(x - 36, -10, 72, 10, '#8b929b'); cpBox(x - 36, -10, 72, 2, '#d0d6dc');
+        for (const y of [-106, -62, -20]) cpBox(x - 38, y, 4, 10, '#b7a46a', 1);
+        cpBox(x + 17, -64, 9, 18, '#b99a4a', 2); cpBox(x + 9, -59, 15, 4, '#f0d27c', 2); // ручка и замок
+        cpBox(x + 20.5, -51, 2, 3, '#3a2a14');
+        cpBox(x - 44, -1, 88, 5, '#6d675a');
+      }
+
+      function officeBuildTile(is2F, x0) {
+        const A = OFFICE_ART, canvas = document.createElement('canvas');
+        canvas.width = A.tile * A.scale; canvas.height = (A.top + A.bottom) * A.scale;
+        const main = ctx, rnd = passRandom(is2F ? 9091 : 1913), W = OFFICE_WIDTH;
+        ctx = canvas.getContext('2d');
+        ctx.scale(A.scale, A.scale); ctx.translate(-x0, A.top);
+
+        // стены: окраска сверху, масляная панель снизу
+        const wall = ctx.createLinearGradient(0, -210, 0, -76);
+        wall.addColorStop(0, is2F ? '#cfd0c2' : '#d6d1bc'); wall.addColorStop(1, is2F ? '#e3e4d8' : '#e9e4d0');
+        ctx.fillStyle = wall; ctx.fillRect(0, -210, W, 134);
+        cpBox(0, -76, W, 76, is2F ? '#7b8f98' : '#7e9483');
+        for (let i = 0; i < 5200; i++) {
+          ctx.fillStyle = rnd() < 0.5 ? 'rgba(70,62,40,0.07)' : 'rgba(255,255,245,0.14)';
+          ctx.fillRect(rnd() * W, -rnd() * 208, 1 + rnd() * 2.5, 1 + rnd() * 1.5);
+        }
+        cpBox(0, -79, W, 4, '#53675c'); cpLine([0, -79, W, -79], '#c3cdbb');
+        cpBox(0, -8, W, 8, '#4e4a40'); cpLine([0, -8, W, -8], '#8d8674');
+
+        // перекрытие и подвесной потолок
+        cpBox(0, -A.top, W, A.top - 232, is2F ? '#aeb4b4' : '#b9b5a4'); // этаж выше / чердак
+        cpBox(0, -232, W, 12, '#77756c'); cpBox(0, -232, W, 2, '#a4a196');
+        cpBox(0, -220, W, 10, '#e8e7df');
+        for (let x = 0; x < W; x += 55) cpBox(x, -220, 1, 10, '#b4b3aa');
+        cpBox(0, -210, W, 3, '#9b988a');
+        const ceilShade = ctx.createLinearGradient(0, -207, 0, -182);
+        ceilShade.addColorStop(0, 'rgba(50,44,28,0.28)'); ceilShade.addColorStop(1, 'rgba(50,44,28,0)');
+        ctx.fillStyle = ceilShade; ctx.fillRect(0, -207, W, 25);
+
+        // пол: паркет на 1 этаже, линолеум с дорожкой на 2-м
+        for (let y = 0, row = 0, h = 10; y < A.bottom; y += h, h += 4, row++) {
+          const step = 58 + row * 10;
+          for (let x = -(row % 3) * step / 3, i = 0; x < W; x += step, i++) {
+            cpBox(x, y, step, h, is2F ? ['#7d8486', '#868c8c'][(i + row) % 2] : ['#9a6f45', '#8c6340', '#a3794d'][(i * 2 + row) % 3]);
+            cpBox(x, y, 1, h, 'rgba(45,28,14,0.4)');
+            cpBox(x + rnd() * step * 0.6, y + rnd() * (h - 1), 6 + rnd() * 20, 1, rnd() < 0.5 ? 'rgba(40,25,10,0.2)' : 'rgba(255,235,200,0.18)');
+          }
+          cpBox(0, y, W, 1, 'rgba(45,28,14,0.35)');
+        }
+        cpBox(0, 16, W, 34, is2F ? '#4f6b5c' : '#8d3b34'); // ковровая дорожка
+        cpBox(0, 19, W, 2, '#d3b86a'); cpBox(0, 45, W, 2, '#d3b86a');
+        const floorShade = ctx.createLinearGradient(0, 0, 0, 16);
+        floorShade.addColorStop(0, 'rgba(0,0,0,0.35)'); floorShade.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = floorShade; ctx.fillRect(0, 0, W, 16);
+
+        // окна, стенды и обстановка между дверями
+        const windows = is2F ? [225, 700, 1650] : [330, 770, 1650];
+        for (const x of windows) {
+          officeWindow(x);
+          ctx.fillStyle = 'rgba(255,246,205,0.16)';
+          ctx.beginPath(); ctx.moveTo(x - 42, 0); ctx.lineTo(x + 42, 0); ctx.lineTo(x + 92, 62); ctx.lineTo(x + 2, 62); ctx.fill();
+        }
+        if (is2F) {
+          officeBoard(460, 'ОХРАНА ТРУДА', '#3f6650', false);
+          officeBoard(1430, 'ДОСКА ПОЧЁТА', '#8e2f2a', true);
+          officePlant(1870); officePlant(887);
+        } else {
+          officeBoard(550, 'ДОСКА ПОЧЁТА', '#8e2f2a', true);
+          officeBoard(990, 'ОБЪЯВЛЕНИЯ', '#355a75', false);
+          officePlant(476 + 74);
+          cpBox(1442, -94, 40, 50, '#b23b30', 2); cpBox(1446, -90, 32, 42, '#c9493c'); cpText('ПК-1', 1462, -74, 9, '#fff'); cpBox(1470, -66, 4, 10, '#e8e4d8'); // пожарный кран
+        }
+        // план эвакуации и часы
+        const plan = is2F ? 2095 : 122;
+        cpBox(plan - 30, -152, 60, 46, '#2f7a4f', 2); cpBox(plan - 27, -149, 54, 40, '#f2f4ec');
+        cpText('ПЛАН ЭВАКУАЦИИ', plan, -141, 5, '#1f4a32', 50);
+        cpLine([plan - 22, -134, plan + 22, -134, plan + 22, -115, plan - 22, -115, plan - 22, -134], '#59625c');
+        for (const k of [-8, 8]) cpLine([plan + k, -134, plan + k, -124], '#59625c');
+        cpLine([plan - 14, -120, plan + 16, -120, plan + 16, -126], '#2f9e5a', 2); cpBox(plan - 17, -123, 5, 5, '#c0392b');
+        if (!is2F) {
+          ctx.fillStyle = '#f5f3ea'; ctx.strokeStyle = '#4a4438'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1872, -178, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          cpLine([1872, -187, 1872, -178, 1879, -175], '#2b2b2b', 1.5);
+        }
+
+        // двери
+        for (const d of (is2F ? OFFICE_2F_DOORS : OFFICE_1F_DOORS)) officeDoor(d);
+
+        // главный вход: двустворчатая остеклённая дверь
+        if (!is2F) {
+          const x = W / 2;
+          cpBox(x - 56, -132, 112, 132, '#cfcabb', 2); cpBox(x - 48, -126, 96, 126, '#4f3522');
+          for (const k of [-44, 3]) {
+            const glass = ctx.createLinearGradient(x + k, -118, x + k + 41, -30);
+            glass.addColorStop(0, '#bfdcea'); glass.addColorStop(1, '#7fa8bf');
+            ctx.fillStyle = glass; ctx.fillRect(x + k, -119, 41, 86);
+            cpLine([x + k + 6, -40, x + k + 30, -112], 'rgba(255,255,255,0.45)', 5);
+            cpBox(x + k + 4, -26, 33, 18, 'rgba(0,0,0,0.2)', 2);
+          }
+          cpBox(x - 1, -124, 2, 124, '#2e1f14');
+          for (const k of [-12, 7]) cpBox(x + k, -76, 5, 32, cpSteel(x + k, 5), 2);
+          cpBox(x - 26, -149, 52, 14, '#1f7a46', 2); cpText('ВЫХОД', x, -139, 9, '#f2fbf4');
+        }
+
+        // потолочные светильники
+        for (let x = 110; x < W; x += 220) {
+          const glow = ctx.createRadialGradient(x, -208, 4, x, -190, 120);
+          glow.addColorStop(0, 'rgba(255,250,222,0.42)'); glow.addColorStop(1, 'rgba(255,250,222,0)');
+          ctx.fillStyle = glow; ctx.fillRect(x - 120, -207, 240, 140);
+          cpBox(x - 34, -213, 68, 8, '#8f918a', 2); cpBox(x - 31, -209, 62, 4, '#fffdf0', 2);
+        }
+        for (const [x, dir] of [[0, 1], [W, -1]]) {
+          const corner = ctx.createLinearGradient(x, 0, x + dir * 60, 0);
+          corner.addColorStop(0, 'rgba(0,0,0,0.3)'); corner.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = corner; ctx.fillRect(Math.min(x, x + dir * 60), -207, 60, 207);
+        }
+        ctx = main;
+        return canvas;
+      }
+
+      function drawOfficeBackground(groundY, is2F) {
+        const A = OFFICE_ART, key = (is2F ? 2 : 1) + (document.fonts ? document.fonts.status : '');
+        if (!officeArtCache[key]) officeArtCache[key] = [0, 1].map(i => officeBuildTile(is2F, i * A.tile));
+        ctx.fillStyle = '#8f8c80'; ctx.fillRect(-900, -900, OFFICE_WIDTH + 1800, groundY + 900);
+        ctx.fillStyle = '#4a4238'; ctx.fillRect(-900, groundY, OFFICE_WIDTH + 1800, 700);
+        officeArtCache[key].forEach((tile, i) => ctx.drawImage(tile, i * A.tile, groundY - A.top, A.tile, A.top + A.bottom));
+      }
+
+      // Лестничный пролёт: снизу видна площадка 2 этажа, сверху — спуск в проём пола
+      function drawOfficeStair(x, g, isUp, isNear) {
+        ctx.save(); ctx.translate(x, g);
+        cpBox(-60, -210, 120, 210, '#d9d4c2');
+        const inner = ctx.createLinearGradient(0, -207, 0, 0);
+        inner.addColorStop(0, isUp ? '#c9c8b8' : '#8d9288'); inner.addColorStop(1, isUp ? '#6f7368' : '#3f433d');
+        cpBox(-54, -207, 108, 207, inner);
+        const rail = (x1, y1, x2, y2) => { cpLine([x1, y1, x2, y2], '#3d2a1a', 6); cpLine([x1, y1 - 1.5, x2, y2 - 1.5], '#b58457', 2); };
+        if (isUp) {
+          // площадка второго этажа
+          cpBox(-24, -206, 34, 28, '#7a4a28'); cpBox(-20, -202, 26, 24, '#8c5a34');
+          cpBox(20, -202, 26, 18, '#a9cde0'); cpBox(32, -202, 2, 18, '#f1efe6');
+          for (let k = -50; k <= 50; k += 10) cpBox(k, -192, 2, 14, '#44484c');
+          rail(-54, -192, 54, -192);
+          cpBox(-54, -178, 108, 8, '#e4e0d0'); cpBox(-54, -170, 108, 4, 'rgba(0,0,0,0.3)');
+          // марш вверх
+          for (let i = 0; i < 9; i++) {
+            const sx = -54 + i * 12, top = -(i + 1) * 15;
+            cpBox(sx, top, 108 - i * 12, 15, i % 2 ? '#a9a595' : '#b5b1a1');
+            cpBox(sx, top, 108 - i * 12, 3, '#e2ded0'); cpBox(sx, top + 3, 108 - i * 12, 2, 'rgba(0,0,0,0.25)');
+          }
+          for (let i = 0; i < 8; i++) cpBox(-49 + i * 12, -(i + 1) * 15 - 30, 2.5, 30, '#44484c');
+          rail(-54, -40, 46, -165);
+        } else {
+          officeWindow(0);
+          cpBox(-54, -76, 108, 76, '#5d665f');
+          // проём в полу и ступени вниз
+          cpBox(-54, -2, 108, 36, '#23261f');
+          for (let i = 0; i < 5; i++) {
+            cpBox(-54 + i * 14, i * 7, 108 - i * 14, 7, ['#aaa696', '#94907f', '#7c7969', '#625f52', '#48463c'][i]);
+            cpBox(-54 + i * 14, i * 7, 108 - i * 14, 1.5, 'rgba(255,255,240,0.45)');
+          }
+          for (let k = -52; k <= 52; k += 13) cpBox(k, -46, 3, 46, '#44484c');
+          rail(-56, -46, 56, -46);
+          cpBox(-60, 34, 120, 4, '#c9b27a');
+        }
+        if (isNear) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(-54, -135, 108, 135); }
+        cpBox(-52, -166, 104, 23, '#245a7d', 5);
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.5; ctx.strokeRect(-49, -163, 98, 17);
+        cpText(isUp ? '▲ 2 ЭТАЖ' : '▼ 1 ЭТАЖ', 0, -151, 10, '#fff');
+        ctx.restore();
+      }
+
       function drawOffice(groundY) {
         const is2F = gameState.scene === 'office_2f', timeSec = Date.now() * 0.001;
-        ctx.fillStyle = is2F ? '#2f3d52' : '#334155'; ctx.fillRect(0, 0, OFFICE_WIDTH, groundY);
-        ctx.fillStyle = is2F ? '#1e293b' : '#263244'; ctx.fillRect(0, 0, OFFICE_WIDTH, groundY - 210);
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY - 12, OFFICE_WIDTH, 12);
-        const floorGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 180);
-        floorGrad.addColorStop(0, '#475569'); floorGrad.addColorStop(1, '#1e293b');
-        ctx.fillStyle = floorGrad; ctx.fillRect(0, groundY, OFFICE_WIDTH, 180);
+        drawOfficeBackground(groundY, is2F);
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
         const doors = is2F ? OFFICE_2F_DOORS : OFFICE_1F_DOORS;
         for (const d of doors) {
           const isNear = nearbyId === d.id, isQuest = Boolean(d.isQuest && (gameState.questStage === 3 || paperStep === 1));
-          ctx.fillStyle = d.isQuest ? '#5a3210' : '#4a2c14'; ctx.fillRect(d.x - 36, groundY - 118, 72, 118);
-          ctx.strokeStyle = isNear ? '#fbbf24' : (isQuest ? '#f59e0b' : '#7c4a21'); ctx.lineWidth = isNear ? 4 : 2.5;
-          ctx.strokeRect(d.x - 36, groundY - 118, 72, 118);
-          ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(d.x + 22, groundY - 56, 3.5, 0, Math.PI * 2); ctx.fill();
+          if (isNear || isQuest) {
+            ctx.strokeStyle = isNear ? '#fbbf24' : '#f59e0b'; ctx.lineWidth = isNear ? 4 : 2.5;
+            ctx.strokeRect(d.x - 36, groundY - 118, 72, 118);
+          }
           drawDoorPlate(d.x, groundY - 126, d.num, d.shortName, isQuest || isNear);
           // сотрудница бухгалтерии вышла к двери и ждёт документы
           if (d.isQuest && paperStep === 1) drawCharacter(d.x + 66, groundY - 4, { jacketColor: '#0f766e', accentColor: '#f1f5f9', pantsColor: '#1f2937', helmetColor: null, longHair: '#6b3f1d', isOffice: true, facing: -1 });
           if (isNear) drawNameTag(d.x, groundY - 166, d.fullName, true, '[E] Постучать / Открыть');
         }
         if (!is2F) {
-          ctx.fillStyle = '#0f172a'; ctx.fillRect(OFFICE_WIDTH / 2 - 48, groundY - 126, 96, 126);
-          ctx.strokeStyle = nearbyId === 'to_yard_from_office' ? '#fbbf24' : '#38bdf8';
-          ctx.lineWidth = nearbyId === 'to_yard_from_office' ? 4 : 2.5;
-          ctx.strokeRect(OFFICE_WIDTH / 2 - 48, groundY - 126, 96, 126);
+          if (nearbyId === 'to_yard_from_office') {
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(OFFICE_WIDTH / 2 - 48, groundY - 126, 96, 126);
+          }
           drawTreeSign(TREE_X + 110, groundY - 128);
           drawTreeBase(TREE_X, groundY);
           sceneProps.set('office:tree', { scene: 'office', x: TREE_X, half: 40, wood: true, tree: true });
@@ -847,10 +1072,10 @@
             if (!tree.fallAt && treeInReach()) drawNameTag(TREE_X, groundY - 210, 'Ёлка', true, weapon === 'grinder' ? '[E] Пилить ёлку' : '[E] Ударить по ёлке');
           }
           if (nearbyId === 'to_yard_from_office') drawNameTag(OFFICE_WIDTH / 2, groundY - 148, 'Выход на территорию', true, '[E] Выйти');
-          drawStaircase(OFFICE_WIDTH - 120, groundY, true, nearbyId === 'to_office_2f');
+          drawOfficeStair(OFFICE_WIDTH - 120, groundY, true, nearbyId === 'to_office_2f');
           if (nearbyId === 'to_office_2f') drawNameTag(OFFICE_WIDTH - 120, groundY - 180, 'Лестница на 2 этаж', true, '[E] Подняться');
         } else {
-          drawStaircase(OFFICE_WIDTH / 2, groundY, false, nearbyId === 'to_office_1f');
+          drawOfficeStair(OFFICE_WIDTH / 2, groundY, false, nearbyId === 'to_office_1f');
           if (nearbyId === 'to_office_1f') drawNameTag(OFFICE_WIDTH / 2, groundY - 180, 'Лестница на 1 этаж', true, '[E] Спуститься');
         }
         if (!is2F) drawCopyStation(groundY);

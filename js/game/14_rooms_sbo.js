@@ -561,13 +561,37 @@
         box(0, 240, w, 240, '#ddd8c4'); box(0, 82, w, 82, '#7f9486'); box(0, 84, w, 3, '#52665a'); // панель масляной краской
         box(0, 0, w, 180, '#6b5a45');
         for (let x = 0; x < w; x += 70) box(x, 0, 2, 180, '#57493a');
-        [250, 610].forEach(x => { box(x, 238, 110, 7, '#f8fafc'); box(x, 231, 110, 2, '#fef9c3'); }); // лампы
+        // фактура стены и паркета, потолок, светильники
+        for (let i = 0; i < 520; i++) box((i * 137.5) % w, 4 + (i * 71.3) % 232, 1 + i % 3, 1, i % 2 ? 'rgba(70,60,40,0.14)' : 'rgba(255,255,250,0.35)');
+        for (let y = 0, row = 0, h = 10; y < 180; y += h, h += 4, row++) {
+          const step = 60 + row * 10;
+          box(0, -y, w, 1, 'rgba(40,24,10,0.45)');
+          for (let x = (row % 3) * step / 3, i = 0; x < w; x += step, i++) {
+            box(x, -y, 1, h, 'rgba(40,24,10,0.45)');
+            box(x + 9, -y - 3 - (i % 3) * 2, 18 + (i * 7) % 20, 1, i % 2 ? 'rgba(255,230,190,0.2)' : 'rgba(40,24,10,0.25)');
+          }
+        }
+        box(0, 8, w, 8, '#4e4a40'); box(0, 240, w, 7, '#9b988a'); box(0, 254, w, 14, '#e8e7df'); box(0, 233, w, 9, 'rgba(50,44,28,0.16)');
+        [250, 610].forEach(x => {
+          const glow = ctx.createRadialGradient(x + 55, g - 236, 4, x + 55, g - 200, 150);
+          glow.addColorStop(0, 'rgba(255,250,222,0.45)'); glow.addColorStop(1, 'rgba(255,250,222,0)');
+          ctx.fillStyle = glow; ctx.fillRect(x - 100, g - 240, 310, 160);
+          box(x - 3, 241, 116, 9, '#8f918a'); box(x, 236, 110, 4, '#fffdf0');
+        });
+        // тени под мебелью
+        [[281, 190], [650, 140], [728, 60], [835, 112], [918, 50], [555, 44]].forEach(([x, sw]) => {
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, g + 2, sw / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
+        });
 
         const n = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const atExit = n && n.id === 'exit_room';
         box(ROOM_EXIT_X - 38, 122, 76, 122, '#5a3210');
         ctx.strokeStyle = atExit ? '#fbbf24' : '#451a03'; ctx.lineWidth = atExit ? 4 : 3; ctx.strokeRect(ROOM_EXIT_X - 38, g - 122, 76, 122);
         box(ROOM_EXIT_X + 22, 64, 7, 4, '#d6d3d1');
+        // филёнки, наличник, петли
+        ctx.strokeStyle = '#d8d3c2'; ctx.lineWidth = 3; ctx.strokeRect(ROOM_EXIT_X - 42, g - 126, 84, 126);
+        [[112, 48], [56, 46]].forEach(([y, h]) => { box(ROOM_EXIT_X - 28, y, 56, h, 'rgba(0,0,0,0.2)'); box(ROOM_EXIT_X - 28, y - h, 56, 1.5, 'rgba(255,215,170,0.35)'); });
+        [108, 66, 24].forEach(y => box(ROOM_EXIT_X - 40, y, 4, 10, '#b7a46a'));
         box(ROOM_EXIT_X - 32, 158, 64, 22, '#15803d'); text('ВЫХОД →', ROOM_EXIT_X, 143, 10, '#fff'); // эвакуационный знак
 
         // пожарный уголок
@@ -585,6 +609,10 @@
         ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(501, g - 196); ctx.lineTo(523, g - 160); ctx.lineTo(479, g - 160); ctx.fill(); text('!', 501, 165, 20, '#111827');
         poster(551, 218, 'СТАНКИ', 'СИЗ и ограждения', '#b91c1c');
         ctx.strokeStyle = '#334155'; ctx.lineWidth = 6; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.arc(584, g - 176, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+
+        // блики на плакатах и рамке стенда
+        [385, 468, 551].forEach(x => { cpLine([x + 6, g - 150, x + 30, g - 214], 'rgba(255,255,255,0.28)', 7); cpScrews(x, g - 218, 66, 76); });
+        cpScrews(195, g - 222, 172, 122);
 
         // часы и аптечка
         ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(665, g - 205, 15, 0, 7); ctx.fill(); ctx.stroke();
@@ -617,6 +645,12 @@
         // вешалка со спецовкой и цветок
         box(905, 150, 46, 4, '#4a2f1a'); box(912, 146, 30, 58, '#1e3a8a'); box(912, 120, 30, 5, '#d1d5db'); box(918, 160, 18, 11, '#f8fafc');
         box(925, 24, 26, 24, '#9a3412'); [[-10, 46], [0, 56], [10, 42]].forEach(([dx, h]) => box(935 + dx, h, 6, h - 24, '#3f7d3a'));
+
+        // блики и объём мебели
+        box(585, 48, 130, 1.5, '#d3a46c'); box(585, 41, 130, 2, 'rgba(0,0,0,0.3)');
+        box(785, 182, 104, 5, '#a9855c'); box(877, 172, 8, 172, 'rgba(0,0,0,0.22)');
+        cpLine([797, g - 90, 822, g - 168], 'rgba(220,240,245,0.22)', 8);
+        box(195, 100, 172, 4, 'rgba(0,0,0,0.25)');
 
         inspectorGrace = Math.max(inspectorGrace, 5); // инспектор не перебивает инструктаж
         if (gameState.isSitting) gameState.facing = 1;
