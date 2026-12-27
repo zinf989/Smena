@@ -661,16 +661,169 @@
         if (atExit) drawNameTag(ROOM_EXIT_X, g - 168, '◂ В коридор', true, '[E] Выйти');
       }
 
+      // --- ОТДЕЛКА СБО: общая графика (только рисунок, без механики) ---
+      const SBO_CEIL = 224; // высота потолка над полом
+
+      // белая плитка на стене, швы, цоколь, следы эксплуатации, потолок и светильники
+      function sboShell(g, w, lamps, band) {
+        const top = g - SBO_CEIL, TW = 26, TH = 22;
+        ctx.fillStyle = '#f4f7f8'; ctx.fillRect(0, top, w, SBO_CEIL);
+        // разный оттенок плиток (постоянный, не мерцает)
+        for (let r = 0; r * TH < SBO_CEIL; r++) for (let c = 0; c * TW < w; c++) {
+          const h = (c * 37 + r * 91) % 23, x = c * TW, y = g - (r + 1) * TH;
+          if (h < 3) { ctx.fillStyle = h === 0 ? '#e7ecee' : '#edf2f4'; ctx.fillRect(x, y, Math.min(TW, w - x), TH); }
+          ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x + 2, y + 2, 7, 1.5); // блик глазури
+        }
+        // цветной бордюр
+        if (band) {
+          ctx.fillStyle = band; ctx.fillRect(0, g - TH * 3, w, TH);
+          ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(0, g - TH * 3 + 2, w, 2);
+        }
+        // швы
+        ctx.strokeStyle = '#b9c4ca'; ctx.lineWidth = 1; ctx.beginPath();
+        for (let x = 0; x <= w; x += TW) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, g); }
+        for (let y = g - TH; y > top; y -= TH) { ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); }
+        ctx.stroke();
+        // сколы, трещинки и потемневшие швы
+        for (let x = 90, i = 0; x < w - 40; x += 173, i++) {
+          const cx = Math.floor(x / TW) * TW, cy = g - TH * (2 + (i * 5) % 6);
+          if (i % 3 === 0) {
+            ctx.fillStyle = '#a8a29e'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 6, cy); ctx.lineTo(cx, cy + 5); ctx.fill();
+          } else if (i % 3 === 1) {
+            ctx.strokeStyle = 'rgba(100,116,139,0.45)'; ctx.beginPath();
+            ctx.moveTo(cx + 4, cy + 2); ctx.lineTo(cx + 11, cy + 9); ctx.lineTo(cx + 13, cy + 19); ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(120,113,108,0.35)'; ctx.fillRect(cx, cy, TW, 1.5);
+          }
+        }
+        // углы помещения
+        [[0, 1], [w, -1]].forEach(([x, d]) => {
+          const sh = ctx.createLinearGradient(x, 0, x + d * 30, 0);
+          sh.addColorStop(0, 'rgba(51,65,85,0.3)'); sh.addColorStop(1, 'rgba(51,65,85,0)');
+          ctx.fillStyle = sh; ctx.fillRect(Math.min(x, x + d * 30), top, 30, SBO_CEIL);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - (d < 0 ? 3 : 0), top, 3, SBO_CEIL);
+        });
+        // цоколь и налёт у пола
+        const dirt = ctx.createLinearGradient(0, g - 24, 0, g);
+        dirt.addColorStop(0, 'rgba(120,113,108,0)'); dirt.addColorStop(1, 'rgba(120,113,108,0.22)');
+        ctx.fillStyle = dirt; ctx.fillRect(0, g - 24, w, 24);
+        ctx.fillStyle = '#8b9aa5'; ctx.fillRect(0, g - 7, w, 7);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, g - 7, w, 1.5);
+        // потолок
+        if (top > 0) {
+          ctx.fillStyle = '#c9d1d6'; ctx.fillRect(0, 0, w, top);
+          ctx.fillStyle = '#e8ecee'; ctx.fillRect(0, top - 9, w, 9);
+        }
+        ctx.fillStyle = '#8b98a3'; ctx.fillRect(0, top, w, 2);
+        // мягкий свет и влагозащищённые светильники
+        lamps.forEach(x => {
+          const glow = ctx.createRadialGradient(x, top, 4, x, top, 190);
+          glow.addColorStop(0, 'rgba(255,250,225,0.5)'); glow.addColorStop(1, 'rgba(255,250,225,0)');
+          ctx.fillStyle = glow; ctx.fillRect(x - 190, top, 380, 190);
+          ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.roundRect(x - 30, top - 2, 60, 7, 2); ctx.fill();
+          ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.roundRect(x - 26, top + 4, 52, 8, 4); ctx.fill();
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.beginPath(); for (let k = -16; k <= 16; k += 16) { ctx.moveTo(x + k, top + 4); ctx.lineTo(x + k, top + 12); } ctx.stroke();
+        });
+      }
+
+      // светлая противоскользящая плитка пола
+      function sboFloor(g, w) {
+        const grad = ctx.createLinearGradient(0, g, 0, g + 180);
+        grad.addColorStop(0, '#d8ddd9'); grad.addColorStop(1, '#9ea8a6');
+        ctx.fillStyle = grad; ctx.fillRect(0, g, w, 180);
+        ctx.strokeStyle = '#87928f'; ctx.lineWidth = 1; ctx.beginPath();
+        const rows = [0, 11, 25, 43, 66, 95, 132, 180];
+        rows.forEach(y => { ctx.moveTo(0, g + y + 0.5); ctx.lineTo(w, g + y + 0.5); });
+        for (let x = 0; x <= w; x += 34) { ctx.moveTo(x, g); ctx.lineTo(Math.max(0, Math.min(w, x + (x - w / 2) * 0.1)), g + 180); }
+        ctx.stroke();
+        // насечки против скольжения
+        ctx.fillStyle = 'rgba(71,85,105,0.28)';
+        for (let r = 0; r < 5; r++) for (let x = 8 + (r % 2) * 9; x < w - 3; x += 17) ctx.fillRect(x, g + [5, 18, 34, 54, 80][r], 2, 1.5);
+        ctx.fillStyle = 'rgba(30,41,59,0.3)'; ctx.fillRect(0, g, w, 3);
+      }
+
+      // влажные пятна с бликами
+      function sboWet(x, y, rx) {
+        ctx.fillStyle = 'rgba(125,180,210,0.24)'; ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x - rx * 0.5, y - 2, rx * 0.45, 1.5); ctx.fillRect(x + rx * 0.15, y + 2, rx * 0.25, 1);
+      }
+
+      // сливной трап
+      function sboDrain(x, y) {
+        ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.roundRect(x - 14, y - 4, 28, 9, 2); ctx.fill();
+        ctx.fillStyle = '#334155'; for (let k = -10; k <= 8; k += 4.5) ctx.fillRect(x + k, y - 2, 2, 5);
+      }
+
+      // металлическая труба с бликом
+      function sboPipe(x1, y1, x2, y2, color) {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(51,65,85,0.18)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x1 + 4, y1 + 3); ctx.lineTo(x2 + 4, y2 + 3); ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
+        const dx = y1 === y2 ? 0 : -1, dy = y1 === y2 ? -1 : 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x1 + dx, y1 + dy); ctx.lineTo(x2 + dx, y2 + dy); ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+
+      // муфта и вентиль
+      function sboJoint(x, y, upright) {
+        ctx.fillStyle = '#64748b';
+        if (upright) ctx.fillRect(x - 4.5, y - 3, 9, 6); else ctx.fillRect(x - 3, y - 4.5, 6, 9);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x - 1, y - (upright ? 2 : 3.5), 2, upright ? 2 : 3);
+      }
+      function sboValve(x, y, color) {
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
+
+      // белая перегородка: толщина, кромка, ножки, тень
+      function sboPartition(x, g) {
+        ctx.fillStyle = 'rgba(51,65,85,0.16)'; ctx.fillRect(x + 12, g - 138, 10, 131);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x - 2, g - 14, 3, 14); ctx.fillRect(x + 7, g - 14, 3, 14);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 4, g - 2, 7, 2); ctx.fillRect(x + 5, g - 2, 7, 2);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(x - 4, g - 146, 12, 134);
+        ctx.fillStyle = '#cbd5da'; ctx.fillRect(x + 8, g - 143, 5, 131); // боковая грань
+        ctx.strokeStyle = '#7b8b97'; ctx.lineWidth = 1.2; ctx.strokeRect(x - 4, g - 146, 12, 134); ctx.strokeRect(x + 8, g - 143, 5, 131);
+        ctx.fillStyle = '#fff'; ctx.fillRect(x - 2, g - 143, 2, 128);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 5, g - 149, 19, 4); // верхний профиль
+        ctx.fillStyle = 'rgba(120,113,108,0.25)'; ctx.fillRect(x - 3, g - 22, 10, 9);
+      }
+
+      // деревянная лавка на металлических ножках (x — центр, w — длина)
+      function sboBench(x, g, w) {
+        const l = x - w / 2;
+        ctx.fillStyle = 'rgba(15,23,42,0.2)'; ctx.beginPath(); ctx.ellipse(x, g + 3, w / 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+        [l + 9, l + w - 14].forEach(px => {
+          ctx.fillStyle = '#334155'; ctx.fillRect(px, g - 18, 5, 18); ctx.fillRect(px - 3, g - 2, 11, 2);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(px + 1, g - 18, 1, 16);
+        });
+        ctx.fillStyle = '#334155'; ctx.fillRect(l + 12, g - 9, w - 24, 3);
+        ctx.fillStyle = '#b7791f'; ctx.fillRect(l, g - 26, w, 4);
+        ctx.fillStyle = '#92561a'; ctx.fillRect(l, g - 21, w, 4);
+        ctx.fillStyle = '#e0ac5c'; ctx.fillRect(l, g - 26, w, 1);
+        ctx.fillStyle = 'rgba(69,26,3,0.5)';
+        for (let k = 8; k < w - 14; k += 23) { ctx.fillRect(l + k, g - 24, 11, 1); ctx.fillRect(l + k + 7, g - 19, 9, 1); }
+        ctx.fillStyle = '#1e293b'; [l + 11, l + w - 12].forEach(px => { ctx.fillRect(px, g - 25, 2, 2); ctx.fillRect(px, g - 20, 2, 2); });
+      }
+
+      // дверное полотно с коробкой, филёнками и ручкой
+      function sboDoor(x, g, w, h, color) {
+        ctx.fillStyle = 'rgba(51,65,85,0.18)'; ctx.fillRect(x + w / 2, g - h, 9, h);
+        ctx.fillStyle = '#d5dde2'; ctx.fillRect(x - w / 2 - 5, g - h - 5, w + 10, h + 5);
+        ctx.fillStyle = color; ctx.fillRect(x - w / 2, g - h, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
+        ctx.strokeRect(x - w / 2 + 9, g - h + 10, w - 18, h * 0.4); ctx.strokeRect(x - w / 2 + 9, g - h * 0.45, w - 18, h * 0.34);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x + w / 2 - 15, g - h * 0.5, 9, 3);
+      }
+
       // --- ХОЛЛ СБО (БАНЯ) ---
       function drawSboHall(groundY) {
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, SBO_HALL_WIDTH, groundY);
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, groundY - 110, SBO_HALL_WIDTH, 110);
-        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, groundY - 114, SBO_HALL_WIDTH, 6);
-        const fGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 180);
-        fGrad.addColorStop(0, '#94a3b8'); fGrad.addColorStop(1, '#475569');
-        ctx.fillStyle = fGrad; ctx.fillRect(0, groundY, SBO_HALL_WIDTH, 180);
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1;
-        for (let tx = 0; tx < SBO_HALL_WIDTH; tx += 48) { ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+        sboShell(groundY, SBO_HALL_WIDTH, [130, 390, 650, 890], '#38a3d1');
+        sboFloor(groundY, SBO_HALL_WIDTH);
+        sboWet(550, groundY + 30, 46);
+        sboDrain(400, groundY + 40);
 
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
@@ -682,7 +835,7 @@
         }
 
         // Дверь в туалет (слева)
-        ctx.fillStyle = '#334155'; ctx.fillRect(240 - 38, groundY - 122, 76, 122);
+        sboDoor(240, groundY, 76, 122, '#334155');
         ctx.strokeStyle = nearbyId === 'to_sbo_toilet' ? '#fbbf24' : '#64748b';
         ctx.lineWidth = nearbyId === 'to_sbo_toilet' ? 4 : 2.5;
         ctx.strokeRect(240 - 38, groundY - 122, 76, 122);
@@ -691,7 +844,7 @@
         if (nearbyId === 'to_sbo_toilet') drawNameTag(240, groundY - 170, 'Туалет СБО', true, '[E] Войти');
 
         // Выход на улицу (по центру)
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(SBO_HALL_WIDTH / 2 - 46, groundY - 126, 92, 126);
+        sboDoor(SBO_HALL_WIDTH / 2, groundY, 92, 126, '#1f2937');
         ctx.strokeStyle = nearbyId === 'to_yard_from_sbo' ? '#fbbf24' : '#38bdf8';
         ctx.lineWidth = nearbyId === 'to_yard_from_sbo' ? 4 : 2.5;
         ctx.strokeRect(SBO_HALL_WIDTH / 2 - 46, groundY - 126, 92, 126);
@@ -700,7 +853,7 @@
         if (nearbyId === 'to_yard_from_sbo') drawNameTag(SBO_HALL_WIDTH / 2, groundY - 170, 'Выход на улицу', true, '[E] Выйти');
 
         // Дверь в мужскую раздевалку (справа)
-        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(760 - 40, groundY - 122, 80, 122);
+        sboDoor(760, groundY, 80, 122, '#1e3a8a');
         ctx.strokeStyle = nearbyId === 'to_sbo_men' ? '#fbbf24' : '#93c5fd';
         ctx.lineWidth = nearbyId === 'to_sbo_men' ? 4 : 2.5;
         ctx.strokeRect(760 - 40, groundY - 122, 80, 122);
@@ -715,16 +868,15 @@
 
       // --- ТУАЛЕТ СБО ---
       function drawSboToilet(groundY) {
-        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(0, 0, SBO_TOILET_WIDTH, groundY);
-        ctx.fillStyle = '#bae6fd'; ctx.fillRect(0, groundY - 120, SBO_TOILET_WIDTH, 120);
-        ctx.fillStyle = '#64748b'; ctx.fillRect(0, groundY, SBO_TOILET_WIDTH, 180);
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
-        for (let tx = 0; tx < SBO_TOILET_WIDTH; tx += 36) { ctx.beginPath(); ctx.moveTo(tx, groundY - 120); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+        sboShell(groundY, SBO_TOILET_WIDTH, [200, 450, 700], '#7cc4e4');
+        sboFloor(groundY, SBO_TOILET_WIDTH);
+        sboWet(390, groundY + 26, 60);
+        sboDrain(540, groundY + 30);
 
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
 
-        ctx.fillStyle = '#334155'; ctx.fillRect(140 - 38, groundY - 122, 76, 122);
+        sboDoor(140, groundY, 76, 122, '#334155');
         ctx.strokeStyle = nearbyId === 'to_sbo_hall_from_toilet' ? '#fbbf24' : '#64748b';
         ctx.lineWidth = nearbyId === 'to_sbo_hall_from_toilet' ? 4 : 2.5;
         ctx.strokeRect(140 - 38, groundY - 122, 76, 122);
@@ -732,22 +884,35 @@
 
         // Скамейка в туалете
         prop(254, groundY, 38, true, '#92400e', () => {
-ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
-        ctx.fillStyle = '#334155'; ctx.fillRect(222, groundY - 16, 6, 16); ctx.fillRect(280, groundY - 16, 6, 16);
+        sboBench(254, groundY, 76);
         });
         if (nearbyId === 'bench_toilet') drawNameTag(254, groundY - 46, 'Скамейка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
 
+        // умывальники с зеркалами, смесителями и сифонами
+        sboPipe(286, groundY - 36, 494, groundY - 36, '#aab6c0');
         [320, 460].forEach(sx => {
-          ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
-          ctx.fillRect(sx - 28, groundY - 124, 56, 52); ctx.strokeRect(sx - 28, groundY - 124, 56, 52);
-          ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.roundRect(sx - 24, groundY - 62, 48, 18, 4); ctx.fill(); ctx.stroke();
-          ctx.fillRect(sx - 8, groundY - 44, 16, 44);
-          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx - 3, groundY - 72, 6, 12);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx - 30, groundY - 126, 60, 56);
+          const mir = ctx.createLinearGradient(sx - 26, groundY - 122, sx + 26, groundY - 74);
+          mir.addColorStop(0, '#dbeefa'); mir.addColorStop(1, '#8fb6cc');
+          ctx.fillStyle = mir; ctx.fillRect(sx - 27, groundY - 123, 54, 50);
+          ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 18, groundY - 86); ctx.lineTo(sx - 2, groundY - 116); ctx.stroke();
+          sboPipe(sx, groundY - 44, sx, groundY - 30, '#aab6c0');
+          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx - 6, groundY - 44, 12, 44);
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#7b8b97'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(sx - 25, groundY - 60, 50, 17, [2, 2, 12, 12]); ctx.fill(); ctx.stroke();
+          sboPipe(sx, groundY - 63, sx, groundY - 71, '#cbd5e1'); sboPipe(sx, groundY - 71, sx + 8, groundY - 71, '#cbd5e1');
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(sx - 9, groundY - 65, 4, 4); ctx.fillStyle = '#2563eb'; ctx.fillRect(sx + 6, groundY - 65, 4, 4);
         });
+        // туалетные кабинки
         [620, 740].forEach((cx, i) => {
-          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
-          ctx.fillRect(cx - 38, groundY - 134, 76, 134); ctx.strokeRect(cx - 38, groundY - 134, 76, 134);
-          ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(cx + 22, groundY - 66, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(51,65,85,0.18)'; ctx.fillRect(cx + 38, groundY - 138, 10, 132);
+          ctx.fillStyle = '#64748b'; ctx.fillRect(cx - 36, groundY - 10, 4, 10); ctx.fillRect(cx + 32, groundY - 10, 4, 10);
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#7b8b97'; ctx.lineWidth = 2;
+          ctx.fillRect(cx - 38, groundY - 142, 76, 134); ctx.strokeRect(cx - 38, groundY - 142, 76, 134);
+          ctx.lineWidth = 1; ctx.strokeRect(cx - 29, groundY - 136, 58, 122);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - 40, groundY - 146, 80, 5);
+          ctx.fillRect(cx - 36, groundY - 126, 5, 12); ctx.fillRect(cx - 36, groundY - 38, 5, 12);
+          ctx.beginPath(); ctx.arc(cx + 21, groundY - 66, 4, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#334155'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('WC #' + (i + 1), cx, groundY - 110);
         });
@@ -758,17 +923,17 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
         const lockers = isWomen ? SBO_WOMEN_LOCKERS : SBO_MEN_LOCKERS;
         const npcs = isWomen ? sboWomenNPCs : sboMenNPCs;
 
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, SBO_LOCKER_WIDTH, groundY);
-        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, groundY - 46, SBO_LOCKER_WIDTH, 46);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, groundY, SBO_LOCKER_WIDTH, 180);
-        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1;
-        for (let tx = 0; tx < SBO_LOCKER_WIDTH; tx += 44) { ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY + 180); ctx.stroke(); }
+        sboShell(groundY, SBO_LOCKER_WIDTH, [200, 520, 850, 1190, 1400], '#38a3d1');
+        sboFloor(groundY, SBO_LOCKER_WIDTH);
+        sboWet(SBO_LOCKER_WIDTH - 130, groundY + 22, 70);
+        sboWet(SBO_LOCKER_WIDTH - 250, groundY + 46, 34);
+        sboDrain(SBO_LOCKER_WIDTH - 190, groundY + 30);
 
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
 
         // Вход в холл (слева)
-        ctx.fillStyle = '#334155'; ctx.fillRect(120 - 38, groundY - 122, 76, 122);
+        sboDoor(120, groundY, 76, 122, '#334155');
         const backId = isWomen ? 'to_sbo_hall_from_women' : 'to_sbo_hall_from_men';
         ctx.strokeStyle = nearbyId === backId ? '#fbbf24' : '#64748b';
         ctx.lineWidth = nearbyId === backId ? 4 : 2.5;
@@ -791,8 +956,12 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
           const lx = getLockerX(idx);
           const isNear = nearbyId === ('locker_' + (isWomen ? 'women_' : 'men_') + l.num);
           const isPlayerL = Boolean(l.isPlayerLocker);
+          ctx.fillStyle = 'rgba(51,65,85,0.18)'; ctx.fillRect(lx + 35, groundY - 160, 7, 160);
           ctx.fillStyle = '#64748b'; ctx.fillRect(lx - 35, groundY - 165, 70, 165);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(lx - 37, groundY - 169, 74, 5);
           ctx.fillStyle = isPlayerL ? '#facc15' : '#eab308'; ctx.fillRect(lx - 30, groundY - 160, 60, 155);
+          ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(lx - 28, groundY - 158, 3, 150);
+          ctx.fillStyle = '#475569'; ctx.fillRect(lx - 31, groundY - 140, 3, 10); ctx.fillRect(lx - 31, groundY - 38, 3, 10);
           if (isNear) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.strokeRect(lx - 35, groundY - 165, 70, 165); }
           // Вентиляция
           ctx.fillStyle = '#854d0e';
@@ -822,7 +991,7 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
         // Дверь в душевую (справа)
         const shDoorX = SBO_LOCKER_WIDTH - 120;
         const shDoorId = isWomen ? 'to_sbo_women_shower' : 'to_sbo_men_shower';
-        ctx.fillStyle = '#0284c7'; ctx.fillRect(shDoorX - 40, groundY - 122, 80, 122);
+        sboDoor(shDoorX, groundY, 80, 122, '#0284c7');
         ctx.strokeStyle = nearbyId === shDoorId ? '#fbbf24' : '#bae6fd';
         ctx.lineWidth = nearbyId === shDoorId ? 4 : 2.5;
         ctx.strokeRect(shDoorX - 40, groundY - 122, 80, 122);
@@ -838,26 +1007,47 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
       // --- ДУШЕВАЯ СБО (МУЖСКАЯ / ЖЕНСКАЯ) ---
       function drawSboShower(groundY, isWomen, timeSec) {
         const npcs = isWomen ? sboWomenNPCs : sboMenNPCs;
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, SBO_SHOWER_WIDTH, groundY);
-        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
-        for (let tx = 26; tx < SBO_SHOWER_WIDTH; tx += 28) { ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, groundY); ctx.stroke(); }
-        for (let ty = groundY - 28; ty > 0; ty -= 28) { ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(SBO_SHOWER_WIDTH, ty); ctx.stroke(); }
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, SBO_SHOWER_WIDTH, groundY - 190);
-        ctx.fillRect(0, groundY, SBO_SHOWER_WIDTH, 180);
+        const W = SBO_SHOWER_WIDTH;
+        sboShell(groundY, W, [180, 350, 574, 800], null);
+        sboFloor(groundY, W);
         // Окно
+        ctx.fillStyle = '#d5dde2'; ctx.fillRect(513, groundY - 187, 122, 44);
         ctx.fillStyle = '#bae6fd'; ctx.fillRect(518, groundY - 182, 112, 34); rainPane(518, groundY - 182, 112, 34);
         ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(518, groundY - 182, 112, 34);
+        ctx.beginPath(); ctx.moveTo(555, groundY - 182); ctx.lineTo(555, groundY - 148); ctx.moveTo(593, groundY - 182); ctx.lineTo(593, groundY - 148); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(511, groundY - 148, 126, 4);
         // Деревянная полка на стене
-        ctx.fillStyle = '#d6c3a5'; ctx.fillRect(866, groundY - 150, 44, 44);
-        ctx.strokeStyle = '#78350f'; ctx.strokeRect(866, groundY - 150, 44, 44);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(866, groundY - 138, 44, 4); ctx.fillRect(866, groundY - 118, 44, 4);
+        ctx.fillStyle = 'rgba(51,65,85,0.18)'; ctx.fillRect(871, groundY - 145, 44, 44);
+        ctx.fillStyle = '#d6a86a'; ctx.fillRect(866, groundY - 150, 44, 44);
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; ctx.strokeRect(866, groundY - 150, 44, 44);
+        ctx.fillStyle = '#92561a'; ctx.fillRect(866, groundY - 130, 44, 3);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(871, groundY - 140, 15, 10); ctx.fillStyle = '#38bdf8'; ctx.fillRect(892, groundY - 145, 7, 15);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(870, groundY - 118, 34, 11); ctx.fillStyle = '#f472b6'; ctx.fillRect(870, groundY - 114, 34, 3);
+        // Общая магистраль: горячая и холодная вода, стояки из потолка
+        const hotY = groundY - 196, coldY = groundY - 184, ceil = groundY - SBO_CEIL;
+        sboPipe(704, hotY, 704, ceil, '#c2554b'); sboPipe(716, coldY, 716, ceil, '#4b7bc2');
+        sboPipe(262, hotY, 704, hotY, '#c2554b'); sboPipe(272, coldY, 716, coldY, '#4b7bc2');
+        for (let x = 300; x <= 680; x += 95) {
+          ctx.fillStyle = '#475569'; ctx.fillRect(x - 2, hotY - 7, 4, 22);
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 4, hotY - 9, 8, 3);
+        }
+        sboValve(690, hotY, '#dc2626'); sboValve(694, coldY, '#2563eb');
+
+        // Пол: сливной лоток, трапы и влага
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(238, groundY + 8, 448, 6);
+        ctx.fillStyle = '#475569'; for (let x = 242; x < 684; x += 7) ctx.fillRect(x, groundY + 9, 3, 4);
+        for (let i = 0; i < 4; i++) {
+          sboWet(getShowerHeadX(i), groundY + 24, 44);
+          sboDrain(getShowerHeadX(i), groundY + 30);
+        }
+        sboWet(190, groundY + 44, 30); sboWet(742, groundY + 34, 26);
 
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning && !gameState.isPlayerShowering) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
 
         // Выход в раздевалку
         const exitId = isWomen ? 'to_sbo_women_from_shower' : 'to_sbo_men_from_shower';
-        ctx.fillStyle = '#334155'; ctx.fillRect(120 - 38, groundY - 122, 76, 122);
+        sboDoor(120, groundY, 76, 122, '#334155');
         ctx.strokeStyle = nearbyId === exitId ? '#fbbf24' : '#94a3b8';
         ctx.lineWidth = nearbyId === exitId ? 4 : 2.5;
         ctx.strokeRect(120 - 38, groundY - 122, 76, 122);
@@ -867,16 +1057,26 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
         for (let i = 0; i < 4; i++) {
           const sx = 238 + i * 112;
           const headX = getShowerHeadX(i);
-          // Стойка кабинки
-          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx, groundY - 140, 8, 140);
-          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.strokeRect(sx, groundY - 140, 8, 140);
-          // Красная и синяя трубы, основание
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(sx + 24, groundY - 122, 5, 70);
-          ctx.fillStyle = '#2563eb'; ctx.fillRect(sx + 34, groundY - 122, 5, 70);
-          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx + 22, groundY - 52, 20, 6);
-          // Лейка
-          ctx.fillStyle = '#64748b'; ctx.fillRect(sx + 31, groundY - 142, 4, 20); ctx.fillRect(sx + 31, groundY - 142, 24, 5);
-          ctx.fillStyle = '#475569'; ctx.fillRect(sx + 48, groundY - 137, 12, 5);
+          sboPartition(sx, groundY);
+          // отводы от магистрали к смесителю
+          const hx = sx + 26, cx = sx + 36;
+          sboPipe(hx, hotY, hx, groundY - 62, '#c2554b');
+          sboPipe(cx, coldY, cx, groundY - 62, '#4b7bc2');
+          sboJoint(hx, hotY, false); sboJoint(cx, coldY, false);
+          [-132, -66].forEach(dy => { sboJoint(hx, groundY + dy, true); sboJoint(cx, groundY + dy, true); });
+          // смеситель и вентили
+          sboPipe(hx, groundY - 60, cx, groundY - 60, '#aab6c0');
+          sboValve(hx - 6, groundY - 90, '#dc2626'); sboValve(cx + 7, groundY - 90, '#2563eb');
+          // стойка и лейка
+          sboPipe(sx + 31, groundY - 60, sx + 31, groundY - 142, '#cbd5e1');
+          sboPipe(sx + 31, groundY - 142, sx + 54, groundY - 142, '#cbd5e1');
+          sboPipe(sx + 54, groundY - 142, sx + 54, groundY - 138, '#cbd5e1');
+          ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(sx + 51, groundY - 139); ctx.lineTo(sx + 57, groundY - 139); ctx.lineTo(sx + 63, groundY - 132); ctx.lineTo(sx + 45, groundY - 132); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#334155'; for (let k = 0; k < 5; k++) ctx.fillRect(sx + 47 + k * 3.5, groundY - 132, 1.5, 2);
+          // мыльница и потёк под смесителем
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx + 62, groundY - 78, 22, 3); ctx.fillStyle = '#f9d77e'; ctx.fillRect(sx + 67, groundY - 83, 11, 5);
+          ctx.fillStyle = 'rgba(161,98,7,0.18)'; ctx.fillRect(sx + 30, groundY - 56, 2, 30 + i * 4);
           const npcActive = npcs.some(n => n.room === 'shower' && n.showerIdx === i && n.state === 'showering');
           const playerActive = isWomen && gameState.isPlayerShowering && gameState.playerShowerIdx === i;
           const isActive = npcActive || playerActive;
@@ -896,12 +1096,13 @@ ctx.fillStyle = '#92400e'; ctx.fillRect(216, groundY - 24, 76, 8);
           }
         }
 
+        sboPartition(238 + 4 * 112, groundY); // замыкающая перегородка
+
         // Скамейка в душевой
         const bx = SBO_SHOWER_WIDTH - 160;
         const bId = isWomen ? 'bench_women_shower' : 'bench_men_shower';
         prop(bx, groundY, 75, true, '#92400e', () => {
-ctx.fillStyle = '#78350f'; ctx.fillRect(bx - 75, groundY - 26, 150, 8);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(bx - 60, groundY - 18, 7, 18); ctx.fillRect(bx + 55, groundY - 18, 7, 18);
+        sboBench(bx, groundY, 150);
         });
         if (nearbyId === bId) drawNameTag(bx, groundY - 46, 'Скамейка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
 
