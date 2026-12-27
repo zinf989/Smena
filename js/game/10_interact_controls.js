@@ -33,7 +33,7 @@
           ];
         }
         if (gameState.scene === 'canteen') {
-          return [{ id: 'to_yard_from_canteen', x: CANTEEN_EXIT_X, range: 70 }, { id: 'canteen_server', x: CANTEEN_SERVER_X, range: 70 }];
+          return [{ id: 'to_yard_from_canteen', x: CANTEEN_EXIT_X, range: 70 }, { id: 'canteen_server', x: CANTEEN_SERVER_X, range: 70 }, ...canteenLunchSpots()];
         }
         const exit = { id: 'exit_room', x: ROOM_EXIT_X, range: 70 };
         if (gameState.scene === 'room_food') {
@@ -148,6 +148,7 @@
         }
         if (gameState.modalOpen || isTransitioning || gameState.isPlayerShowering || gameState.isPlayerChanging) return;
         if (seat) { openPcMenuModal(); return; }
+        if (canteenSeated()) { standFromLunch(); return; }
         if (gameState.isSitting) {
           gameState.isSitting = false;
           return;
@@ -358,9 +359,14 @@
         } else if (near.id === 'to_canteen') {
           switchScene('canteen', CANTEEN_EXIT_X + 60);
         } else if (near.id === 'to_yard_from_canteen') {
-          switchScene('yard', CANTEEN_DOOR_X);
+          if (lunch) showToast(lunch.state === 'dirty' ? 'Сначала уберите посуду' : 'Сначала пообедайте');
+          else switchScene('yard', CANTEEN_DOOR_X);
         } else if (near.id === 'canteen_server') {
-          startDialogue([{ speaker: 'Сотрудница столовой', text: 'Здравствуйте! Берите поднос, сегодня борщ и котлеты.' }]);
+          talkCanteenServer();
+        } else if (near.id.startsWith('canteen_seat_')) {
+          sitForLunch(near);
+        } else if (near.id === 'canteen_rack') {
+          returnDishes();
         } else if (near.id === 'to_sbo') {
           switchScene('sbo_hall', SBO_HALL_WIDTH / 2);
         } else if (near.id === 'to_yard_from_sbo') {
@@ -481,7 +487,7 @@
 
       // Предметы по заданиям занимают пустые слоты рюкзака
       function renderJobItems() {
-        const items = [...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : []), ...(paperStep === 1 ? [['📄', 'Документы']] : [])];
+        const items = [...canteenItems(), ...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : []), ...(paperStep === 1 ? [['📄', 'Документы']] : [])];
         inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
           const item = items[i];
           slot.textContent = item ? item[0] : '';

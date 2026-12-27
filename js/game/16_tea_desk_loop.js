@@ -831,7 +831,7 @@
         drawZombies(groundY);
         const nearExt = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const dOff = gameState.drinkAnimTimer > 0 ? Math.sin((gameState.drinkAnimTimer / 28) * Math.PI) : 0;
-        if (showPlayer) {
+        if (showPlayer && !(canteenSeated() && gameState.scene === 'canteen')) {
         if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
           facing: gameState.facing * spinFacing(), isPlayer: true, walkPhase: gameState.walkPhase,
           drinksCount: gameState.heldDrinks.length, drinkingOffset: dOff,
@@ -840,6 +840,7 @@
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
         drawHeldHammer(groundY);
+        drawCanteenCarry(groundY);
         drawExtinguisherFront(groundY);
         if (mug.where === 'hand' && !seat) drawSmallMug(gameState.playerX + gameState.facing * 16, groundY - 34, mug.fill, mug.steam);
         if (tea.held) drawSmallMug(gameState.playerX + gameState.facing * 20, groundY - 38, tea.held.fill, tea.held.fill === 'hot' ? 1 : 0);

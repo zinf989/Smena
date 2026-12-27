@@ -47,7 +47,9 @@
       }
 
       function updateCanteen(dt) {
-        if (gameState.scene !== 'canteen' || activeDialogue || gameState.modalOpen) return;
+        if (gameState.scene !== 'canteen') { lunch = null; return; }
+        if (activeDialogue || gameState.modalOpen) return;
+        updateLunch(dt);
         for (const w of canteenWalkers) {
           if (w.state === 'away') {
             w.delay -= dt;
@@ -57,7 +59,8 @@
             if (canteenWalkers.some(o => o !== w && o.state === 'line' && o.x > w.x && o.x - w.x < 60)) { w.walk = 0; continue; }
             if (w.time > 0) { w.time -= dt; if (w.time <= 0) w.stop++; continue; }
             if (w.stop >= CANTEEN_STOPS.length) {
-              w.seat = CANTEEN_FREE.findIndex((s, i) => !canteenWalkers.some(o => o !== w && o.seat === i));
+              w.seat = CANTEEN_FREE.findIndex((s, i) => !canteenWalkers.some(o => o !== w && o.seat === i)
+                && !(canteenSeated() && lunch.seat[0] === s[0] && lunch.seat[1] === s[1]));
               w.state = 'toSeat';
             } else if (canteenGo(w, CANTEEN_STOPS[w.stop], dt)) w.time = 2;
           } else if (w.state === 'toSeat') {
@@ -230,12 +233,252 @@
           if (back) { ctx.translate(t.x, y); ctx.scale(CANTEEN_BACK_SCALE, CANTEEN_BACK_SCALE); ctx.translate(-t.x, -y); }
           [-1, 1].forEach(side => {
             const p = people.find(o => o.t === ti && o.side === side), x = canteenSeatX(ti, side);
-            if (p) canteenSitter(x, y, -side, CANTEEN_LOOKS[p.look]); else canteenChair(x, y, -side);
+            if (p) canteenSitter(x, y, -side, CANTEEN_LOOKS[p.look]);
+            else if (canteenSeated() && lunch.seat[0] === ti && lunch.seat[1] === side) canteenPlayerSitter(x, y, -side);
+            else canteenChair(x, y, -side);
           });
           canteenTable(t, y);
           people.filter(p => p.t === ti).forEach(p => canteenMeal(t.x, y, p.side, p.look));
+          if (canteenSeated() && lunch.seat[0] === ti) canteenPlayerMeal(t.x, y);
           ctx.restore();
         });
+      }
+
+      // --- ОБЕД ИВАННЫ: меню, поднос, еда за столом, посуда ---
+      // heal — сколько здоровья вернёт блюдо, когда в игре появятся сердечки
+      const CANTEEN_MENU = [
+        { slot: 'first', title: 'Первое', items: [
+          { name: 'Борщ украинский', price: 35, heal: 25, color: '#b91c1c' },
+          { name: 'Суп гороховый', price: 30, heal: 20, color: '#ca8a04' }] },
+        { slot: 'second', title: 'Второе', items: [
+          { name: 'Котлета с пюре', price: 55, heal: 35, color: '#78350f', side: '#fde68a' },
+          { name: 'Котлета с гречкой', price: 50, heal: 35, color: '#78350f', side: '#8a5a2b' },
+          { name: 'Курица с пюре', price: 65, heal: 40, color: '#d97706', side: '#fde68a' }] },
+        { slot: 'salad', title: 'Салат', items: [{ name: 'Салат из капусты', price: 20, heal: 10, color: '#65a30d' }] },
+        { slot: 'bread', title: 'Хлеб', items: [{ name: 'Хлеб', price: 3, heal: 5, color: '#b45309' }] },
+        { slot: 'drink', title: 'Напиток', items: [
+          { name: 'Компот', price: 12, heal: 10, color: '#be123c' },
+          { name: 'Чай', price: 8, heal: 10, color: '#b45309' }] }
+      ];
+      const LUNCH_SEC = 20;
+      const LUNCH_WEIGHT = { first: 6, second: 7, salad: 3, bread: 2, drink: 3 };
+      const PLAYER_SEATS = [[1, 1], [4, -1], [5, -1]]; // [стол, сторона]
+      const CANTEEN_RACK_X = 935; // стойка для грязной посуды
+
+      // state: 'carry' — несёт поднос, 'eat' — сидит и ест, 'dirty' — несёт пустую посуду
+      let lunch = null;
+      const canteenSeated = () => !!lunch && lunch.state === 'eat';
+      const lunchDish = slot => lunch.dishes.find(d => d.slot === slot);
+      const canteenItems = () => lunch ? [['🍽️', lunch.state === 'dirty' ? 'Посуда' : 'Обед']] : [];
+
+      // Задел на будущее: сработает, когда у игрока появится здоровье (gameState.hp и maxHp)
+      function healPlayer(points) {
+        if (typeof gameState.hp !== 'number') return;
+        gameState.hp = Math.min(gameState.maxHp, gameState.hp + points);
+      }
+
+      const menuBox = document.createElement('div');
+      menuBox.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.75);padding:8px;color:#f1f5f9';
+      document.body.appendChild(menuBox);
+      let menuPick = {};
+
+      const menuChosen = () => CANTEEN_MENU.flatMap(g => menuPick[g.slot] === undefined ? [] : [{ slot: g.slot, ...g.items[menuPick[g.slot]], left: 1 }]);
+      const menuCost = () => menuChosen().reduce((sum, d) => sum + d.price, 0);
+
+      function renderCanteenMenu() {
+        const scroll = menuBox.querySelector('[data-scroll]'), top = scroll ? scroll.scrollTop : 0;
+        const cost = menuCost(), short = cost > gameState.coins;
+        const groups = CANTEEN_MENU.map(g => '<div><div style="color:#fbbf24;font-weight:800;margin-bottom:4px">' + g.title + '</div>' +
+          g.items.map((d, i) => '<button data-slot="' + g.slot + '" data-i="' + i + '" style="display:flex;justify-content:space-between;gap:6px;width:100%;text-align:left;padding:6px 8px;margin-bottom:3px;border-radius:8px;background:' +
+            (menuPick[g.slot] === i ? '#b45309' : '#1e293b') + '"><span>' + d.name + '</span><b style="white-space:nowrap">' + d.price + ' грн</b></button>').join('') + '</div>').join('');
+        menuBox.innerHTML = '<div style="width:min(680px,100%);max-height:100%;display:flex;flex-direction:column;background:#0f172a;border:2px solid #f59e0b;border-radius:14px;padding:10px;font-size:13px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>Меню столовой · на счету ' + gameState.coins + ' грн</b><button data-act="close" style="padding:4px 12px">✕</button></div>' +
+          '<div data-scroll style="overflow-y:auto;touch-action:pan-y;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 10px">' + groups + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">' +
+          '<b style="color:' + (short ? '#f87171' : '#f1f5f9') + '">Итого: ' + cost + ' грн' + (short ? ' — не хватает денег' : '') + '</b>' +
+          '<button data-act="buy" style="padding:10px 18px;border-radius:10px;font-weight:bold;background:' + (cost && !short ? '#16a34a' : '#475569') + '">Купить</button></div></div>';
+        menuBox.querySelector('[data-scroll]').scrollTop = top;
+      }
+
+      function openCanteenMenu() {
+        menuPick = {}; gameState.modalOpen = true;
+        gameState.isMovingLeft = gameState.isMovingRight = false;
+        menuBox.style.display = 'flex'; renderCanteenMenu();
+      }
+      function closeCanteenMenu() { gameState.modalOpen = false; menuBox.style.display = 'none'; }
+
+      menuBox.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.act === 'close') { closeCanteenMenu(); return; }
+        if (b.dataset.act === 'buy') {
+          const dishes = menuChosen();
+          if (!dishes.length) { showToast('Выберите блюда'); return; }
+          if (!spendCoins(menuCost())) { renderCanteenMenu(); return; }
+          lunch = { state: 'carry', dishes, time: 0, seat: null };
+          closeCanteenMenu();
+          showToast('Обед на подносе. Найдите свободное место');
+          return;
+        }
+        const i = Number(b.dataset.i);
+        if (menuPick[b.dataset.slot] === i) delete menuPick[b.dataset.slot]; else menuPick[b.dataset.slot] = i;
+        renderCanteenMenu();
+      });
+      window.addEventListener('keydown', e => { if (e.code === 'Escape' && menuBox.style.display !== 'none') closeCanteenMenu(); });
+
+      function talkCanteenServer() {
+        const say = text => [{ speaker: 'Сотрудница столовой', text }];
+        if (lunch) startDialogue(say(lunch.state === 'dirty' ? 'Посуду, пожалуйста, на стойку у зала.' : 'Сначала съешьте то, что взяли. Приятного аппетита!'));
+        else startDialogue(say('Здравствуйте! Что будете брать?'), openCanteenMenu);
+      }
+
+      // Свободные места для Иванны и стойка для посуды
+      function canteenLunchSpots() {
+        if (!lunch || canteenSeated()) return [];
+        if (lunch.state === 'dirty') return [{ id: 'canteen_rack', x: CANTEEN_RACK_X, range: 55 }];
+        return PLAYER_SEATS
+          .filter(([t, side]) => !canteenWalkers.some(w => w.seat !== null && CANTEEN_FREE[w.seat][0] === t && CANTEEN_FREE[w.seat][1] === side))
+          .map(([t, side]) => ({ id: 'canteen_seat_' + t + '_' + side, x: canteenSeatX(t, side), range: 45, seat: [t, side] }));
+      }
+
+      function sitForLunch(spot) {
+        lunch.state = 'eat'; lunch.seat = spot.seat;
+        gameState.playerX = spot.x; gameState.facing = -spot.seat[1]; gameState.walkPhase = 0;
+        gameState.isMovingLeft = gameState.isMovingRight = false;
+      }
+
+      function standFromLunch() { if (canteenSeated()) lunch.state = 'carry'; }
+
+      function returnDishes() { lunch = null; showToast('Посуда убрана. Спасибо!'); }
+
+      // Какое блюдо сейчас едят: по очереди, общее время — LUNCH_SEC
+      function lunchCourse() {
+        const order = lunch.dishes.filter(d => d.slot !== 'bread' || lunch.dishes.length === 1);
+        const bread = lunch.dishes.length > 1 && lunchDish('bread');
+        const weight = d => LUNCH_WEIGHT[d.slot] + (bread && d === order[0] ? LUNCH_WEIGHT.bread : 0);
+        const total = order.reduce((s, d) => s + weight(d), 0);
+        let start = 0;
+        for (const d of order) {
+          const len = weight(d) / total * LUNCH_SEC;
+          if (lunch.time < start + len) return { dish: d, part: (lunch.time - start) / len, bread: bread && d === order[0] ? bread : null };
+          start += len;
+        }
+        return null;
+      }
+
+      function updateLunch(dt) {
+        if (!canteenSeated()) return;
+        if (gameState.isMovingLeft || gameState.isMovingRight) { standFromLunch(); return; }
+        lunch.time += dt;
+        const c = lunchCourse();
+        // всё, что стоит в очереди раньше текущего блюда, уже съедено
+        for (const d of lunch.dishes) {
+          if (c && d === c.dish) { d.left = 1 - c.part; break; }
+          if (c && d.slot === 'bread' && lunch.dishes.length > 1) continue;
+          if (d.left > 0) { d.left = 0; healPlayer(d.heal); }
+        }
+        const bread = lunch.dishes.length > 1 && lunchDish('bread');
+        if (bread && bread.left > 0) {
+          if (c && c.bread) bread.left = 1 - c.part;
+          else { bread.left = 0; healPlayer(bread.heal); }
+        }
+        if (!c) {
+          lunch.state = 'dirty';
+          showToast('Вкусно! Отнесите посуду на стойку');
+        }
+      }
+
+      // Поднос с блюдами: съеденное убывает, посуда остаётся
+      function canteenLunchTray(x, y, dir, skipDrink) {
+        ctx.fillStyle = '#92400e'; ctx.fillRect(x - 27, y - 3, 54, 4);
+        const bread = lunchDish('bread');
+        if (bread && bread.left > 0) {
+          ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.roundRect(x - dir * 8 - 5, y - 11, 10 * bread.left, 6, 2); ctx.fill(); ctx.stroke();
+        }
+        for (const d of lunch.dishes) {
+          const k = d.left;
+          if (d.slot === 'first') {
+            const bx = x - dir * 17;
+            ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.ellipse(bx, y - 6, 8, 6, 0, 0, Math.PI); ctx.fill();
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 0.8; ctx.stroke();
+            if (k > 0) { ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(bx, y - 6, 7 * (0.35 + 0.65 * k), 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+          } else if (d.slot === 'second') {
+            const px = x - dir;
+            canteenPlate(px, y - 4, null);
+            if (k > 0) {
+              ctx.fillStyle = d.side; ctx.beginPath(); ctx.ellipse(px - 3, y - 5, 5 * k, 4 * k, 0, Math.PI, 0); ctx.fill();
+              ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(px + 4, y - 5, 4 * k, 3.5 * k, 0, Math.PI, 0); ctx.fill();
+            }
+          } else if (d.slot === 'salad') {
+            const sx = x + dir * 13;
+            ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx - 5, y - 7, 10, 4);
+            if (k > 0) { ctx.fillStyle = d.color; ctx.beginPath(); ctx.ellipse(sx, y - 7, 5 * k, 4 * k, 0, Math.PI, 0); ctx.fill(); }
+          } else if (d.slot === 'drink' && !skipDrink) lunchGlass(x + dir * 22, y - 3, d);
+        }
+      }
+
+      function lunchGlass(x, y, d) {
+        ctx.fillStyle = 'rgba(226,232,240,0.9)'; ctx.fillRect(x - 3.5, y - 11, 7, 11);
+        ctx.fillStyle = d.color; ctx.fillRect(x - 2.5, y - 1 - 7 * d.left, 5, 7 * d.left);
+      }
+
+      const lunchArmColor = () => gameState.playerOutfit === 'civilian' ? '#e7d8bb' : '#4b5563';
+
+      function lunchArm(x1, y1, x2, y2) {
+        ctx.strokeStyle = lunchArmColor(); ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(x2, y2, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = 'butt';
+      }
+
+      // Сидящая Иванна (ноги и туловище; стол рисуется поверх)
+      function canteenPlayerSitter(x, y, facing) {
+        canteenChair(x, y, facing);
+        ctx.fillStyle = gameState.playerOutfit === 'civilian' ? '#334155' : '#3f444c';
+        ctx.fillRect(facing < 0 ? x - 24 : x, y - 33, 24, 9);
+        ctx.fillRect(x + facing * 24 - 4, y - 30, 8, 27);
+        ctx.fillStyle = '#111827'; ctx.fillRect(x + facing * 24 - (facing < 0 ? 8 : 5), y - 5, 13, 5);
+        ctx.save(); ctx.beginPath(); ctx.rect(x - 45, y - 130, 90, 101); ctx.clip();
+        drawCharacter(x, y + 2, { facing, isPlayer: true, playerOutfit: gameState.playerOutfit });
+        ctx.restore();
+      }
+
+      // Поднос на столе и рука с ложкой, вилкой или стаканом
+      function canteenPlayerMeal(tableX, y) {
+        const side = lunch.seat[1], facing = -side, x = tableX + side * 24, ty = y - 45;
+        const c = lunchCourse();
+        if (!c) return;
+        const slot = c.dish.slot, drink = slot === 'drink';
+        canteenLunchTray(x, ty, facing, drink);
+        const up = (1 - Math.cos(lunch.time * Math.PI * 2 / 1.4)) / 2; // 0 — у тарелки, 1 — у рта
+        const dishX = x + facing * { first: -17, second: -1, salad: 13, bread: -8, drink: 22 }[slot];
+        const seatX = canteenSeatX(lunch.seat[0], side), mouthX = seatX + facing * 12;
+        const hx = dishX + (mouthX - dishX) * up, hy = ty - 9 - 23 * up;
+        lunchArm(seatX + facing * 4, y - 56, hx, hy);
+        if (drink) lunchGlass(hx + facing * 2, hy + 5, c.dish);
+        else if (slot !== 'bread') {
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + facing * 3, hy - 7); ctx.stroke();
+          ctx.fillStyle = c.dish.color; ctx.beginPath(); ctx.arc(hx + facing * 3.5, hy - 8, 2.4, 0, Math.PI * 2); ctx.fill();
+        } else { ctx.fillStyle = '#f59e0b'; ctx.fillRect(hx - 4, hy - 6, 8, 5); }
+      }
+
+      // Поднос в руках, пока Иванна идёт
+      function drawCanteenCarry(groundY) {
+        if (gameState.scene !== 'canteen' || !lunch || canteenSeated()) return;
+        const x = gameState.playerX, f = gameState.facing, y = groundY - 36;
+        canteenLunchTray(x + f * 30, y, f);
+        lunchArm(x + f * 3, groundY - 54, x + f * 13, y);
+      }
+
+      // Подсказки и полоса «Ест…»
+      function drawCanteenLunchUI(groundY, near) {
+        if (near && near.id === 'canteen_rack') drawNameTag(CANTEEN_RACK_X, groundY - 112, 'Стойка для посуды', true, '[E] Убрать');
+        if (near && near.seat) drawNameTag(near.x, groundY - (CANTEEN_TABLES[near.seat[0]].back ? 122 : 100), 'Свободное место', true, '[E] Сесть');
+        if (!canteenSeated()) return;
+        const c = lunchCourse();
+        if (c) drawProgressBar(gameState.playerX, groundY - (CANTEEN_TABLES[lunch.seat[0]].back ? 134 : 112), lunch.time / LUNCH_SEC, (c.dish.slot === 'drink' ? 'Пьёт: ' : 'Ест: ') + c.dish.name);
       }
 
       // --- СТЕНЫ И ПОЛ ---
@@ -443,6 +686,7 @@
         const near = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         if (near && near.id === 'to_yard_from_canteen') drawNameTag(CANTEEN_EXIT_X, groundY - 108, 'На территорию', true, '[E] Выйти');
         if (near && near.id === 'canteen_server') drawNameTag(CANTEEN_SERVER_X, groundY - 122, 'Сотрудница столовой', true, '[E] Поговорить');
+        drawCanteenLunchUI(groundY, near);
       }
 
       // --- ЗДАНИЕ СТОЛОВОЙ НА ТЕРРИТОРИИ ---
