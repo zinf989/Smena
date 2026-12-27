@@ -271,7 +271,7 @@
           '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + btn('🔥 Коксовый цех', 'coke') + btn('⇄ Столовая', 'teleport', 'canteen') + '</div>' +
           btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
-          btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
+          btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Всё оружие + ∞ патроны: ' + (cheats.arsenal ? 'ВКЛ ✅' : 'выкл'), 'arsenal') +
           btn('⏭ Пропустить задание', 'skip', '', 0, !canSkipQuest()) +
           btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
         if (menuPage === 'disp') document.getElementById('menu-body').innerHTML =
@@ -321,7 +321,8 @@
         }
         else if (act === 'page') { menuPage = who; renderMenu(); }
         else if (act === 'skip') { closeMenu(); skipQuest(); }
-        else if (act === 'god' || act === 'ammo') { cheats[act] = !cheats[act]; renderMenu(); }
+        else if (act === 'god') { cheats.god = !cheats.god; renderMenu(); }
+        else if (act === 'arsenal') { toggleArsenal(); renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
         else if (act === 'weather') {
           const kinds = Object.keys(WEATHER);

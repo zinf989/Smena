@@ -33,7 +33,7 @@
       // Пристройка в цеху: двери кабинетов
       const ROOM_WIDTH = 900;
       const ROOM_WIDTHS = { room_food: 1100, room_master: 980, room_chief: 980, room_ot: 980, room_pass: 900 };
-      const cheats = { god: false, ammo: false }; // тест из меню: бессмертие и бесконечные патроны
+      const cheats = { god: false, arsenal: false }; // тест из меню: бессмертие и всё оружие с бесконечными патронами
       const roomW = () => ROOM_WIDTHS[gameState.scene] || ROOM_WIDTH;
       const ROOM_EXIT_X = 100;
       const ANNEX_DOORS = [
