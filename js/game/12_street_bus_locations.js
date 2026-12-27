@@ -611,12 +611,14 @@
         const nearbyId = nearby ? nearby.id : null;
         const doors = is2F ? OFFICE_2F_DOORS : OFFICE_1F_DOORS;
         for (const d of doors) {
-          const isNear = nearbyId === d.id, isQuest = Boolean(d.isQuest && gameState.questStage === 3);
+          const isNear = nearbyId === d.id, isQuest = Boolean(d.isQuest && (gameState.questStage === 3 || paperStep === 1));
           ctx.fillStyle = d.isQuest ? '#5a3210' : '#4a2c14'; ctx.fillRect(d.x - 36, groundY - 118, 72, 118);
           ctx.strokeStyle = isNear ? '#fbbf24' : (isQuest ? '#f59e0b' : '#7c4a21'); ctx.lineWidth = isNear ? 4 : 2.5;
           ctx.strokeRect(d.x - 36, groundY - 118, 72, 118);
           ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(d.x + 22, groundY - 56, 3.5, 0, Math.PI * 2); ctx.fill();
           drawDoorPlate(d.x, groundY - 126, d.num, d.shortName, isQuest || isNear);
+          // сотрудница бухгалтерии вышла к двери и ждёт документы
+          if (d.isQuest && paperStep === 1) drawCharacter(d.x + 66, groundY - 4, { jacketColor: '#0f766e', accentColor: '#f1f5f9', pantsColor: '#1f2937', helmetColor: null, longHair: '#6b3f1d', isOffice: true, facing: -1 });
           if (isNear) drawNameTag(d.x, groundY - 166, d.fullName, true, '[E] Постучать / Открыть');
         }
         if (!is2F) {

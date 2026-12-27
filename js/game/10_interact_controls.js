@@ -333,6 +333,8 @@
           startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })));
         } else if (near.id === 'master') {
           talkMaster();
+        } else if (near.id === 'economist' && jobStep === 6 && paperStep === 0) {
+          talkEconomistPaper();
         } else if (near.id === 'economist') {
           startDialogue([{ speaker: 'Экономист', text: 'Свожу отчёт по производительности цеха. Цифры пока сходятся!' }]);
         } else if (near.id === 'storekeeper') {
@@ -393,6 +395,8 @@
             return;
           }
           startDialogue(zhenyaLines());
+        } else if (near.id === 'door_204' && paperStep === 1) {
+          talkAccountantPaper();
         } else if (near.id === 'door_204') {
           if (!gameState.hasBossSignature) {
             startDialogue([{ speaker: 'Елена Петровна Ковалёва (бухгалтер)', text: 'Без подписи Евгения Викторовича я принять не могу!' }]);
@@ -467,7 +471,7 @@
 
       // Предметы по заданиям занимают пустые слоты рюкзака
       function renderJobItems() {
-        const items = [...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : [])];
+        const items = [...(gameState.hasPass ? [['🪪', 'Пропуск']] : []), ...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : []), ...(paperStep === 1 ? [['📄', 'Документы']] : [])];
         inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
           const item = items[i];
           slot.textContent = item ? item[0] : '';

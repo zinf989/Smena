@@ -323,7 +323,7 @@
 
       // --- ТЕСТ: ПРОПУСК ЗАДАНИЯ ИЗ ТРЕКЕРА ---
       function canSkipQuest() {
-        return jobStep < 6; // можно пропускать, даже если задание ещё не взято
+        return paperStep < 2; // можно пропускать, даже если задание ещё не взято
       }
 
       // Перенос рядом с персонажем или предметом следующего этапа
@@ -360,7 +360,9 @@
         else if (jobStep === 2) { takeJobHammer(); hasMazut = false; jobStep = 3; goToBoss(); }
         else if (jobStep === 3) { jobStep = 4; goToQuestSpot('room_econ', 650); } // к кладовщику
         else if (jobStep === 4) { jobStep = 5; goToBoss(); }
-        else jobStep = 6; // последний этап, переносить некуда
+        else if (jobStep === 5) { jobStep = 6; goToQuestSpot('room_econ', 360); } // к экономисту
+        else if (paperStep === 0) { paperStep = 1; goToQuestSpot('office', OFFICE_1F_DOORS.find(d => d.id === 'door_204').x); }
+        else paperStep = 2;
         updateQuestUI();
         showToast('Задание пропущено');
       }
@@ -379,7 +381,7 @@
       function newShift() {
         // обиды остывают: на 2 пункта к базовому значению
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
-        resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
+        resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; paperStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
