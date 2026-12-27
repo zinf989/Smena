@@ -509,6 +509,7 @@
       function showLocationBadge() {
         const names = {
           workshop: 'Железнодорожный цех',
+          coke: 'Коксовый цех',
           room_master: 'Цех — Кабинет мастера',
           room_econ: 'Цех — Экономист и кладовщик',
           room_food: 'Цех — Комната приёма пищи',

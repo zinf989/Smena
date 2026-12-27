@@ -143,6 +143,7 @@
       }
 
       function sendInspector(scene) {
+        if (scene === 'coke') return; // на рампе охраны труда нет
         if (isZhdcInfected()) return; // после заражения охраны труда нет
         const pool = SAFETY_PEOPLE.filter(p => !(scene === 'sbo_women' && !p.woman) && !(scene === 'sbo_men' && p.woman));
         const who = pool[Math.floor(Math.random() * pool.length)];
@@ -267,7 +268,7 @@
         document.getElementById('menu-body').innerHTML =
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
           btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' + '</div>' +
-          '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + btn('⇄ Столовая', 'teleport', 'canteen') + '</div>' +
+          '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + btn('🔥 Коксовый цех', 'coke') + btn('⇄ Столовая', 'teleport', 'canteen') + '</div>' +
           btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
@@ -305,6 +306,12 @@
           else if (who === 'canteen') switchScene('canteen', CANTEEN_EXIT_X + 60);
           else if (gameState.scene.startsWith('checkpoint')) switchScene('yard', 1850);
           else switchScene('checkpoint_street', 230);
+        }
+        else if (act === 'coke') {
+          closeMenu();
+          if (activeDialogue || kick || watching || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
+          standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
+          if (gameState.scene === 'coke') cokeReset(); else switchScene('coke', 300);
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }
         else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); if (inspector) inspector.called = true; }

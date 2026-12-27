@@ -57,6 +57,7 @@
       function getCurrentWorldWidth() {
         switch (gameState.scene) {
           case 'workshop': return WORKSHOP_WIDTH;
+          case 'coke': return COKE_WIDTH;
           case 'yard': return YARD_WIDTH;
           case 'canteen': return CANTEEN_WIDTH;
           case 'checkpoint_street': return CP_STREET_WIDTH;

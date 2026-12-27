@@ -666,6 +666,7 @@
       window.addEventListener('keydown', e => { if (seat && e.code === 'Escape' && !gameState.modalOpen && !activeDialogue) standUp(); });
 
       function sceneZoom(scene, width, height) {
+        if (scene === 'coke') return height / 820; // в кадре батарея, рампа и нижний путь ДСМ
         if (scene === 'yard') {
           // Запас над крышей заводоуправления и верхушками труб.
           const verticalFit = Math.max(.1, (height * .78 - 48) / 340);
@@ -752,8 +753,9 @@
         updateExtinguishers(dt, groundY);
         updateSafety(dt);
         updateZombies(dt);
+        updateCoke(dt);
         const actionLabel = ui.btnAction.querySelector('span');
-        const actionText = canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
+        const actionText = gameState.scene === 'coke' ? (coke && coke.down ? 'Удар' : 'Прыжок') : canSprayNow() || spraying ? 'Поливать' : canAttack() ? 'Удар' : 'Действие';
         if (actionLabel.textContent !== actionText) actionLabel.textContent = actionText;
         updateWeather(dt);
         updateVendingQueue(dt);
@@ -788,7 +790,7 @@
           if (view.scene !== realScene) updateOfficeNPCs(dt);
         }
         const showPlayer = gameState.scene === realScene && !(gameState.onBus && gameState.scene === 'checkpoint_street');
-        const zoom = sceneZoom(gameState.scene, cw, ch);
+        const zoom = sceneZoom(gameState.scene, cw, ch) * (gameState.scene === 'coke' ? czZoom() : 1);
         const viewW = cw / zoom;
         const sceneW = getCurrentWorldWidth();
         const busCam = view || kick ? null : busCameraX();
@@ -800,13 +802,14 @@
         cameraX += (targetCamX - cameraX) * 0.14;
 
         const outdoor = gameState.scene === 'yard' || gameState.scene === 'checkpoint_street';
-        const screenGround = outdoor ? ch * .78 : groundY;
+        const screenGround = outdoor ? ch * .78 : gameState.scene === 'coke' ? ch * czView() : groundY;
         const viewTop = groundY - screenGround / zoom, viewBottom = viewTop + ch / zoom;
         ctx.clearRect(0, 0, cw, ch);
         ctx.save(); ctx.translate(0, screenGround - groundY * zoom); ctx.scale(zoom, zoom); ctx.translate(-cameraX, 0);
         const timeSec = Date.now() * 0.001;
         switch (gameState.scene) {
           case 'workshop': drawWorkshop(groundY); break;
+          case 'coke': drawCoke(groundY, viewW); break;
           case 'room_master':
           case 'room_econ':
           case 'room_chief': drawRoom(groundY); break;
@@ -833,14 +836,16 @@
         const nearExt = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const dOff = gameState.drinkAnimTimer > 0 ? Math.sin((gameState.drinkAnimTimer / 28) * Math.PI) : 0;
         if (showPlayer && !(canteenSeated() && gameState.scene === 'canteen')) {
-        if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
+        if (gameState.scene === 'coke' && coke) drawCokeHero(groundY, dOff);
+        else if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
           facing: gameState.facing * spinFacing(), isPlayer: true, walkPhase: gameState.walkPhase,
           drinksCount: gameState.heldDrinks.length, drinkingOffset: dOff,
           playerOutfit: gameState.playerOutfit,
           isCrouched: gameState.isSitting
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
-        drawHeldHammer(groundY);
+        if (!(coke && (coke.dead || coke.fall))) drawHeldHammer(cokeG(groundY));
+        if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawCanteenCarry(groundY);
         drawExtinguisherFront(groundY);
         if (mug.where === 'hand' && !seat) drawSmallMug(gameState.playerX + gameState.facing * 16, groundY - 34, mug.fill, mug.steam);
@@ -879,6 +884,7 @@
         if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround);
         gameState.scene = realScene;
         drawKickCloseup(cw, ch, groundY, zoom);
+        if (gameState.scene === 'coke') drawCokeHud(cw, ch);
 
         if (fadeAlpha > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fadeAlpha + ')'; ctx.fillRect(0, 0, cw, ch); }
         seatFrame();

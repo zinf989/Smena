@@ -147,6 +147,7 @@
           return;
         }
         if (gameState.modalOpen || isTransitioning || gameState.isPlayerShowering || gameState.isPlayerChanging) return;
+        if (gameState.scene === 'coke') { cokeAction(); return; }
         if (seat) { openPcMenuModal(); return; }
         if (canteenSeated()) { standFromLunch(); return; }
         if (gameState.isSitting) {

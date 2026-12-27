@@ -212,6 +212,7 @@
         return Math.max(30, Math.min(sceneWidth(z.scene) - 30, x));
       }
       function zombiesAhead() {
+        if (gameState.scene === 'coke') return cokeAhead();
         const range = weapon ? WEAPONS[weapon].range : 0;
         const d = z => (z.x - gameState.playerX) * gameState.facing;
         return zombies.filter(z => z.scene === gameState.scene && z.hp > 0 && d(z) > -10 && d(z) <= range).sort((a, b) => d(a) - d(b));
