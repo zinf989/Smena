@@ -36,7 +36,8 @@
         if (gameState.scene === 'room_master') {
           return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, { id: 'master', x: 690, range: 90 }, { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
-        if (gameState.scene === 'room_ot') return [exit];
+        if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
+          ...OT_CHAIRS.map(x => ({ id: 'bench_ot_' + x, x, range: 24, isBench: true }))];
         if (gameState.scene === 'room_econ') {
           return [exit, { id: 'economist', x: 360, range: 90 }, { id: 'storekeeper', x: 650, range: 90 }];
         }
@@ -146,6 +147,8 @@
         if (near && near.id === 'storekeeper') { openShop(); return; }
         if (!near) return;
         if (near.id.startsWith('bench_') && !near.isBench) { toggleHammer(near.id); return; }
+
+        if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         // Взаимодействие со скамейкой
         if (near.isBench && broken.has(gameState.scene + ':' + Math.round(near.x))) { showToast('Скамейка сломана'); return; }

@@ -205,6 +205,42 @@
       }
 
       // --- КАБИНЕТ 209: ОХРАНА ТРУДА ---
+      const OT_CHAIRS = [235, 345, 555]; // на стуле 290 лежит каска
+      const OT_SEAT_X = 555; // стул у стола инженера
+      const OT_LOOK = { jacketColor: '#334e68', accentColor: '#e2e8f0', pantsColor: '#1f2937', helmetColor: null, longHair: '#5b3a29', glasses: true, isOffice: true };
+      let otStep = 0; // 0 — не говорили, 1 — ждёт, пока сядем, 2 — инструктаж, 3 — пройден
+
+      function talkOtEngineer() {
+        gameState.facing = gameState.playerX < 728 ? 1 : -1;
+        if (otStep === 3) { startDialogue([{ speaker: 'Инженер', text: 'Хорошо, надеюсь запомнили.' }]); return; }
+        otStep = 1;
+        startDialogue([{ speaker: 'Инженер', text: 'Здравствуйте. Присаживайтесь' }]);
+      }
+
+      function startOtBriefing() {
+        otStep = 2;
+        startDialogue([
+          { speaker: 'Инженер', text: 'Вы к нам на работу? Тогда сначала нужно пройти инструктаж по охране труда.' },
+          { speaker: 'Иванна', text: 'Да, меня направили на инструктаж.' },
+          { speaker: 'Инженер', text: 'Хорошо. Сначала ознакомимся с основными правилами безопасности, а затем вы пройдёте небольшой экзамен.' },
+          { speaker: 'Инженер', text: 'Сначала начнём с правил поведения на территории предприятия, безопасных маршрутов, кардинальных требований…' }
+        ], otBlackout);
+      }
+
+      function otBlackout() {
+        const veil = document.createElement('div');
+        veil.textContent = 'Спустя некоторое время…';
+        veil.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;color:#e2e8f0;display:flex;align-items:center;justify-content:center;font:bold 22px Inter,sans-serif;opacity:0;transition:opacity .6s';
+        document.body.appendChild(veil);
+        gameState.modalOpen = true; gameState.isMovingLeft = gameState.isMovingRight = false;
+        requestAnimationFrame(() => requestAnimationFrame(() => { veil.style.opacity = 1; }));
+        setTimeout(() => { veil.style.opacity = 0; }, 3200);
+        setTimeout(() => {
+          veil.remove(); gameState.modalOpen = false; otStep = 3;
+          startDialogue([{ speaker: 'Инженер', text: 'Хорошо, надеюсь запомнили.' }]);
+        }, 3800);
+      }
+
       function drawOtRoom(groundY) {
         const g = groundY, w = roomW();
         const box = (x, y, bw, bh, c) => { ctx.fillStyle = c; ctx.fillRect(x, g - y, bw, bh); }; // y — высота верха над полом
@@ -250,7 +286,7 @@
         const stool = x => { box(x - 16, 60, 5, 60, '#475569'); box(x - 17, 62, 7, 24, '#92633a'); box(x - 16, 28, 33, 6, '#92633a'); box(x + 12, 22, 4, 22, '#475569'); };
         [235, 290, 345, 555].forEach(stool);
         box(280, 32, 20, 6, '#fb923c'); box(284, 37, 12, 5, '#fb923c'); // каска на сиденье
-        drawChair(728, g, -1); // кресло инженера
+        drawSitter(728, g, -1, OT_LOOK); // инженер в своём кресле
         box(742, 66, 9, 40, '#1f2937'); box(712, 37, 24, 3, '#1f2937');
 
         // стол
@@ -272,6 +308,12 @@
         // вешалка со спецовкой и цветок
         box(905, 150, 46, 4, '#4a2f1a'); box(912, 146, 30, 58, '#1e3a8a'); box(912, 120, 30, 5, '#d1d5db'); box(918, 160, 18, 11, '#f8fafc');
         box(925, 24, 26, 24, '#9a3412'); [[-10, 46], [0, 56], [10, 42]].forEach(([dx, h]) => box(935 + dx, h, 6, h - 24, '#3f7d3a'));
+
+        inspectorGrace = Math.max(inspectorGrace, 5); // инспектор не перебивает инструктаж
+        if (gameState.isSitting) gameState.facing = 1;
+        if (otStep === 1 && gameState.isSitting && gameState.playerX === OT_SEAT_X && !activeDialogue && !gameState.modalOpen) startOtBriefing();
+        if (n && n.id === 'ot_engineer') drawNameTag(728, g - 112, 'Инженер по охране труда', true, '[E] Поговорить');
+        if (n && n.isBench) drawNameTag(n.x, g - 112, 'Стул', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
 
         if (atExit) drawNameTag(ROOM_EXIT_X, g - 168, '◂ В коридор', true, '[E] Выйти');
       }
