@@ -85,6 +85,7 @@
         zhdcBox(1500, groundY - 44, 26, 16, '#1d4ed8'); zhdcBox(1503, groundY - 49, 20, 5, '#0f172a');
         zhdcLine('#111827', 2, [[1512, groundY - 34], [1540, groundY - 18], [1566, groundY - 30], [1590, groundY - 28]]);
         zhdcBox(1588, groundY - 31, 14, 5, '#64748b');
+        drawZhdcRuinBack(groundY);
       }
 
       // --- СЛЕДЫ КАТАСТРОФЫ (поверх стен пристроек, под людьми) ---
@@ -113,6 +114,7 @@
 
       function drawZhdcInfectedDecor(groundY) {
         const f = groundY; // уровень пола
+        drawZhdcRuin(groundY); // износ и разрушения — под прежними деталями
         // локальные тени в углах и у оборудования
         for (const [x, rx] of [[20, 90], [705, 80], [1075, 90], [1760, 120], [2245, 110]]) zhdcGlow(x, f - 20, rx, 95, '0,0,0', 0.55);
 
@@ -151,6 +153,141 @@
         // незаконченная работа на верстаках (если верстак цел)
         if (!broken.has('workshop:1950')) { zhdcBox(1872, f - 61, 9, 13, '#e2e8f0'); zhdcPaper(1945, f - 51, 0.15); zhdcLine('#94a3b8', 3, [[1896, f - 51], [1914, f - 53]]); }
         if (!broken.has('workshop:2100')) { zhdcTurned(2040, f - 52, 1.57, () => zhdcBox(-4, -7, 8, 14, '#e2e8f0')); zhdcOval(2056, f - 48, 14, 2, '#3f2a14'); zhdcPaper(2100, f - 51, -0.2); }
+      }
+
+      // --- ИЗНОС: СТЕНЫ И ПОЕЗД (тёмные тона, свет не меняется) ---
+      function drawZhdcRuinBack(groundY) {
+        const g = groundY;
+        // грязные потёки и ржавчина на балке и трубе
+        zhdcSpan(67, 10, WORKSHOP_WIDTH, (x, i) => {
+          zhdcBox(x + zhdcRnd(i + 61) * 40, g - 136, 2 + zhdcRnd(i) * 2, 14 + zhdcRnd(i + 62) * 46, 'rgba(5,8,14,0.34)');
+          if (i % 3 === 0) zhdcBox(x, g - 62, 14 + zhdcRnd(i + 63) * 16, 6, 'rgba(124,45,18,0.55)');
+          if (i % 4 === 1) zhdcBox(x + 11, g - 56, 2, 8 + zhdcRnd(i + 64) * 14, 'rgba(124,45,18,0.45)');
+        });
+        // тепловоз и вагоны: те же сдвиг и масштаб, что в drawWorkshop
+        ctx.save(); ctx.translate(1120, g - 46); ctx.scale(0.95, 0.95);
+        zhdcOval(40, -86, 46, 9, 'rgba(3,5,10,0.45)'); // копоть
+        zhdcBox(2, -48, 231, 16, 'rgba(10,8,6,0.34)');
+        [270, 495, 720, 945].forEach((x, i) => {
+          for (let k = 0; k < 9; k++) {
+            const rx = x + 6 + zhdcRnd(i * 13 + k) * 190, ry = -80 + zhdcRnd(i * 7 + k + 2) * 30;
+            zhdcOval(rx, ry, 3 + zhdcRnd(k + i) * 6, 2 + zhdcRnd(k + i + 1) * 3, 'rgba(154,66,18,0.45)');
+            zhdcBox(rx - 1, ry, 2, 8 + zhdcRnd(k + i + 2) * 18, 'rgba(67,20,7,0.55)');
+          }
+          zhdcBox(x, -44, 208, 13, 'rgba(10,8,6,0.38)');
+          // вмятина и царапины
+          const d = x + 40 + zhdcRnd(i + 70) * 110;
+          zhdcOval(d, -56, 15, 10, 'rgba(0,0,0,0.3)');
+          zhdcLine('rgba(214,165,138,0.45)', 1, [[d - 14, -66], [d + 4, -57], [d + 17, -52]]);
+          zhdcLine('rgba(214,165,138,0.3)', 1, [[d - 17, -61], [d + 2, -52]]);
+        });
+        ctx.restore();
+        // след ладони и смазанная полоса на вагоне
+        zhdcHand(1668, g - 82, 0.5); zhdcLine('rgba(127,29,29,0.7)', 3, [[1668, g - 74], [1686, g - 66], [1708, g - 63]]);
+      }
+
+      // --- МЕЛКИЕ ДЕТАЛИ РАЗРУШЕНИЙ ---
+      function zhdcCrack(x, y, k) {
+        zhdcLine('#1f2937', 1.5, [[x, y], [x + 7 * k, y + 11], [x + 3 * k, y + 19], [x + 12 * k, y + 33], [x + 9 * k, y + 44]]);
+        zhdcLine('#1f2937', 0.8, [[x + 7 * k, y + 11], [x + 19 * k, y + 14]]);
+        zhdcLine('#1f2937', 0.8, [[x + 3 * k, y + 19], [x - 8 * k, y + 27]]);
+      }
+      function zhdcBrokenBricks(x, y) { // выбитые кирпичи и крошка под ними
+        zhdcPoly('#4a2c22', [[x, y], [x + 28, y - 2], [x + 30, y + 13], [x + 17, y + 15], [x + 15, y + 27], [x - 3, y + 26], [x - 5, y + 14], [x + 2, y + 12]]);
+        for (const [dx, dy] of [[2, 3], [17, 3], [-1, 17]]) zhdcBox(x + dx, y + dy, 11, 7, '#6b3a2a');
+        zhdcLine('#94a3b8', 1, [[x - 3, y + 26], [x + 15, y + 27], [x + 17, y + 15], [x + 30, y + 13]]);
+      }
+      function zhdcRubble(x, y, n) {
+        for (let k = 0; k < n; k++) {
+          const px = x + (zhdcRnd(x + k) - 0.5) * 44, py = y + zhdcRnd(x + k + 5) * 9, r = 2 + zhdcRnd(x + k + 9) * 4;
+          zhdcPoly(k % 3 ? '#64748b' : '#6b3a2a', [[px - r, py], [px - r * 0.3, py - r], [px + r, py - r * 0.4], [px + r * 0.6, py + 1]]);
+        }
+      }
+
+      // стена пристройки: грязь, трещины, копоть; двери и таблички не перекрываются
+      function zhdcRuinWall(x, w, g) {
+        const top = g - 180;
+        ctx.save(); ctx.beginPath(); ctx.rect(x, top, w, 180);
+        for (const d of [...ANNEX_DOORS.map(a => a.x), FOOD_DOOR_X]) {
+          ctx.rect(d - 39, g - 121, 78, 121); ctx.rect(d - 81, g - 149, 162, 24);
+        }
+        ctx.clip('evenodd');
+        const grime = ctx.createLinearGradient(0, top, 0, g);
+        grime.addColorStop(0, 'rgba(15,23,42,0.18)'); grime.addColorStop(0.25, 'rgba(15,23,42,0)');
+        grime.addColorStop(0.65, 'rgba(48,36,24,0)'); grime.addColorStop(1, 'rgba(48,36,24,0.34)');
+        zhdcBox(x, top, w, 180, grime);
+        for (let i = 0; i < w / 17; i++) {
+          const n = x + i;
+          zhdcBox(x + zhdcRnd(n) * w, top, 1.5 + zhdcRnd(n + 1) * 4, 20 + zhdcRnd(n + 2) * 75, 'rgba(30,41,59,0.12)');
+          zhdcOval(x + zhdcRnd(n + 3) * w, top + zhdcRnd(n + 4) * 180, 5 + zhdcRnd(n + 5) * 16, 3 + zhdcRnd(n + 6) * 9, 'rgba(51,44,36,0.11)');
+        }
+        ctx.restore();
+      }
+
+      function drawZhdcRuin(groundY) {
+        const g = groundY;
+        zhdcRuinWall(40, 600, g); zhdcRuinWall(FOOD_DOOR_X - 110, 220, g);
+        for (const [x, y, k] of [[84, 176, 1], [262, 96, -1], [428, 178, 1], [622, 104, -1], [872, 112, 1], [1064, 178, -1]]) zhdcCrack(x, g - y, k);
+        for (const [x, y] of [[196, 82], [420, 58], [868, 44]]) { zhdcBrokenBricks(x, g - y); zhdcRubble(x + 12, g - 2, 9); }
+        // двери: царапины, вмятины, грязь; жёлтая рамка «рядом» остаётся видна
+        for (const d of [...ANNEX_DOORS.map(a => a.x), FOOD_DOOR_X]) {
+          zhdcBox(d - 33, g - 30, 66, 28, 'rgba(10,8,6,0.3)');
+          zhdcOval(d - 8, g - 32, 13, 9, 'rgba(0,0,0,0.28)');
+        }
+        for (const [x, y] of [[126, 96], [534, 92], [958, 78]])
+          for (let k = 0; k < 3; k++) zhdcLine('rgba(214,180,140,0.6)', 1.2, [[x + k * 7, g - y], [x + k * 7 + 9, g - y + 30]]);
+        zhdcLine('rgba(127,29,29,0.8)', 4, [[560, g - 62], [552, g - 40], [556, g - 8]]);
+        // надколотые таблички: только по краям, надписи читаются
+        for (const [x, half] of [[140, 74], [340, 74], [540, 74], [FOOD_DOOR_X, 80]]) {
+          zhdcPoly('#64748b', [[x + half, g - 148], [x + half - 11, g - 148], [x + half, g - 139]]);
+          zhdcLine('rgba(203,213,225,0.5)', 0.8, [[x - half, g - 130], [x - half + 6, g - 137], [x - half + 4, g - 148]]);
+        }
+        // стенд строповки: треснувшее стекло и грязный угол
+        zhdcLine('rgba(30,41,59,0.6)', 1, [[677, g - 146], [700, g - 128], [694, g - 104], [700, g - 128], [724, g - 122], [745, g - 150]]);
+        zhdcOval(842, g - 56, 12, 9, 'rgba(48,36,24,0.35)');
+        // пол: масло, грязь, дорожки следов эвакуации
+        for (const [x, y, rx] of [[330, 40, 34], [860, 56, 26], [1240, 30, 44], [1610, 58, 38], [1990, 16, 30], [2250, 46, 26]]) {
+          zhdcOval(x, g + y, rx, rx * 0.18, 'rgba(3,6,12,0.55)'); zhdcOval(x + rx * 0.7, g + y + 4, rx * 0.35, rx * 0.07, 'rgba(3,6,12,0.45)');
+          zhdcOval(x - rx * 0.3, g + y - 1, rx * 0.3, 1.2, 'rgba(100,116,139,0.35)');
+        }
+        zhdcSpan(34, 180, 2300, (x, i) => {
+          if (zhdcRnd(i + 90) > 0.45) zhdcOval(x, g + 48 + (i % 2) * 7, 6, 2.2, 'rgba(8,10,16,0.45)');
+        });
+        for (const x of [640, 1130, 1500, 2030]) zhdcRubble(x, g + 24, 6);
+        // осколки стекла
+        zhdcSpan(580, 370, WORKSHOP_WIDTH - 200, x => {
+          for (let k = 0; k < 7; k++) {
+            const px = x + zhdcRnd(x + k) * 60, py = g + 6 + zhdcRnd(x + k + 1) * 14;
+            zhdcPoly('rgba(148,163,184,0.55)', [[px, py], [px + 5, py - 2], [px + 3, py + 2]]);
+          }
+        });
+        // брошенное в спешке: перчатки, ботинок, сумка, респиратор
+        for (const [x, y, a] of [[465, 40, 0.4], [1215, 14, -0.7], [1840, 44, 1.9]]) zhdcTurned(x, g + y, a, () => {
+          zhdcOval(0, 0, 6, 4.5, '#a16207'); for (const k of [-4, -1, 2]) zhdcBox(k, -9, 2.2, 7, '#a16207'); zhdcBox(-5, 3, 10, 4, '#57534e');
+        });
+        zhdcTurned(600, g + 16, -0.2, () => { zhdcBox(-6, -12, 9, 13, '#1c1917'); zhdcBox(-6, -2, 17, 6, '#1c1917'); zhdcBox(-6, 3, 17, 2, '#57534e'); });
+        zhdcTurned(1030, g + 30, 0.15, () => {
+          zhdcOval(0, 7, 20, 3, 'rgba(0,0,0,0.4)'); zhdcBox(-15, -8, 30, 15, '#3f4a3a'); zhdcBox(-15, -8, 30, 5, '#2f382c');
+          zhdcLine('#1c1917', 2, [[-9, -8], [-4, -15], [8, -13], [11, -8]]); zhdcBox(-3, -5, 6, 4, '#64748b');
+        });
+        zhdcOval(1590, g + 20, 9, 7, '#475569'); zhdcDot(1590, g + 21, 3.5, '#1e293b'); zhdcLine('#1e293b', 1.5, [[1581, g + 18], [1566, g + 25], [1556, g + 22]]);
+        // верстаки: содранный край, свисающая тряпка, рассыпанный крепёж (сломанные не трогаем)
+        for (const x of [1920, 2070]) if (!broken.has('workshop:' + (x + 30))) {
+          for (let k = 0; k < 6; k++) zhdcBox(x - 58 + k * 21, g - 47 + (k % 3) * 2, 12, 1.5, 'rgba(20,10,4,0.75)');
+          zhdcPoly('#57534e', [[x - 34, g - 48], [x - 16, g - 48], [x - 19, g - 24], [x - 25, g - 29], [x - 32, g - 22]]);
+          for (let k = 0; k < 9; k++) zhdcDot(x - 50 + zhdcRnd(x + k) * 100, g + 5 + zhdcRnd(x + k + 2) * 12, 1.6, '#64748b');
+        }
+        // бочки: ржавчина, потёки и лужа у одной из них
+        zhdcOval(2196, g + 8, 44, 6, 'rgba(3,6,12,0.6)');
+        for (const x of [666, 2165, 2203, 2241]) if (!broken.has('workshop:' + x)) {
+          zhdcBox(x - 17, g - 52, 34, 52, 'rgba(10,12,18,0.3)');
+          for (let k = 0; k < 9; k++) zhdcDot(x - 12 + zhdcRnd(x + k + 20) * 24, g - 6 - zhdcRnd(x + k + 30) * 40, 1 + zhdcRnd(k + x) * 2.2, 'rgba(124,45,18,0.8)');
+          zhdcBox(x - 4, g - 46, 3, 30, 'rgba(3,6,12,0.6)');
+          zhdcLine('rgba(203,213,225,0.35)', 1, [[x - 13, g - 30], [x + 2, g - 24], [x + 13, g - 25]]);
+        }
+        // низкий тёмный дым у пола, медленно плывёт
+        const t = Date.now() / 1000;
+        zhdcSpan(260, 120, WORKSHOP_WIDTH, (x, i) => zhdcGlow(x + Math.sin(t * 0.2 + i) * 40, g + 2, 150, 26, '71,85,105', 0.2));
       }
 
       // --- ЛАМПЫ вместо обычных: те же места, часть выключена ---
