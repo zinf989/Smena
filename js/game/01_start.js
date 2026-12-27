@@ -183,6 +183,7 @@
       };
 
       // --- СОСТОЯНИЕ ИГРЫ (старт на улице прямо перед СБО (баня)) ---
+      const SAP_QUEST_ENABLED = false; // квест с заказами SAP временно отключён; true — вернуть
       const gameState = {
         scene: 'room_econ', // старт у кладовщика
         // ЖДЦ после заражения; false — мирная версия. Значение берётся из сохранения
@@ -209,7 +210,7 @@
         deskDrinks: [],
         drinkAnimTimer: 0,
         // Образ Иванны: 'work' | 'civilian' | 'towel'
-        playerOutfit: 'work',
+        playerOutfit: 'civilian',
         // Полоса прогрузки переодевания игрока (внутри камеры шкафчика)
         isPlayerChanging: false,
         playerChangeProgress: 0,

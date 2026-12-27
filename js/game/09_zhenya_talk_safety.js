@@ -132,6 +132,7 @@
       ];
       const SAFETY_SCENES = ['room_food', 'yard', 'workshop', 'office', 'office_2f', 'sbo_hall', 'sbo_women', 'sbo_men', 'checkpoint', 'checkpoint_street', 'room_master', 'room_econ'];
       let inspector = null, inspectorTimer = 30, inspectorGrace = 0, escort = null;
+      let patrolOn = (() => { try { return localStorage.getItem('smena.patrol') !== '0'; } catch (e) { return true; } })();
 
       function sceneWidth(scene) {
         const current = gameState.scene;
@@ -155,7 +156,7 @@
 
       function violation() {
         if (spraying) return 'поливала из огнетушителя';
-        if (gameState.scene === 'workshop' && gameState.playerOutfit !== 'work') return 'ходила по цеху без робы и каски';
+        if (gameState.scene === 'workshop' && gameState.playerOutfit !== 'work' && introStep > 0) return 'ходила по цеху без робы и каски';
         if (gameState.playerOutfit === 'towel' && !gameState.scene.startsWith('sbo_')) return 'разгуливала по заводу в полотенце';
         return null;
       }
@@ -172,9 +173,11 @@
           else if (!busy) finishEscort();
           return;
         }
+        if (!patrolOn && inspector && !inspector.called) inspector = null; // вызванный вручную остаётся
         if (busy) return;
         inspectorGrace -= dt;
         if (!inspector) {
+          if (!patrolOn) return;
           inspectorTimer -= dt;
           if (inspectorTimer <= 0) {
             sendInspector(Math.random() < 0.5 ? gameState.scene === 'room_chief' ? 'workshop' : gameState.scene : SAFETY_SCENES[Math.floor(Math.random() * SAFETY_SCENES.length)]);
@@ -264,7 +267,7 @@
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
           btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' + '</div>' +
           '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + '</div>' +
-          btn('👥 Расположение', 'page', 'disp') +
+          btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Бесконечные патроны: ' + (cheats.ammo ? 'ВКЛ ✅' : 'выкл'), 'ammo') +
           btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
@@ -301,7 +304,11 @@
           else switchScene('checkpoint_street', 230);
         }
         else if (act === 'disp') { disposition[who] = Math.max(0, Math.min(100, disposition[who] + d)); renderMenu(); }
-        else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); }
+        else if (act === 'safety') { closeMenu(); inspectorGrace = 0; sendInspector(gameState.scene); if (inspector) inspector.called = true; }
+        else if (act === 'patrol') {
+          patrolOn = !patrolOn; try { localStorage.setItem('smena.patrol', patrolOn ? '1' : '0'); } catch (e) {}
+          renderMenu();
+        }
         else if (act === 'page') { menuPage = who; renderMenu(); }
         else if (act === 'god' || act === 'ammo') { cheats[act] = !cheats[act]; renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
@@ -325,13 +332,13 @@
       function newShift() {
         // обиды остывают: на 2 пункта к базовому значению
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
-        resetShiftFlags(); otStep = 0;
+        resetShiftFlags(); otStep = 0; introStep = 0; introMet.clear();
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
         const previousScene = gameState.scene;
         gameState.scene = 'room_econ'; gameState.questStage = 0; gameState.playerX = 600; turnstileOpenUntil = 0; resetBus(); resetExtinguishers(); updateExtUI();
-        gameState.playerOutfit = 'work'; gameState.isPlayerShowering = false; gameState.isSitting = false;
+        gameState.playerOutfit = 'civilian'; gameState.isPlayerShowering = false; gameState.isSitting = false;
         gameState.hasBossSignature = false; gameState.hasPrintedSheets = false;
         gameState.questTargets = []; gameState.vendingInserted = 0; zhenyaOffered = false; coffeeTreat = null;
         gameState.heldDrinks = []; gameState.deskDrinks = []; sapOrders = []; gameState.seasoning = null; gameState.seasoningFrom = -1;

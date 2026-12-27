@@ -52,8 +52,7 @@
         }
         if (tea.req && free && !tea.held && k.state === 'idle' && (tea.req.t -= dt) <= 0) {
           tea.req = null; goKettle(chief, 'switch');
-          if (++tea.ignores >= 2) changeDisp('boss', -1);
-          else showToast('Евгений Викторович сам пошёл ставить чайник');
+          showToast('Евгений Викторович сам пошёл ставить чайник');
         }
         const talkingInWorkshop = gameState.scene === 'workshop' && activeDialogue?.some(line => line.speaker === 'Евгений Викторович');
         if (tea.out && (talkingInWorkshop || (gameState.scene === 'workshop' && (inventoryDialog.open || phoneDialog.open)))) return;
@@ -664,6 +663,7 @@
             gameState.playerChangeProgress = 0;
             gameState.playerOutfit = gameState.playerPendingOutfit;
             gameState.playerPendingOutfit = null;
+            updateQuestUI();
             if (ui.lockerLoadingOverlay) ui.lockerLoadingOverlay.classList.add('hidden');
             setLockerButtonsDisabled(false);
             drawLockerModalCanvas();

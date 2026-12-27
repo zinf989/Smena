@@ -20,6 +20,8 @@
         if (gameState.scene === 'workshop') {
           return [
             ...(tea.out ? [{ id: 'boss', x: tea.walkX, range: 88 }] : []),
+            ...(introStep === 2 && workshopChat && !isZhdcInfected()
+              ? [{ id: 'worker_sanya', x: workshopChat.x1, range: 45 }, { id: 'worker_oleg', x: workshopChat.x2, range: 45 }] : []),
             ...ANNEX_DOORS.map(d => ({ id: d.id, x: d.x, range: 60 })),
             { id: 'sling_stand', x: 765, range: 80 },
             { id: 'to_food', x: FOOD_DOOR_X, range: 60 },
@@ -144,10 +146,14 @@
         if (canSprayNow()) { sprayHeldDown = true; startSpray(); return; }
         const near = getNearbyInteractable();
         if (canAttack()) { attack(); return; }
-        if (near && near.id === 'storekeeper') { openShop(); return; }
+        if (near && near.id === 'storekeeper') {
+          if (otStep === 5 && introStep === 0) talkStorekeeperUniform(); else openShop();
+          return;
+        }
         if (!near) return;
         if (near.id.startsWith('bench_') && !near.isBench) { toggleHammer(near.id); return; }
 
+        if (near.id.startsWith('worker_')) { talkWorker(near.id); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         // звук двери на всех переходах, кроме лестниц
@@ -219,7 +225,7 @@
         } else if (near.id === 'boss') {
           if (otStep === 4) { talkBossNewcomer(); return; } // первое знакомство после экзамена
           // Проверка одежды Иванны перед работой
-          if (gameState.playerOutfit === 'civilian') {
+          if (gameState.playerOutfit === 'civilian' && introStep > 0) { // до выдачи формы не ругает
             if (!shiftFlags.robe) { shiftFlags.robe = true; changeDisp('boss', -3); }
             startDialogue([{ speaker: 'Евгений Викторович', mood: 'angry', ivanna: 'scared', text: 'Иванна, ты чего в гражданском? По технике безопасности так на работу нельзя! Иди в СБО и переодевайся в робу и каску, потом подходи.' }]);
             return;
@@ -232,7 +238,9 @@
 
           if (gameState.heldDrinks.some((d, i, a) => i === a.length - 1 && d.spice)) { giveSpiced('boss'); return; }
 
-          if (gameState.heldDrinks.length > 0 && gameState.questStage !== 0 && !(gameState.questStage === 2 && !gameState.hasBossSignature)) {
+          if (talkBossStory()) return;
+
+          if (gameState.heldDrinks.length > 0 && (gameState.questStage !== 0 || !SAP_QUEST_ENABLED) && !(gameState.questStage === 2 && !gameState.hasBossSignature)) {
             const treat = gameState.heldDrinks.pop(); updateDrinkButtonUI();
             giveOnce('coffee', 'boss', 4);
             startDialogue([
@@ -242,6 +250,7 @@
             return;
           }
           giveOnce('talk', 'boss', 1);
+          if (!SAP_QUEST_ENABLED || introStep < 3) { bossStoryReminder(); return; }
           if (gameState.questStage === 0) {
             generateQuestTargets();
             const listText = gameState.questTargets.map((t, i) => (i + 1) + ') ' + t.kind + ': «' + t.title + '»').join(' • ');

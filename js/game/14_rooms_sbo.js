@@ -190,7 +190,7 @@
             ctx.fillStyle = '#b45309'; ctx.fillRect(774, groundY - sh - 26, 30, 26); ctx.fillRect(812, groundY - sh - 20, 34, 20);
           });
           if (nearbyId === 'economist') drawNameTag(394, groundY - 108, 'Экономист', true, '[E] Поговорить');
-          if (nearbyId === 'storekeeper') drawNameTag(684, groundY - 108, 'Кладовщик', true, '[E] Склад');
+          if (nearbyId === 'storekeeper') drawNameTag(684, groundY - 108, 'Кладовщик', true, otStep === 5 && introStep === 0 ? '[E] Поговорить' : '[E] Склад');
         } else {
           drawReport(230, groundY - 220);
           drawWagonPhoto(390, groundY - 220);
@@ -198,7 +198,7 @@
           drawReport(730, groundY - 220);
           drawBossRoom(groundY, nearbyId);
           if (nearbyId === 'boss') {
-            const hint = (gameState.playerOutfit === 'work' && gameState.heldDrinks.length > 0 && gameState.questStage !== 0 && !(gameState.questStage === 2 && !gameState.hasBossSignature)) ? '[E] Угостить' : '[E] Поговорить';
+            const hint = (gameState.playerOutfit === 'work' && gameState.heldDrinks.length > 0 && (gameState.questStage !== 0 || !SAP_QUEST_ENABLED) && !(gameState.questStage === 2 && !gameState.hasBossSignature)) ? '[E] Угостить' : '[E] Поговорить';
             drawNameTag(chief.x, groundY - 122, 'Евгений Викторович', true, hint);
           }
         }
@@ -271,6 +271,7 @@
         const result = 'Ваш результат: ' + score + ' из ' + OT_EXAM.length + '. ';
         if (score < OT_PASS) { startDialogue([{ speaker: 'Инженер', text: result + 'Пока не сдано. Подумайте и подходите на пересдачу.' }]); return; }
         otStep = 4;
+        updateQuestUI();
         startDialogue([{ speaker: 'Инженер', text: result + 'Экзамен сдан!' }, { speaker: 'Инженер', text: 'Ах да… и вот ещё что…' }], showOtCard);
       }
 
@@ -317,7 +318,85 @@
           boss('Сначала сходите к кладовщику. Получите рабочую одежду и каску. Без этого в цехе делать нечего.'),
           me('Хорошо. А где его найти?'),
           boss('Кабинет рядом. Спросите у него, он выдаст всё необходимое.')
-        ], () => { otStep = 5; });
+        ], () => { otStep = 5; updateQuestUI(); });
+      }
+
+      // --- НАЧАЛО ИГРЫ: РОБА И «ПЕРВЫЙ РАБОЧИЙ ДЕНЬ» ---
+      let introStep = 0; // 0 — формы нет, 1 — выдана, 2 — знакомимся с работниками, 3 — задание выполнено
+      const introMet = new Set();
+      const bossLine = text => ({ speaker: 'Евгений Викторович', text }), ivannaLine = text => ({ speaker: 'Иванна', text });
+
+      function updateIntroQuestUI() {
+        let text, count = '0/1';
+        if (otStep < 4) text = 'Пройдите инструктаж по охране труда (каб. 209)';
+        else if (otStep === 4) text = 'Отметьтесь у начальника цеха';
+        else if (introStep === 0) text = 'Получите робу и каску у кладовщика';
+        else if (introStep === 1) text = gameState.playerOutfit === 'work' ? 'Вернитесь к начальнику цеха' : 'Переоденьтесь в шкафчике №21 (СБО)';
+        else {
+          count = introMet.size + '/2';
+          text = '«Первый рабочий день»: ' + (introStep === 3 ? 'выполнено' : introMet.size < 2 ? 'познакомьтесь с работниками цеха' : 'вернитесь к начальнику');
+        }
+        ui.questText.textContent = text; ui.questCounter.textContent = count;
+      }
+
+      function talkStorekeeperUniform() {
+        const keeper = text => ({ speaker: 'Кладовщик', text });
+        startDialogue([
+          keeper('А, новенькая? Начальник уже отправил?'),
+          ivannaLine('Да. Сказал получить у вас рабочую одежду и каску.'),
+          keeper('Так, сейчас посмотрим... Вот тебе роба, а вот каска. Береги, второй комплект просто так не выдам.'),
+          ivannaLine('Спасибо.'),
+          keeper('Не за что. Только в цех без каски не суйся, начальник этого не любит.'),
+          ivannaLine('Надо переодеться. Мой шкафчик №21 — в женской раздевалке СБО.')
+        ], () => { introStep = 1; updateQuestUI(); showToast('Получено: рабочая роба и защитная каска'); });
+      }
+
+      // Разговоры с начальником по сюжету; false — сюжетного разговора сейчас нет
+      function talkBossStory() {
+        if (introStep === 1 && gameState.playerOutfit === 'work') {
+          startDialogue([
+            bossLine('Ну что, форму получила?'),
+            ivannaLine('Да, всё получила. Можно приступать.'),
+            bossLine('Хорошо. Для начала познакомься с цехом и его работниками. Не хватало ещё, чтобы ты в первый день заблудилась.'),
+            ivannaLine('А с чего мне начать?'),
+            bossLine('Сходи к рабочим, узнай, чем они занимаются. Заодно посмотри, где у нас что находится. Потом вернёшься ко мне.')
+          ], () => {
+            introStep = 2; generateWorkshopChatEvent(); updateQuestUI();
+            showToast('Новое задание: «Первый рабочий день»');
+          });
+          return true;
+        }
+        if (introStep === 2 && introMet.size === 2) {
+          startDialogue([
+            bossLine('Ну как, познакомилась с народом?'),
+            ivannaLine('Да, немного осмотрелась. Вроде разобралась.'),
+            bossLine('Вот и хорошо. Осваивайся, работы у нас хватает.')
+          ], () => { introStep = 3; updateQuestUI(); showToast('Задание «Первый рабочий день» выполнено'); });
+          return true;
+        }
+        return false;
+      }
+
+      function bossStoryReminder() {
+        const text = otStep < 4 ? 'Сначала пройди инструктаж по охране труда в 209-м кабинете.'
+          : introStep === 0 ? 'Сначала сходи к кладовщику за робой и каской.'
+          : introStep === 2 ? 'Сходи в цех, познакомься с рабочими. Потом вернёшься ко мне.'
+          : 'Осваивайся, работы у нас хватает.';
+        startDialogue([bossLine(text)]);
+      }
+
+      function talkWorker(id) {
+        const sanya = id === 'worker_sanya', name = sanya ? 'Слесарь Саня' : 'Сварщик Олег';
+        const say = text => ({ speaker: name, text });
+        gameState.facing = gameState.playerX < (sanya ? workshopChat.x1 : workshopChat.x2) ? 1 : -1;
+        if (introMet.has(id)) { startDialogue([say('Осматривайся, не стесняйся.')]); return; }
+        startDialogue([
+          ivannaLine('Здравствуйте, я Иванна, новенькая. А чем вы тут занимаетесь?'),
+          ...(sanya
+            ? [say('Саня, слесарь. Ремонтирую узлы вагонов: тележки, автосцепки, тормоза.'), say('Стенд со схемами строповки тоже глянь, пригодится.')]
+            : [say('Олег, сварщик. Завариваю трещины и латаю кузова вагонов.'), say('На дугу без маски не смотри. И под грузом не стой.')]),
+          ivannaLine('Поняла, спасибо!')
+        ], () => { introMet.add(id); updateQuestUI(); });
       }
 
       function otBlackout() {

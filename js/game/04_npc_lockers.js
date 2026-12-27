@@ -420,8 +420,8 @@
           c.fillRect(jx + 7, jy + 68, 18, 22); c.strokeRect(jx + 7, jy + 68, 18, 22);
         }
 
-        // 2) РАБОЧАЯ РОБА (стилизована под фото: тёмно-серая, красный воротник/вставки, белые полосы, флаг UA)
-        if (outfit !== 'work') {
+        // 2) РАБОЧАЯ РОБА (видна после выдачи кладовщиком; стилизована под фото: тёмно-серая, красный воротник/вставки, белые полосы, флаг UA)
+        if (outfit !== 'work' && introStep > 0) {
           const rx = ix + 195, ry = rodY + 26;
           drawHanger(rx, rodY + 2);
           // Рукава с красными вставками и белыми СОП
@@ -534,7 +534,7 @@
         c.restore();
 
         // 4) Белая каска с красной эмблемой (кладётся вниз, когда Иванна НЕ в робе)
-        if (outfit !== 'work') {
+        if (outfit !== 'work' && introStep > 0) {
           c.save();
           c.translate(ix + 114, floorY - 4);
           c.fillStyle = '#f8fafc';
@@ -661,6 +661,7 @@
         ui.lockerLoadingOverlay.classList.remove('hidden');
       }
       ui.lockerBtnWork.addEventListener('click', () => {
+        if (introStep === 0) { showToast('Робы и каски ещё нет — получите у кладовщика'); return; }
         startPlayerOutfitChange('work', 'Одевается...');
       });
       ui.lockerBtnCivilian.addEventListener('click', () => {

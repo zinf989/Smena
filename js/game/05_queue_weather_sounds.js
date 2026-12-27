@@ -245,7 +245,8 @@
 
       function generateWorkshopChatEvent() {
         workshopChat = null;
-        if (Math.random() > 0.65) return;
+        const needed = introStep === 2; // по заданию Саня и Олег всегда на месте
+        if (!needed && Math.random() > 0.65) return;
         const roll = Math.random();
         let topic = 'joke';
         let lines = [];
@@ -280,7 +281,7 @@
         } else {
           topic = 'coffee';
           const agree = Math.random() < 0.5;
-          leaveAfter = agree;
+          leaveAfter = agree && !needed;
           lines = agree
             ? [
                 { speaker: 0, text: 'Олег, пойдём кофе попьём?' },
