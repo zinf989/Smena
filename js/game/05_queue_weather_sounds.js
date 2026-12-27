@@ -437,7 +437,8 @@
         coffee: 'sound/coffee.mp3',
         print: 'sound/print.mp3',
         spray: 'sound/spray.mp3',
-        paper: 'sound/paper.mp3'
+        paper: 'sound/paper.mp3',
+        door: 'sound/door.mp3'
       };
       SFX_DATA.bank = 'sound/bank.mp3'; // звук уведомления Приват24 (privat-bank.mp3)
       const sfxBuffers = {};
@@ -455,6 +456,12 @@
         }
       }
       ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, loadSfx, { passive: true }));
+
+      function playShot(name) {
+        ensureAudio();
+        if (!audioCtx || !sfxBuffers[name]) return;
+        const src = audioCtx.createBufferSource(); src.buffer = sfxBuffers[name]; src.connect(audioCtx.destination); src.start();
+      }
 
       // Зацикленный звук; возвращает функцию плавной остановки
       function loopSfx(name, volume) {

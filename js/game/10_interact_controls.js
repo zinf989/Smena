@@ -150,6 +150,9 @@
 
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
+        // звук двери на всех переходах, кроме лестниц
+        if (/^(to_|exit_room$|door_209$)/.test(near.id) && !near.id.startsWith('to_office_')) playShot('door');
+
         // Взаимодействие со скамейкой
         if (near.isBench && broken.has(gameState.scene + ':' + Math.round(near.x))) { showToast('Скамейка сломана'); return; }
         if (near.isBench) {
@@ -214,6 +217,7 @@
         } else if (near.id === 'cp_booth') {
           startDialogue([{ speaker: 'Дежурный охраны', text: 'Если забыли пропуск — подойдите к окошку, оформим временный.' }]);
         } else if (near.id === 'boss') {
+          if (otStep === 4) { talkBossNewcomer(); return; } // первое знакомство после экзамена
           // Проверка одежды Иванны перед работой
           if (gameState.playerOutfit === 'civilian') {
             if (!shiftFlags.robe) { shiftFlags.robe = true; changeDisp('boss', -3); }

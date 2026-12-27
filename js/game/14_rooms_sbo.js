@@ -208,11 +208,11 @@
       const OT_CHAIRS = [235, 345, 555]; // на стуле 290 лежит каска
       const OT_SEAT_X = 555; // стул у стола инженера
       const OT_LOOK = { jacketColor: '#334e68', accentColor: '#e2e8f0', pantsColor: '#1f2937', helmetColor: null, longHair: '#5b3a29', glasses: true, isOffice: true };
-      let otStep = 0; // 0 — не говорили, 1 — ждёт, пока сядем, 2 — инструктаж, 3 — пройден
+      let otStep = 0; // 0 — не говорили, 1 — ждёт, пока сядем, 2 — инструктаж, 3 — прослушан, 4 — экзамен сдан, 5 — отметились у начальника
 
       function talkOtEngineer() {
         gameState.facing = gameState.playerX < 728 ? 1 : -1;
-        if (otStep === 4) { startDialogue([{ speaker: 'Инженер', text: 'Удачной работы!' }]); return; }
+        if (otStep >= 4) { startDialogue([{ speaker: 'Инженер', text: 'Удачной работы!' }]); return; }
         if (otStep === 3) { startOtExam([]); return; } // пересдача
         otStep = 1;
         startDialogue([{ speaker: 'Инженер', text: 'Здравствуйте. Присаживайтесь' }]);
@@ -278,23 +278,46 @@
       function showOtCard() {
         const view = document.createElement('div');
         view.style.cssText = 'position:fixed;inset:0;z-index:9999;background:radial-gradient(circle,#6b5a45,#1c1917);display:flex;justify-content:center;align-items:flex-end;overflow:hidden';
-        const hand = (side, flip) => '<svg viewBox="0 0 120 200" style="position:absolute;bottom:0;' + side + ':-88px;width:120px;height:200px;transform:scaleX(' + flip + ')">' +
-          '<path d="M0 200 L5 150 L55 130 L75 165 L60 200Z" fill="#4b5563"/><path d="M5 152 L55 132 L60 144 L9 166Z" fill="#dc2626"/>' +
-          '<path d="M12 148 Q10 95 45 70 Q70 55 72 75 L62 100 Q92 78 108 86 Q116 100 90 112 L58 138Z" fill="#f1c7a3" stroke="#b9855f" stroke-width="2"/></svg>';
-        view.innerHTML = '<div style="position:relative;height:92vh;aspect-ratio:335/455;max-width:70vw;margin-bottom:4vh">' +
-          '<img src="pictures/safety_card.png" alt="Анализ безопасности выполнения работ" style="width:100%;height:100%;object-fit:contain">' +
-          hand('left', 1) + hand('right', -1) + '</div>';
+        const cv = document.createElement('canvas'), img = new Image();
+        cv.style.cssText = 'width:100%;height:100%';
+        cv.setAttribute('aria-label', 'Анализ безопасности выполнения работ');
+        view.appendChild(cv);
+        img.onload = () => {
+          const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
+          cv.width = vw * dpr; cv.height = vh * dpr;
+          const c = cv.getContext('2d'), half = 180 * img.width / img.height; // высота листа 360, как у Жени
+          const scale = Math.min(vw / (half * 2 + 100), vh * 0.92 / 370);
+          c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * vw / 2, dpr * vh / 2); c.rotate(-0.03);
+          c.drawImage(img, -half, -190, half * 2, 360);
+          const main = ctx; ctx = c; // drawZhenyaHand рисует в общий ctx
+          for (const side of [-1, 1]) { c.save(); c.translate(side * (half - 120), 0); drawZhenyaHand(side); c.restore(); }
+          ctx = main;
+        };
+        img.src = 'pictures/safety_card.png';
         document.body.appendChild(view);
-        ensureAudio();
-        if (audioCtx && sfxBuffers.paper) { const src = audioCtx.createBufferSource(); src.buffer = sfxBuffers.paper; src.connect(audioCtx.destination); src.start(); } // шелест бумаги
+        playShot('paper'); // шелест бумаги
         gameState.modalOpen = true;
         setTimeout(() => {
           view.remove(); gameState.modalOpen = false;
           startDialogue([
             { speaker: 'Инженер', text: 'Запомните эти правила, можете положить их себе пока в кармашек.' },
+            { speaker: 'Инженер', text: 'Экзамен сдан. Теперь идите к начальнику цеха, отметьтесь у него. Он объяснит, где будете работать.' },
             { speaker: 'Инженер', text: 'Удачной работы!' }
           ]);
         }, 6000);
+      }
+
+      function talkBossNewcomer() {
+        const boss = text => ({ speaker: 'Евгений Викторович', text }), me = text => ({ speaker: 'Иванна', text });
+        startDialogue([
+          boss('Так, новенькая? Иванна, правильно?'),
+          me('Да, здравствуйте.'),
+          boss('Я начальник цеха. Здесь будете работать, поэтому сразу скажу: порядок, дисциплина и безопасность прежде всего.'),
+          me('Поняла.'),
+          boss('Сначала сходите к кладовщику. Получите рабочую одежду и каску. Без этого в цехе делать нечего.'),
+          me('Хорошо. А где его найти?'),
+          boss('Кабинет рядом. Спросите у него, он выдаст всё необходимое.')
+        ], () => { otStep = 5; });
       }
 
       function otBlackout() {
