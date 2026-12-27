@@ -628,6 +628,7 @@
           ctx.strokeStyle = nearbyId === 'to_yard_from_office' ? '#fbbf24' : '#38bdf8';
           ctx.lineWidth = nearbyId === 'to_yard_from_office' ? 4 : 2.5;
           ctx.strokeRect(OFFICE_WIDTH / 2 - 48, groundY - 126, 96, 126);
+          drawTreeSign(TREE_X + 110, groundY - 128);
           drawTreeBase(TREE_X, groundY);
           sceneProps.set('office:tree', { scene: 'office', x: TREE_X, half: 40, wood: true, tree: true });
           if (!tree.fallAt || tree.restored) {

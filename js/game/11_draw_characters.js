@@ -102,6 +102,16 @@
         ctx.restore();
       }
 
+      // Табличка на стене рядом с ёлкой
+      function drawTreeSign(x, y) {
+        ctx.save();
+        ctx.fillStyle = '#991b1b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 48, y - 24, 96, 46, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('С Новым', x, y - 5); ctx.fillText('годом!', x, y + 12);
+        ctx.restore();
+      }
+
       function drawTreeBase(x, groundY) {
         ctx.save(); ctx.translate(x, groundY);
         ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(0, 2, 56, 10, 0, 0, Math.PI * 2); ctx.fill();
