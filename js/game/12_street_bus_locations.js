@@ -480,6 +480,7 @@
         drawBarrel(MAZUT_X, groundY, '#ca8a04');
         if (nearbyId === 'mazut_barrel') drawNameTag(MAZUT_X, groundY - 74, 'Бочка с мазутом', true, '[E] Набрать');
         if (baseArt) drawZhdcPeaceGear(groundY);
+        if (!infected) drawBreaker(groundY);
         if (infected) {
           drawZhdcInfectedDecor(groundY); drawZhdcInfectedLamps(groundY); drawZhdcInfectedLight(groundY); drawZhdcInfectedTags(groundY, nearbyId);
         } else {

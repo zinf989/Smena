@@ -21,15 +21,78 @@
           ctx.stroke();
         }
       }
+      // --- ЯЩИК С РУБИЛЬНИКОМ (справа от комнаты приёма пищи) ---
+      const BREAKER_X = 1104;
+      let breakerOpen = false, workshopLightsOn = true;
+      const lightsOff = () => !workshopLightsOn && !isZhdcInfected();
+
+      // сначала открывается дверца, дальше действие двигает рубильник
+      function useBreaker() {
+        gameState.facing = gameState.playerX <= BREAKER_X ? 1 : -1;
+        if (!breakerOpen) { breakerOpen = true; return; }
+        workshopLightsOn = !workshopLightsOn;
+        playBreakerSound(workshopLightsOn);
+      }
+
+      // щелчок рубильника и гудение ламп: вверх — при включении, вниз — при выключении
+      function playBreakerSound(on) {
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const t = audioCtx.currentTime;
+          const tone = (type, from, to, start, dur, vol) => {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(from, t + start);
+            osc.frequency.exponentialRampToValueAtTime(to, t + start + dur);
+            gain.gain.setValueAtTime(vol, t + start);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + start + dur);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(t + start); osc.stop(t + start + dur);
+          };
+          tone('square', 190, 45, 0, 0.09, 0.3); // удар ножа рубильника
+          tone('square', 1400, 300, 0, 0.03, 0.12);
+          tone('sawtooth', on ? 55 : 110, on ? 110 : 35, 0.08, 0.6, 0.09);
+        } catch (e) {}
+      }
+
+      function drawBreaker(groundY) {
+        if (Math.abs(gameState.playerX - BREAKER_X) > 130) breakerOpen = false; // отошла — дверца закрылась
+        const x = BREAKER_X - 18, y = groundY - 126;
+        const box = (bx, by, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx, by, w, h); };
+        box(x, y, 36, 50, '#94a3b8');
+        if (!breakerOpen) {
+          box(x + 3, y + 3, 30, 44, '#64748b');
+          box(x + 27, y + 21, 3, 10, '#1e293b');
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(x + 17, y + 12); ctx.lineTo(x + 27, y + 30); ctx.lineTo(x + 7, y + 30); ctx.fill();
+          box(x + 16, y + 18, 2, 7, '#111827'); box(x + 16, y + 27, 2, 2, '#111827');
+          return;
+        }
+        box(x + 3, y + 3, 30, 44, '#1f2937');
+        // открытая дверца
+        ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(x + 36, y); ctx.lineTo(x + 50, y - 6); ctx.lineTo(x + 50, y + 56); ctx.lineTo(x + 36, y + 50); ctx.fill();
+        // рубильник: вверху — включён, внизу — выключен
+        const knobY = y + (workshopLightsOn ? 9 : 41);
+        box(x + 11, y + 21, 14, 8, '#cbd5e1');
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 18, y + 25); ctx.lineTo(x + 18, knobY); ctx.stroke();
+        box(x + 10, knobY - 4, 16, 8, '#dc2626');
+        box(x + 28, y + 6, 3, 3, workshopLightsOn ? '#22c55e' : '#7f1d1d');
+      }
+
+      function drawBreakerTag(groundY) {
+        const hint = !breakerOpen ? '[E] Открыть дверцу' : workshopLightsOn ? '[E] Опустить рубильник' : '[E] Поднять рубильник';
+        drawNameTag(BREAKER_X, groundY - 138, 'Рубильник освещения', true, hint);
+      }
+
       function drawLamps(groundY) {
         const lampY = groundY - 250;
         for (let x = 225; x < WORKSHOP_WIDTH - 100; x += 290) {
           ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, lampY); ctx.stroke();
           const glow = ctx.createLinearGradient(0, lampY, 0, groundY);
           glow.addColorStop(0, 'rgba(254,240,138,0.22)'); glow.addColorStop(1, 'rgba(254,240,138,0)');
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(x - 18, lampY + 14); ctx.lineTo(x + 18, lampY + 14); ctx.lineTo(x + 80, groundY); ctx.lineTo(x - 80, groundY); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = workshopLightsOn ? glow : 'transparent'; ctx.beginPath(); ctx.moveTo(x - 18, lampY + 14); ctx.lineTo(x + 18, lampY + 14); ctx.lineTo(x + 80, groundY); ctx.lineTo(x - 80, groundY); ctx.closePath(); ctx.fill();
           ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(x - 9, lampY); ctx.lineTo(x + 9, lampY); ctx.lineTo(x + 22, lampY + 14); ctx.lineTo(x - 22, lampY + 14); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#fef08a'; ctx.fillRect(x - 16, lampY + 14, 32, 4);
+          ctx.fillStyle = workshopLightsOn ? '#fef08a' : '#334155'; ctx.fillRect(x - 16, lampY + 14, 32, 4);
         }
       }
       // --- МОЛОТОК И ЗОМБИ ---

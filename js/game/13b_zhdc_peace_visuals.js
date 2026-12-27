@@ -184,6 +184,7 @@
       // --- СВЕТ ОТ ЛАМП: те же x, что в drawLamps ---
       function drawZhdcPeaceLight(groundY) {
         if (!isZhdcInfected()) drawZhdcPeaceProps(groundY); // пристройки, двери, верстаки, бочки
+        if (lightsOff()) return;
         zhdcSpan(290, 225, WORKSHOP_WIDTH - 100, x => {
           for (const [rx, ry, a] of [[110, 20, 0.05], [78, 14, 0.07], [46, 9, 0.09]]) zhdcOval(x, groundY + 14, rx, ry, 'rgba(254,240,170,' + a + ')');
           zhdcOval(x, groundY - 232, 34, 12, 'rgba(254,240,170,0.14)');

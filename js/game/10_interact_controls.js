@@ -26,6 +26,7 @@
             { id: 'sling_stand', x: 765, range: 80 },
             ...(jobStep === 2 && !hasMazut && !isZhdcInfected() ? [{ id: 'mazut_barrel', x: MAZUT_X, range: 40 }] : []),
             { id: 'to_food', x: FOOD_DOOR_X, range: 60 },
+            ...(isZhdcInfected() ? [] : [{ id: 'light_box', x: BREAKER_X, range: 55 }]),
             { id: 'bench_1', x: 1920, range: 60 }, { id: 'bench_2', x: 2070, range: 60 },
             { id: 'to_yard', x: WORKSHOP_WIDTH - 80, range: 85 }
           ];
@@ -158,6 +159,7 @@
 
         if (near.id.startsWith('worker_')) { talkWorker(near.id); return; }
         if (near.id === 'mazut_barrel') { takeMazut(); return; }
+        if (near.id === 'light_box') { useBreaker(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         // звук двери на всех переходах, кроме лестниц

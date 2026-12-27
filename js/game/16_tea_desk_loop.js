@@ -843,6 +843,11 @@
           if (nearExt?.id === 'boss') drawNameTag(tea.walkX, groundY - 126, 'Евгений Викторович', true, '[E] Поговорить');
         }
         }
+        // свет выключен: цех и все в нём в полумраке
+        if (gameState.scene === 'workshop' && lightsOff()) {
+          ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
+        }
+        if (nearExt && nearExt.id === 'light_box') drawBreakerTag(groundY);
         if (nearExt && gameState.scene === 'workshop' && /^bench_[12]$/.test(nearExt.id)) {
           const hint = hammerFrom !== null ? '[E] Положить' : '[E] Взять';
           drawNameTag(nearExt.x, groundY - 112, 'Молоток', true, hint);
