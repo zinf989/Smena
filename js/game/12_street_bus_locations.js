@@ -477,7 +477,8 @@
         drawWorkbench(1920, groundY);
         drawWorkbench(2070, groundY);
         drawBarrel(2165, groundY, '#1d4ed8'); drawBarrel(2203, groundY, '#b91c1c'); drawBarrel(2241, groundY, '#15803d');
-        drawBarrel(668 - 2, groundY, '#ca8a04');
+        drawBarrel(MAZUT_X, groundY, '#ca8a04');
+        if (nearbyId === 'mazut_barrel') drawNameTag(MAZUT_X, groundY - 74, 'Бочка с мазутом', true, '[E] Набрать');
         if (baseArt) drawZhdcPeaceGear(groundY);
         if (infected) {
           drawZhdcInfectedDecor(groundY); drawZhdcInfectedLamps(groundY); drawZhdcInfectedLight(groundY); drawZhdcInfectedTags(groundY, nearbyId);

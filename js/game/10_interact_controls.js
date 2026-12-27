@@ -24,6 +24,7 @@
               ? [{ id: 'worker_sanya', x: workshopChat.x1, range: 45 }, { id: 'worker_oleg', x: workshopChat.x2, range: 45 }] : []),
             ...ANNEX_DOORS.map(d => ({ id: d.id, x: d.x, range: 60 })),
             { id: 'sling_stand', x: 765, range: 80 },
+            ...(jobStep === 2 && !hasMazut && !isZhdcInfected() ? [{ id: 'mazut_barrel', x: MAZUT_X, range: 40 }] : []),
             { id: 'to_food', x: FOOD_DOOR_X, range: 60 },
             { id: 'bench_1', x: 1920, range: 60 }, { id: 'bench_2', x: 2070, range: 60 },
             { id: 'to_yard', x: WORKSHOP_WIDTH - 80, range: 85 }
@@ -147,13 +148,16 @@
         const near = getNearbyInteractable();
         if (canAttack()) { attack(); return; }
         if (near && near.id === 'storekeeper') {
-          if (otStep === 5 && introStep === 0) talkStorekeeperUniform(); else openShop();
+          if (otStep === 5 && introStep === 0) talkStorekeeperUniform();
+          else if (jobStep === 4) talkStorekeeperMaterials();
+          else openShop();
           return;
         }
         if (!near) return;
         if (near.id.startsWith('bench_') && !near.isBench) { toggleHammer(near.id); return; }
 
         if (near.id.startsWith('worker_')) { talkWorker(near.id); return; }
+        if (near.id === 'mazut_barrel') { takeMazut(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         // звук двери на всех переходах, кроме лестниц
@@ -250,7 +254,7 @@
             return;
           }
           giveOnce('talk', 'boss', 1);
-          if (!SAP_QUEST_ENABLED || introStep < 3 || jobStep < 5) { bossStoryReminder(); return; }
+          if (!SAP_QUEST_ENABLED || introStep < 3 || jobStep < 6) { bossStoryReminder(); return; }
           if (gameState.questStage === 0) {
             generateQuestTargets();
             const listText = gameState.questTargets.map((t, i) => (i + 1) + ') ' + t.kind + ': «' + t.title + '»').join(' • ');
@@ -313,7 +317,7 @@
         } else if (near.id.startsWith('table_')) {
           useTable(Number(near.id.slice(6)));
         } else if (near.id === 'sling_stand') {
-          startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })), finishSlingReading);
+          startDialogue(SLING_RULES.map((rule, i) => ({ speaker: 'Правила строповки (' + (i + 1) + '/' + SLING_RULES.length + ')', text: rule })));
         } else if (near.id === 'master') {
           talkMaster();
         } else if (near.id === 'economist') {
@@ -448,6 +452,21 @@
       let phoneClockInterval;
       let currentPhoneApp = null;
 
+      // Предметы по заданиям занимают пустые слоты рюкзака
+      function renderJobItems() {
+        const items = [...(hasMazut ? [['🛢️', 'Мазут']] : []), ...(jobStep === 5 ? [['📦', 'Материалы']] : [])];
+        inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
+          const item = items[i];
+          slot.textContent = item ? item[0] : '';
+          slot.setAttribute('aria-label', item ? item[1] : 'Пустой слот');
+          if (item) {
+            const label = document.createElement('span');
+            label.className = 'inventory-slot-label'; label.textContent = item[1];
+            slot.appendChild(label);
+          }
+        });
+      }
+
       function selectPhone(selected) {
         phoneSlot.setAttribute('aria-expanded', String(selected));
         usePhoneButton.classList.toggle('hidden', !selected);
@@ -496,6 +515,7 @@
         gameState.isMovingLeft = gameState.isMovingRight = false;
         gameState.modalOpen = true;
         selectPhone(false);
+        renderJobItems();
         inventoryDialog.showModal();
       });
       phoneSlot.addEventListener('click', () => selectPhone(phoneSlot.getAttribute('aria-expanded') !== 'true'));

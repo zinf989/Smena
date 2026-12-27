@@ -322,7 +322,7 @@
 
       // --- ТЕСТ: ПРОПУСК ЗАДАНИЯ ИЗ ТРЕКЕРА ---
       function canSkipQuest() {
-        return otStep > 0 && jobStep < 5; // ещё не взято или уже всё выполнено
+        return jobStep < 6; // можно пропускать, даже если задание ещё не взято
       }
 
       // Перенос рядом с персонажем или предметом следующего этапа
@@ -353,10 +353,11 @@
         }
         else if (introMet.size < 3) { ['worker_sanya', 'worker_oleg', 'master'].forEach(id => introMet.add(id)); goToBoss(); }
         else if (introStep === 2) { introStep = 3; giveFirstJob(); goToQuestSpot('workshop', workshopChat.x1); }
-        else if (jobStep === 1) { jobStep = 2; goToQuestSpot('workshop', 765); } // к стенду строповки
-        else if (jobStep === 2) { jobStep = 3; goToQuestSpot('workshop', 1920); } // к столу с молотком
-        else if (jobStep === 3) { takeJobHammer(); jobStep = 4; goToBoss(); }
-        else jobStep = 5; // последний этап, переносить некуда
+        else if (jobStep === 1) { jobStep = 2; goToQuestSpot('workshop', MAZUT_X); } // к бочке с мазутом
+        else if (jobStep === 2) { takeJobHammer(); hasMazut = false; jobStep = 3; goToBoss(); }
+        else if (jobStep === 3) { jobStep = 4; goToQuestSpot('room_econ', 650); } // к кладовщику
+        else if (jobStep === 4) { jobStep = 5; goToBoss(); }
+        else jobStep = 6; // последний этап, переносить некуда
         updateQuestUI();
         showToast('Задание пропущено');
       }
@@ -375,7 +376,7 @@
       function newShift() {
         // обиды остывают: на 2 пункта к базовому значению
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
-        resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; introMet.clear(); masterGreeted = false;
+        resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; hasMazut = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
