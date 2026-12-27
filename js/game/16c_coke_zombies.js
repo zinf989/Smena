@@ -111,20 +111,21 @@
       }
       // после смерти: 6 ближайших набрасываются по кругу, ещё 12 стоят вторым рядом
       function czSpots() {
-        const d = coke.dead, cx = (d.p[1].z + d.p[2].z) * -25, cs = (d.p[1].x + d.p[2].x) / 2;
-        const near = coke.zs.filter(z => z.hp > 0).sort((a, b) => Math.hypot(a.x - cx, (a.s - cs) * 50) - Math.hypot(b.x - cx, (b.s - cs) * 50));
-        // места по кругу раздаются по порядку углов, чтобы никто не лез напролом через других
-        const angle = z => Math.atan2(z.s - cs, (z.x - cx) / 50);
-        const order = [...near.slice(0, 6).sort((a, b) => angle(a) - angle(b)), ...near.slice(6, 18).sort((a, b) => angle(a) - angle(b))];
-        order.forEach((z, i) => {
-          const eat = i < 6, k = eat ? i : i - 6, r = eat ? 1.2 : 2.4;
-          const a = angle(order[eat ? 0 : 6]) + k / (eat ? 6 : 12) * Math.PI * 2;
-          // в 2D — шеренгой по обе стороны от тела
-          const x = coke3On ? cx + Math.cos(a) * r * 50 : cx + (i % 2 ? 1 : -1) * (42 + Math.floor(i / 2) * 44);
-          const s = coke3On ? cs + Math.sin(a) * r : coke.side + (i % 3 - 1) * 0.3;
-          z.spot = { x, s, cx, cs, eat: coke3On ? eat : i < 2, wait: eat ? 0.4 + k * 0.15 : 1 + k * 0.08 };
-          z.chase = true; z.wind = 0;
+        const d = coke.dead, cx = d.x - gameState.facing * 45; // середина лежащего тела
+        const near = coke.zs.filter(z => z.hp > 0).sort((a, b) => Math.abs(a.x - cx) - Math.abs(b.x - cx));
+        const eaters = near.slice(0, 3).sort((a, b) => a.x - b.x);
+        // слева, позади, справа
+        const places = eaters.length > 2 ? [[-74, 0], [8, -1.2], [74, 0]] : eaters.length > 1 ? [[-74, 0], [74, 0]] : [[eaters[0] && eaters[0].x < cx ? -74 : 74, 0]];
+        eaters.forEach((z, i) => {
+          const [dx, ds] = places[i];
+          z.spot = { x: cx + dx, s: coke.side + ds, cx: ds ? cx - 30 : cx, eat: true, back: !!ds, wait: 0.2 + i * 0.18, v: Math.max(160, Math.abs(cx + dx - z.x) / 1.2) };
         });
+        const count = [0, 0];
+        near.slice(3, 17).forEach((z, i) => {
+          const side = z.x < cx ? 0 : 1, k = count[side]++;
+          z.spot = { x: cx + (side ? 1 : -1) * (156 + k * 40), s: coke.side - 1.5 - (i % 3) * 0.6, cx, eat: false, wait: 0.6 + i * 0.08, v: 90 };
+        });
+        near.forEach(z => { z.chase = true; z.wind = 0; z.cd = 0; z.atkType = undefined; });
       }
 
       function czUpdateZombies(dt) {
@@ -158,13 +159,11 @@
           if (coke.dead) { // сходятся к телу: каждый на своё место
             const t = z.spot;
             if (!t || coke.dead.t < t.wait) { z.phase += dt * 1.5; return; }
-            const ex = (t.x - z.x) / 50, es = t.s - z.s, e = Math.hypot(ex, es);
-            const cx = (t.cx - z.x) / 50, cs = t.cs - z.s, cl = Math.hypot(cx, cs) || 0.01;
-            if (e > 0.15) {
-              const v = Math.min(e, (t.eat ? 3.2 : 1.8) * dt);
-              z.x += ex / e * v * 50; z.s += es / e * v; z.hx = ex / e; z.hs = es / e; z.phase += dt * 9; z.eat = false;
-              if (t.eat && !t.leapt && e < 2) { t.leapt = true; z.vz = 170; } // бросок на добычу
-            } else { z.hx = cx / cl; z.hs = cs / cl; z.eat = t.eat; z.phase += dt * (t.eat ? 7 : 2); }
+            const ex = t.x - z.x, es = t.s - z.s, e = Math.hypot(ex, es * 50);
+            if (e > 4) {
+              const k = Math.min(1, t.v * dt / e);
+              z.x += ex * k; z.s += es * k; z.hx = Math.sign(ex) || z.hx; z.phase += dt * 11; z.eat = false;
+            } else { z.hx = t.cx < z.x ? -1 : 1; z.eat = t.eat; t.done = true; z.phase += dt * 2; }
             return;
           }
           if (z.chase && down) {
@@ -194,7 +193,7 @@
             z.hx = z.way; z.hs = 0;
           } else { z.phase += dt * 1.5; z.hx = z.way; z.hs = 0; }
         });
-        czSeparate();
+        if (!coke.dead) czSeparate();
         coke.zs = coke.zs.filter(z => !z.gone && z.dead < 1.5);
         coke.bits = coke.bits.filter(b => {
           b.t += dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
@@ -223,7 +222,7 @@
         [7, 9].forEach(i => { p[i].ox -= fx * 0.03 + 0.008; p[i].oz -= fz * 0.03; });
         coke.dead = { kind, t: 0, p, sticks, gy, fx, fz, x: gameState.playerX };
         if (kind === 'zombie') czSpots();
-        coke.moving = kind === 'zombie' && down && coke.moving; // после зомби ДСМ едет дальше и переедет тело
+        coke.moving = false; // ДСМ останавливается, сцену ничто не прерывает
         coke.lives = 0; coke.jump = -1; coke.drop = null; coke.fall = null; coke.auto = false;
         coke.fire.clear(); sprayHeldDown = false; firing = 0; swing = null; sawSound(false);
         if (kind === 'crush') { // тело расплющено, кровь; ДСМ встала в паре метров
@@ -267,14 +266,6 @@
         if (coke.dead) {
           gameState.playerX = coke.px = coke.dead.x;
           czDeathStep(dt); czUpdateZombies(dt);
-          if (coke.moving) {
-            coke.dsm += DSM_SPEED * dt;
-            const hip = coke.dead.p[2], x = -hip.z * 50;
-            if (hip.x < CZ_DSM_SIDE && x < coke.dsm + 10) { // наехала на лежащую
-              coke.dead = null; coke.side = hip.x; gameState.playerX = coke.px = x; czDie('crush');
-              return true;
-            }
-          }
           if (coke.dead.kind === 'zombie' && coke.dead.t > 6.5) czRespawn();
           return true;
         }
@@ -312,8 +303,9 @@
         czButton.style.display = show ? 'block' : 'none';
         czShade.style.display = d && d.kind === 'zombie' ? 'block' : 'none';
         if (d && d.kind === 'zombie') {
-          const k = Math.max(0, Math.min(1, (d.t - 2.5) / 3)), end = Math.max(0, Math.min(1, (d.t - 5) / 1.5));
-          czShade.style.background = 'radial-gradient(circle, rgba(140,0,0,' + (k * 0.55 + end * 0.45) + ') 20%, rgba(60,0,0,' + (k * 0.9 + end * 0.1) + ') 80%)';
+          const k = Math.min(1, d.t / 0.3), end = Math.max(0, Math.min(1, (d.t - 5.7) / 0.8)) * 0.92;
+          czShade.style.background = 'linear-gradient(rgba(10,0,0,' + end + '), rgba(10,0,0,' + end + ')), ' +
+            'radial-gradient(ellipse at center, rgba(90,0,0,0) 45%, rgba(75,0,0,' + (0.45 * k) + ') 72%, rgba(20,0,0,' + (0.85 * k) + ') 100%)';
         }
         climbUi();
         czCross.style.display = coke && coke.down && !coke.dead && coke3On && gameState.scene === 'coke' && !mmOpen ? 'block' : 'none';
@@ -324,10 +316,59 @@
       let czViewNow = 0.67; // где на экране линия рампы: ниже неё — дорога и ямы, поэтому кадр плавно поднимается
       function czView() {
         const want = !coke ? 0.67 : !coke.dead && (coke.climb || coke.top) ? 0.67 + 0.37 * Math.max(-0.45, Math.min(1, (coke.climb ? coke.climb.h2 : ROOF_H) / ROOF_H)) :
+          coke.dead && coke.dead.kind === 'zombie' && coke.down ? 0.68 - (COKE_DROP + coke.side * 3) * sceneZoom('coke', innerWidth, innerHeight) * czZoom() / innerHeight :
           coke.dead && coke.down ? 0.44 : coke.down || coke.drop ? 0.5 : coke.fall ? 0.52 : 0.67;
         czViewNow += (want - czViewNow) * 0.12;
         return czViewNow;
       }
+      const czEater = z => !!(coke.dead && coke.dead.kind === 'zombie' && z.spot && z.spot.eat && z.hp > 0);
+      function czZombie2(z, y) {
+        const d = coke.dead, arrived = d && z.spot && z.spot.done;
+        const dir = (z.hx || (z.look && gameState.playerX < z.x ? -1 : z.way)) < 0 ? -1 : 1;
+        zaDraw(z, z.x, y, { dir, phase: z.phase, moving: d ? !!z.spot && !arrived && d.t >= z.spot.wait : z.walk || z.chase,
+          chase: z.chase, hit: z.hit > 0, air: z.air, dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (1.5 - z.dead) * 2)),
+          atk: d ? undefined : zaAttack(z, z.wind, 0.45, z.cd, 1.2), eat: z.eat && arrived ? d.t : undefined });
+      }
+
+      // добивание: дальний зомби → тело → ближние зомби → брызги
+      function czFinisher2(groundY) {
+        const d = coke.dead, t = d.t, f = gameState.facing, level = groundY + (coke.down ? COKE_DROP + coke.side * 3 : 0);
+        const cx = d.x - f * 45, eaters = coke.zs.filter(czEater);
+        const k = Math.min(1, t / 0.55), fall = k * k;
+        const pool = Math.max(0, Math.min(1, (t - 1.2) / 4));
+        if (pool) { zaDot('rgba(90,8,8,.75)', cx - f * 12, level + 1, 18 + pool * 38, 3 + pool * 5); zaDot('rgba(120,12,12,.6)', cx + f * 14, level + 3, 8 + pool * 20, 2 + pool * 3); }
+        eaters.filter(z => z.spot.back).forEach(z => czZombie2(z, level - 13));
+        zaDot('rgba(0,0,0,.35)', d.x - f * 45 * fall, level, 14 + 36 * fall, 5);
+        ctx.save(); ctx.translate(d.x, level - 12 * fall - Math.max(0, Math.sin((t - 0.55) * 18)) * 4 * Math.max(0, 1 - (t - 0.55) * 4) * (t > 0.55));
+        const jolt = eaters.some(z => z.spot.done) ? Math.sin(t * 31) * Math.sin(t * 7) * 0.035 : 0;
+        ctx.rotate(-f * (Math.PI / 2 * fall + jolt));
+        drawCharacter(0, 0, { facing: f, isPlayer: true, walkPhase: 0, playerOutfit: gameState.playerOutfit, helmetColor: '' });
+        ctx.restore();
+        // каска и инструмент отлетают
+        const flyT = Math.min(t, 0.9), hop = q => q < 0.6 ? Math.sin(q / 0.6 * Math.PI) : q < 0.9 ? Math.sin((q - 0.6) / 0.3 * Math.PI) * 0.25 : 0;
+        if (gameState.playerOutfit !== 'towel' && gameState.playerOutfit !== 'civilian') {
+          ctx.save(); ctx.translate(d.x - f * (70 + flyT * 75), level - 8 - (1 - Math.min(1, flyT / 0.6)) * 70 - hop(flyT) * 30);
+          ctx.rotate(-f * (flyT * 9 + 0.3));
+          ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, 2, 12, Math.PI, 0); ctx.fill(); zaBox('#cbd5e1', -13, 1, 27, 3);
+          ctx.restore();
+        }
+        if (weapon) {
+          ctx.save(); ctx.translate(d.x + f * (12 + flyT * 55), level - 4 - (1 - Math.min(1, flyT / 0.6)) * 45 - hop(flyT) * 40);
+          ctx.rotate(f * (flyT < 0.9 ? flyT * 11 : 9.45));
+          zaLine('#7c5a3a', 4, [-12, 0, 10, 0]); zaBox('#64748b', 8, -6, 7, 12);
+          ctx.restore();
+        }
+        eaters.filter(z => !z.spot.back).sort((a, b) => a.s - b.s).forEach(z => czZombie2(z, level + 5));
+        // брызги
+        if (eaters.some(z => z.spot.done)) for (let i = 0; i < 34; i++) {
+          const q = (t * (1.3 + (i % 5) * 0.17) + i * 0.618) % 1, side = i % 2 ? 1 : -1;
+          const px = cx + ((i * 37) % 70 - 35) + side * q * (10 + (i * 13) % 34);
+          const py = level - 16 - Math.sin(q * Math.PI * 0.85) * (16 + (i * 23) % 34) + q * q * 14;
+          const s = i % 7 ? 3.5 : 5;
+          zaBox(i % 3 ? 'rgba(127,10,10,.95)' : 'rgba(165,22,22,.9)', px, py, s, s);
+        }
+      }
+
       function czDraw2(g, front) {
         if (!coke) return;
         const floor = g + COKE_DROP, viewW = innerWidth * 820 / innerHeight / czZoom();
@@ -336,22 +377,8 @@
           if (!seen(s.x)) return;
           ctx.fillStyle = 'rgba(127,10,10,.8)'; ctx.beginPath(); ctx.ellipse(s.x, floor + s.s * 3, s.r * 45, s.r * 9, 0, 0, Math.PI * 2); ctx.fill();
         });
-        coke.zs.filter(z => (z.s > CZ_DSM_SIDE) === front && seen(z.x)).sort((a, b) => a.s - b.s).forEach(z => {
-          const dir = (z.hx || (z.look && gameState.playerX < z.x ? -1 : z.way)) < 0 ? -1 : 1;
-          const moving = z.walk || z.chase, a = Math.sin(z.phase * 1.3) * (moving ? 3 : 1);
-          ctx.save();
-          ctx.translate(z.x, floor + z.s * 3 - z.air + (z.eat ? 14 : 0));
-          ctx.rotate(dir * (z.hp <= 0 ? -Math.min(1, z.dead * 3) * 1.55 : z.eat ? 0.7 + Math.sin(z.phase) * 0.15 : moving ? 0.13 + Math.sin(z.phase) * 0.08 : Math.sin(z.phase) * 0.03));
-          ctx.globalAlpha = Math.max(0, Math.min(1, (1.5 - z.dead) * 2));
-          drawCharacter(0, 0, { facing: dir, walkPhase: moving ? z.phase || 0.1 : 0, helmetColor: '#dc2626', jacketColor: z.hit ? '#fecaca' : '#4b5563',
-            accentColor: '#dc2626', pantsColor: '#3f444c', mustache: false });
-          if (z.chase || z.wind > 0) {
-            ctx.fillStyle = '#4b5563'; ctx.fillRect(dir > 0 ? 2 : -24, -58 + a, 22, 6); ctx.fillRect(dir > 0 ? 0 : -20, -50 - a, 20, 6);
-            ctx.fillStyle = '#86a873'; ctx.fillRect(dir > 0 ? 24 : -30, -59 + a, 6, 8); ctx.fillRect(dir > 0 ? 20 : -26, -51 - a, 6, 8);
-          }
-          ctx.fillStyle = '#bef264'; ctx.fillRect(dir * 3 - 1, -80, 3, 3); ctx.fillRect(dir * 8 - 1, -80, 3, 3);
-          ctx.restore();
-        });
+        coke.zs.filter(z => (z.s > CZ_DSM_SIDE) === front && seen(z.x) && !czEater(z)).sort((a, b) => a.s - b.s)
+          .forEach(z => czZombie2(z, floor + z.s * 3 - (coke.dead && z.spot ? 14 * Math.min(1, coke.dead.t / 1.5) : 0)));
         if (front) coke.bits.forEach(b => {
           const x = -b.z * 50;
           if (seen(x)) cokeRect(x - b.size * 25, floor - (b.y - CZ_FLOOR) * 52 + b.x * 3 - b.size * 25, b.size * 50, b.size * 50, b.color);
@@ -366,6 +393,7 @@
         };
       }
       function czDrawBody2(groundY) {
+        if (coke.dead.kind === 'zombie') { czFinisher2(groundY); return; }
         const d = coke.dead, b = czBody(d), level = groundY + (coke.down ? COKE_DROP + coke.side * 3 : 0);
         const at = i => [-d.p[i].z * 50, level - (d.p[i].y - d.gy) * 52];
         CZ_BONES.forEach(([i, j], k) => { ctx.lineCap = 'round'; cokeLine(b.colors[k], b.widths[k] * 52, ...at(i), ...at(j)); });
@@ -449,6 +477,7 @@
       }
       // у старта камера чуть дальше, чтобы стрелок помещался в кадр; дальше плавно возвращается
       function czZoom() {
+        if (coke && coke.dead && coke.dead.kind === 'zombie') return 1 + 0.7 * Math.min(1, coke.dead.t / 0.9); // наезд камеры на добивание
         if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead) return 1;
         const near = Math.max(0, Math.min(1, (700 - Math.abs(gameState.playerX - CZ_ROOF_X)) / 300));
         return 1 - 0.18 * near;
@@ -458,13 +487,9 @@
         if (!r) return;
         const y = g - 500, who = { helmetColor: '#f8fafc', jacketColor: '#4b5563', accentColor: '#dc2626', pantsColor: '#3f444c', mustache: false };
         r.zs.forEach(z => {
-          ctx.save(); ctx.translate(z.x, y);
           const blink = !z.dead && z.hurt > 0 && Math.floor(z.hurt * 12) % 2 === 1;
-          ctx.globalAlpha = blink ? 0.2 : Math.max(0, Math.min(1, (1.2 - z.dead) * 2));
-          ctx.rotate(z.dead ? Math.min(1, z.dead * 3) * 1.55 : -0.13 - Math.sin(z.phase) * 0.07);
-          drawCharacter(0, 0, { ...who, helmetColor: '#dc2626', facing: -1, walkPhase: z.phase });
-          ctx.fillStyle = '#86a873'; ctx.fillRect(-30, -58, 8, 7); ctx.fillStyle = '#4b5563'; ctx.fillRect(-23, -57, 22, 6);
-          ctx.restore();
+          zaDraw(z, z.x, y, { dir: -1, phase: z.phase, moving: true, chase: true, dead: z.dead,
+            alpha: blink ? 0.2 : Math.max(0, Math.min(1, (1.2 - z.dead) * 2)) });
         });
         drawCharacter(CZ_ROOF_X, y, { ...who, facing: 1, walkPhase: 0 });
         ctx.font = 'bold 16px Inter, sans-serif'; ctx.textAlign = 'center';

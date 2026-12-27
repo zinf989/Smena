@@ -450,18 +450,12 @@
         zombies.forEach(z => {
           if (z.scene !== gameState.scene) return;
           react(z, z.x, () => {
-            ctx.save();
-            ctx.translate(z.x, groundY - z.air);
-            ctx.rotate(z.dir * (z.hp > 0 ? 0.13 + Math.sin(z.phase) * 0.07 : -Math.min(1, z.dead * 3) * 1.55));
-            ctx.globalAlpha = Math.max(0, Math.min(1, (1.5 - z.dead) * 2));
-            drawCharacter(0, 0, { facing: z.dir, walkPhase: z.phase || 0.1, helmetColor: '#dc2626', jacketColor: z.hit ? '#fecaca' : '#4d5b45',
-              accentColor: '#78350f', pantsColor: '#2f3326', longHair: z.woman ? '#1c1917' : null, mustache: false });
-            // вытянутые вперёд руки и горящие глаза
-            const a = Math.sin(z.phase * 1.3) * 3;
-            ctx.fillStyle = '#4d5b45'; ctx.fillRect(z.dir > 0 ? 2 : -24, -58 + a, 22, 6); ctx.fillRect(z.dir > 0 ? 0 : -20, -50 - a, 20, 6);
-            ctx.fillStyle = '#86a873'; ctx.fillRect(z.dir > 0 ? 24 : -30, -59 + a, 6, 8); ctx.fillRect(z.dir > 0 ? 20 : -26, -51 - a, 6, 8);
-            ctx.fillStyle = '#bef264'; ctx.fillRect(z.dir * 3 - 1, -80, 3, 3); ctx.fillRect(z.dir * 8 - 1, -80, 3, 3);
-            ctx.restore();
+            // своих ударов у этих зомби нет — замах только для вида, когда дотянулись до героини
+            const near = z.hp > 0 && !z.hit && !z.stun && !z.air && !foamOnNpc.has(z) && Math.abs(gameState.playerX - z.x) <= 36;
+            const c = near ? (Date.now() / 1000 + zaLook(z).off) % 1.7 : 0;
+            zaDraw(z, z.x, groundY, { dir: z.dir, phase: z.phase, moving: !near, chase: true, hit: z.hit > 0, air: z.air,
+              dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (1.5 - z.dead) * 2)),
+              atk: near ? zaAttack(z, c < 0.55 ? 0.55 - c : 0, 0.55, c < 0.55 ? 0 : 1.2 - (c - 0.55), 1.2) : undefined });
           });
           if (z.hp > 0 && z.burn > 0) { for (let i = 0; i < 14; i++) {
               ctx.fillStyle = i % 3 ? 'rgba(249,115,22,.8)' : 'rgba(253,224,71,.9)';

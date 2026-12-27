@@ -807,6 +807,12 @@
         ctx.clearRect(0, 0, cw, ch);
         ctx.save(); ctx.translate(0, screenGround - groundY * zoom); ctx.scale(zoom, zoom); ctx.translate(-cameraX, 0);
         const timeSec = Date.now() * 0.001;
+        if (gameState.scene === 'coke' && coke && coke.dead && coke.dead.kind === 'zombie' && coke.dead.t < 0.7) {
+          const k = (0.7 - coke.dead.t) / 0.7, a = 7 * k;
+          ctx.translate(cameraX + viewW / 2 + Math.sin(timeSec * 83) * a, groundY + Math.sin(timeSec * 97) * a);
+          ctx.scale(1 + 0.05 * k, 1 + 0.05 * k);
+          ctx.translate(-cameraX - viewW / 2, -groundY);
+        }
         switch (gameState.scene) {
           case 'workshop': drawWorkshop(groundY); break;
           case 'coke': drawCoke(groundY, viewW); break;
