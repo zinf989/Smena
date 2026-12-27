@@ -850,6 +850,7 @@
           if (nearExt?.id === 'boss') drawNameTag(tea.walkX, groundY - 126, 'Евгений Викторович', true, '[E] Поговорить');
         }
         }
+        if (gameState.scene === 'room_pass') drawPassLight(groundY, viewW, viewTop, viewBottom);
         // свет выключен: цех и все в нём в полумраке
         if (gameState.scene === 'workshop' && lightsOff()) {
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
