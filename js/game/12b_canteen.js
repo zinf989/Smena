@@ -254,8 +254,12 @@
           { name: 'Котлета с пюре', img: 'cutlet_puree', price: 55, heal: 35, color: '#78350f', side: '#fde68a' },
           { name: 'Котлета с гречкой', img: 'cutlet_buckwheat', price: 50, heal: 35, color: '#78350f', side: '#8a5a2b' },
           { name: 'Курица с пюре', img: 'chicken_puree', price: 65, heal: 40, color: '#d97706', side: '#fde68a' }] },
-        { slot: 'salad', title: 'Салат', items: [{ name: 'Салат из капусты', img: 'salad', price: 20, heal: 10, color: '#65a30d' }] },
-        { slot: 'bread', title: 'Хлеб', items: [{ name: 'Хлеб', img: 'bread', price: 3, heal: 5, color: '#b45309' }] },
+        { slot: 'salad', title: 'Салат', items: [{ name: 'Салат из капусты', img: 'salad', price: 20, heal: 10, color: '#65a30d' },
+          { name: 'Винегрет', img: 'vinegret', price: 22, heal: 12, color: '#9f1239' },
+          { name: 'Квашеные помидоры', img: 'pickled_tomatoes', price: 25, heal: 10, color: '#dc2626' }] },
+        { slot: 'bread', title: 'Хлеб', items: [{ name: 'Хлеб', img: 'bread', price: 3, heal: 5, color: '#b45309' },
+          { name: 'Булочка', img: 'bun', price: 10, heal: 8, color: '#d97706' },
+          { name: 'Мини-пицца', img: 'pizza', price: 30, heal: 15, color: '#ea580c' }] },
         { slot: 'drink', title: 'Напиток', items: [
           { name: 'Компот', img: 'compote', price: 12, heal: 10, color: '#be123c' },
           { name: 'Чай', img: 'tea', price: 8, heal: 10, color: '#b45309' }] }
@@ -283,34 +287,34 @@
       // Оформление меню: слева доска с блюдами, справа поднос с выбранным
       const menuStyle = document.createElement('style');
       menuStyle.textContent = `
-        #canteen-menu { position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,.78);
-          padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); color:#f8fafc; }
-        #canteen-menu button { cursor:pointer; touch-action:manipulation; }
-        .cm-win { width:min(960px,100%); height:min(560px,100%); display:flex; gap:8px; padding:8px; background:#1f3b33; border:3px solid #a3c46c; border-radius:16px; }
-        .cm-board { flex:1; min-width:0; display:flex; flex-direction:column; }
+        #canteen-menu { position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+          background:rgba(10,18,44,.62); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
+          padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); color:#eef2ff; }
+        #canteen-menu button { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+        .cm-win { --side:clamp(140px,20vw,210px); --d:min(96px, calc((100vw - var(--side) - 100px) / 7), 23vh);
+          max-width:100%; max-height:100%; display:flex; gap:10px; padding:8px 10px; background:linear-gradient(160deg,#22346a,#141f45); border:1px solid #3d54a0; border-radius:18px; }
+        .cm-board { min-width:0; display:flex; flex-direction:column; }
         .cm-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:15px; font-weight:800; }
-        .cm-head span { color:#fde68a; font-size:13px; }
-        .cm-list { flex:1; min-height:0; overflow-y:auto; touch-action:pan-y; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px 10px; }
-        .cm-group h3 { margin:0 0 2px; font-size:12px; font-weight:700; color:#bbd787; border-bottom:1px solid rgba(187,215,135,.35); }
-        .cm-row { display:flex; gap:6px; height:calc(100% - 20px); }
-        .cm-dish { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; padding:3px 3px 5px; border-radius:12px;
-          background:#f8fafc; color:#1e293b; border:3px solid transparent; }
-        .cm-dish img { width:100%; height:clamp(48px,18vh,120px); object-fit:contain; pointer-events:none; }
-        .cm-dish .cm-name { flex:1; display:flex; align-items:center; font-size:11px; line-height:1.15; font-weight:700; text-align:center; }
-        .cm-dish b { margin-top:2px; padding:0 8px; border-radius:99px; background:#fde68a; font-size:12px; white-space:nowrap; }
-        .cm-dish.on { background:#fef3c7; border-color:#f59e0b; }
-        .cm-dish.on::after { content:'✓'; position:absolute; top:-3px; right:-3px; width:20px; height:20px; border-radius:0 9px 0 9px; background:#f59e0b; color:#fff; font-weight:900; line-height:20px; }
-        .cm-side { width:clamp(160px,25%,240px); display:flex; flex-direction:column; gap:6px; }
-        .cm-close { align-self:flex-end; padding:2px 14px; border-radius:8px; background:#334155; font-weight:700; }
-        .cm-tray { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,minmax(0,1fr)); gap:5px; padding:7px;
-          background:#92400e; border:4px solid #b45309; border-radius:14px; box-shadow:inset 0 0 0 2px #78350f; }
-        .cm-slot { display:flex; align-items:center; justify-content:center; min-height:0; min-width:0; border-radius:10px; background:rgba(0,0,0,.18); color:#fcd9a8; font-size:11px; }
-        .cm-slot.full { background:#f8fafc; padding:2px; }
-        .cm-slot img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+        .cm-head span { color:#ffd257; font-size:13px; }
+        .cm-list { min-height:0; overflow-y:auto; touch-action:pan-y; display:grid; grid-template-columns:repeat(7,var(--d)); column-gap:6px; row-gap:6px; padding:0 8px 6px; }
+        .cm-group { display:contents; }
+        .cm-list h3 { grid-row:var(--r); grid-column:var(--c) / span var(--n); margin:0; font-size:12px; font-weight:700; color:#9fb4ec; border-bottom:1px solid rgba(159,180,236,.25); }
+        .cm-dish { grid-row:calc(var(--r) + 1); display:flex; flex-direction:column; align-items:center; gap:2px; padding:0; min-width:0; background:none; color:inherit; }
+        .cm-pic { display:flex; width:var(--d); height:var(--d); padding:4px; border-radius:50%; background:#0b1330; border:3px solid #2b3d78; transition:background .15s,border-color .15s,box-shadow .15s; }
+        .cm-pic img, .cm-slot img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+        .cm-dish .cm-name { min-height:2.3em; display:flex; align-items:center; font-size:11px; line-height:1.15; font-weight:700; text-align:center; }
+        .cm-dish b { font-size:12px; color:#ffd257; white-space:nowrap; }
+        .cm-dish.on .cm-pic { background:radial-gradient(circle,#7a5c14 0%,#33290f 75%); border-color:#ffc93c; box-shadow:0 0 12px rgba(255,201,60,.65); }
+        .cm-dish.on .cm-name { color:#ffd257; }
+        .cm-side { width:var(--side); display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
+        .cm-close { align-self:flex-end; padding:2px 14px; border-radius:8px; background:#2b3d78; font-weight:700; }
+        .cm-tray { display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:6px; flex:1; padding:6px; background:#101a3b; border:1px solid #2b3d78; border-radius:14px; }
+        .cm-slot { display:flex; align-items:center; justify-content:center; width:min(var(--d), calc((var(--side) - 22px) / 2)); aspect-ratio:1; padding:3px; border-radius:50%; background:#0b1330; border:1px dashed #3d54a0; color:#7f93cc; font-size:10px; }
+        .cm-slot.full { border:2px solid #ffc93c; }
         .cm-total { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:800; }
-        .cm-total.short { color:#fca5a5; }
-        .cm-buy { padding:9px; border-radius:10px; background:#16a34a; font-weight:800; font-size:15px; }
-        .cm-buy.off { background:#475569; }
+        .cm-total.short { color:#ff9b9b; }
+        .cm-buy { padding:9px; border-radius:12px; background:#ffc93c; color:#141f45; font-weight:800; font-size:15px; }
+        #canteen-menu .cm-buy.off { background:#2b3d78; color:#9fb4ec; }
       `;
       document.head.appendChild(menuStyle);
       const menuBox = document.createElement('div');
@@ -324,13 +328,14 @@
       function renderCanteenMenu() {
         const list = menuBox.querySelector('[data-scroll]'), top = list ? list.scrollTop : 0;
         const cost = menuCost(), short = cost > gameState.coins;
-        // ширина раздела зависит от числа блюд: первое + второе в верхнем ряду, остальное в нижнем
+        // сетка из 7 столбцов: в верхнем ряду первое, второе и напиток, в нижнем салат и хлеб
+        const places = { first: [1, 1], second: [1, 3], drink: [1, 6], salad: [3, 1], bread: [3, 4] }; // [ряд, столбец]
         const groups = CANTEEN_MENU.map(g => {
-          const n = g.items.length;
-          return '<section class="cm-group" style="flex:' + n + ' ' + n + ' ' + (n * 82) + 'px"><h3>' + g.title + '</h3><div class="cm-row">' +
-            g.items.map((d, i) => '<button class="cm-dish' + (menuPick[g.slot] === i ? ' on' : '') + '" data-slot="' + g.slot + '" data-i="' + i + '" aria-pressed="' + (menuPick[g.slot] === i) + '">' +
-              '<img src="' + foodSrc(d.img) + '" alt=""><span class="cm-name">' + d.name + '</span><b>' + d.price + ' грн</b></button>').join('') +
-            '</div></section>';
+          const [r, c] = places[g.slot];
+          return '<section class="cm-group"><h3 style="--r:' + r + ';--c:' + c + ';--n:' + g.items.length + '">' + g.title + '</h3>' +
+            g.items.map((d, i) => '<button class="cm-dish' + (menuPick[g.slot] === i ? ' on' : '') + '" style="--r:' + r + ';grid-column:' + (c + i) + '" data-slot="' + g.slot + '" data-i="' + i + '" aria-pressed="' + (menuPick[g.slot] === i) + '">' +
+              '<span class="cm-pic"><img src="' + foodSrc(d.img) + '" alt=""></span><span class="cm-name">' + d.name + '</span><b>' + d.price + ' грн</b></button>').join('') +
+            '</section>';
         }).join('');
         // поднос: пять мест по разделам меню, нажатие на блюдо убирает его
         const tray = CANTEEN_MENU.map(g => {
