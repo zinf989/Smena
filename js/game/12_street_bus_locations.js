@@ -1070,7 +1070,8 @@
           drawYuzhkoksSign(TREE_X + 135, groundY - 138, timeSec);
           drawTreeBase(TREE_X, groundY);
           sceneProps.set('office:tree', { scene: 'office', x: TREE_X, half: 40, wood: true, tree: true });
-          if (!tree.fallAt || tree.restored) {
+          if (tree.ruined) drawRuinedTree(TREE_X, groundY, timeSec);
+          else if (!tree.fallAt) {
             const hurt = !tree.fallAt && propHp.get('office:tree') < 100 && (isFiring() || swing);
             drawChristmasTree(TREE_X + (hurt ? Math.random() * 3 - 1.5 : 0), groundY, timeSec);
             if (!tree.fallAt && treeInReach()) drawNameTag(TREE_X, groundY - 210, 'Ёлка', true, weapon === 'grinder' ? '[E] Пилить ёлку' : '[E] Ударить по ёлке');
@@ -1106,7 +1107,7 @@
             drawProgressBar(zhenyaX, groundY - 168, 1 - courier.left / COPY_SEC, 'Ксерит… ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'));
           }
         }
-        if (!is2F && tree.fallAt && !tree.restored) {
+        if (!is2F && tree.fallAt) {
           const p = Math.min(1, (Date.now() - tree.fallAt) / TREE_FALL_MS);
           const lift = tree.helper && tree.helper.phase === 'tree' ? tree.helper.time / LIFT_SEC : 0;
           const k = p * p * p * (1 - lift);
@@ -1117,16 +1118,8 @@
           drawChristmasTree(0, 0, timeSec);
           ctx.restore();
           if (tree.pinned) drawSpeechBubble(ZHENYA_X - 60, groundY - 92, tree.cry);
-          if (tree.walker) {
-            ctx.save(); ctx.globalAlpha = Math.max(0, tree.walker.alpha);
-            drawCharacter(tree.walker.x, groundY, {
-              facing: -1, walkPhase: tree.walker.phase, workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc',
-              pantsColor: '#3f444c', longHair: '#4a3426', glasses: true, mustache: true
-            });
-            ctx.restore();
-          }
         }
-        if (!is2F && tree.walker && tree.restored) {
+        if (!is2F && tree.walker) {
           ctx.save(); ctx.globalAlpha = Math.max(0, tree.walker.alpha);
           drawCharacter(tree.walker.x, groundY, { facing: -1, walkPhase: tree.walker.phase, workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc', pantsColor: '#3f444c', longHair: '#4a3426', glasses: true, mustache: true });
           ctx.restore();

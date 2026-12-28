@@ -966,7 +966,7 @@
           drawNameTag(gameState.playerX, groundY - 96, 'Сидит', false, '[←/→] или [E] Встать');
         }
         ctx.restore();
-        if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround);
+        if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround, zoom);
         if (gameState.scene === 'coke' && touch3) { // на маленьком экране тёмный металл сливается: поднимаем тени
           ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(150,162,176,0.3)'; ctx.fillRect(0, 0, cw, ch); ctx.restore();
         }

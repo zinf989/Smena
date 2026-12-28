@@ -108,21 +108,27 @@
       }
 
       // капли и молния поверх уличной сцены (в координатах экрана)
-      function drawWeather(cw, ch, ground) {
+      function drawWeather(cw, ch, ground, zoom) {
         const w = WEATHER[gameState.weather];
-        if (!w.drops) return;
+        if (!w.drops) { drips = []; streaks = []; return; }
         const t = Date.now() * 0.001, storm = gameState.weather === 'storm';
         ctx.fillStyle = (storm ? 'rgba(38,44,56,' : 'rgba(84,94,110,') + w.dim * (gameState.scene === 'coke' && touch3 ? 0.35 : 1) + ')'; ctx.fillRect(0, 0, cw, ch);
         const count = Math.round(w.drops * Math.max(0.5, Math.min(1.4, cw / 1200)));
         const len = storm ? 24 : 12, speed = storm ? 1100 : 620, slant = storm ? 0.32 : 0.1;
         ctx.strokeStyle = storm ? 'rgba(200,220,245,0.6)' : 'rgba(215,232,250,0.55)'; ctx.lineWidth = storm ? 1.4 : 1;
+        const blockers = rainBlockers(cw, ground, zoom), impacts = [];
         ctx.beginPath();
         for (let i = 0; i < count; i++) {
           const y = (i * 137.7 + t * speed * (0.85 + (i % 7) * 0.05)) % (ch + len) - len;
           const x = ((i * 89.3 - y * slant) % (cw + 40) + cw + 40) % (cw + 40) - 20;
-          ctx.moveTo(x, y); ctx.lineTo(x - len * slant, y + len);
+          const hit = blockers.length ? rainHit(blockers, x, y, x - len * slant, y + len, slant) : null;
+          if (!hit) { ctx.moveTo(x, y); ctx.lineTo(x - len * slant, y + len); }
+          else if (hit.y > y) { ctx.moveTo(x, y); ctx.lineTo(hit.x, hit.y); impacts.push(hit); } // капля только что ударилась
         }
         ctx.stroke();
+        impacts.forEach(hit => rainImpact(hit, storm, slant, ground, zoom));
+        drawRainImpacts(ground, zoom);
+        ctx.lineWidth = 1;
         // круги на лужах
         ctx.strokeStyle = 'rgba(220,235,255,0.4)'; ctx.lineWidth = 1;
         for (let i = 0; i < count / 8; i++) {

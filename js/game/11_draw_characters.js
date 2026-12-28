@@ -219,6 +219,56 @@
         ctx.restore();
       }
 
+      // ёлка после огня или взрыва
+      function drawRuinedTree(x, groundY, timeSec) {
+        const age = Date.now() - tree.ruinAt;
+        if (tree.ruined === 'blown') {
+          ctx.save(); ctx.translate(x, groundY);
+          ctx.fillStyle = 'rgba(12,10,9,0.55)'; ctx.beginPath(); ctx.ellipse(0, 1, 70, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#4a2f18'; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-8, -22); ctx.lineTo(-3, -16); ctx.lineTo(1, -28); ctx.lineTo(5, -18); ctx.lineTo(9, -24); ctx.lineTo(9, 0); ctx.fill();
+          for (let i = 0; i < 26; i++) { // обломки веток и игрушки вокруг
+            const px = ((i * 73) % 180) - 90, py = -((i * 29) % 7);
+            ctx.save(); ctx.translate(px, py); ctx.rotate(((i * 47) % 60 - 30) / 40);
+            ctx.fillStyle = i % 3 ? '#14532d' : '#166534'; ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(0, -7); ctx.lineTo(12, 0); ctx.fill();
+            ctx.restore();
+            if (i % 4 === 0) { ctx.fillStyle = i % 8 ? '#dc2626' : '#e2e8f0'; ctx.beginPath(); ctx.arc(px + 8, -3, 3, 0, Math.PI * 2); ctx.fill(); }
+          }
+          ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(58, -4, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          return;
+        }
+        const k = Math.min(1, age / TREE_BURN_MS);
+        ctx.save(); ctx.translate(x, groundY);
+        // обугленный остов
+        ctx.fillStyle = 'rgba(12,10,9,0.5)'; ctx.beginPath(); ctx.ellipse(0, 1, 50, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#17120f'; ctx.lineCap = 'round';
+        ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -170); ctx.stroke();
+        ctx.lineWidth = 3;
+        [[-20, 40], [-46, 34], [-74, 28], [-102, 23], [-130, 17], [-154, 10]].forEach(([y, w]) => {
+          ctx.beginPath(); ctx.moveTo(-w, y + 6); ctx.quadraticCurveTo(-w * 0.4, y - 8, 0, y - 12);
+          ctx.quadraticCurveTo(w * 0.4, y - 8, w, y + 3); ctx.stroke();
+        });
+        ctx.restore();
+        if (k >= 1) return;
+        ctx.save(); ctx.globalAlpha = 1 - k; drawChristmasTree(x, groundY, timeSec); ctx.restore();
+        // пламя и дым
+        const art = moloArt(), power = Math.min(1, age / 500) * Math.min(1, (1 - k) * 3);
+        ctx.save();
+        for (let i = 0; i < 6; i++) {
+          const q = (timeSec * 0.7 + i / 6) % 1;
+          moloBlob(art.smoke, x + Math.sin(i * 4 + q * 5) * 18, groundY - 130 - q * 110, 30 + q * 50, 30 + q * 50, (1 - q) * 0.8 * power);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        moloBlob(art.glow, x, groundY - 90, 200, 240, 0.5 * power);
+        for (let i = 0; i < 16; i++) {
+          const y = groundY - 10 - (i * 53) % 165, spread = 40 * (1 - (groundY - y) / 200);
+          const fx = x + Math.sin(i * 2.7) * spread, h = (22 + Math.sin(timeSec * 13 + i * 2) * 9) * power;
+          ctx.fillStyle = 'rgba(234,88,12,0.75)'; moloTongue(fx, y, 8 * power, h, Math.sin(timeSec * 8 + i) * 5);
+          ctx.fillStyle = 'rgba(253,224,71,0.7)'; moloTongue(fx, y, 4 * power, h * 0.55, Math.sin(timeSec * 11 + i) * 3);
+        }
+        ctx.restore();
+      }
+
       function drawSpeechBubble(x, y, text) {
         ctx.save(); ctx.font = '600 11px Inter, sans-serif';
         const maxW = 230, words = text.split(' '), lines = []; let cur = '';

@@ -257,6 +257,28 @@
 
       // --- МЕНЮ ---
       let menuPage = 'main'; // 'main' или 'disp' (расположение персонажей)
+      // --- СЧЁТЧИК FPS ---
+      let fpsOn = false, fpsBox = null, fpsFrames = 0, fpsSince = 0, fpsRun = 0;
+      function fpsTick(run, now) {
+        if (run !== fpsRun || !fpsOn) return;
+        fpsFrames++;
+        if (now - fpsSince >= 500) { fpsBox.textContent = 'FPS: ' + Math.round(fpsFrames * 1000 / (now - fpsSince)); fpsFrames = 0; fpsSince = now; }
+        requestAnimationFrame(t => fpsTick(run, t));
+      }
+      function setFps(on) {
+        fpsOn = on; const run = ++fpsRun;
+        try { localStorage.setItem('smena.fps', on ? '1' : '0'); } catch (e) {}
+        if (!on) { if (fpsBox) fpsBox.remove(); return; }
+        if (!fpsBox) {
+          fpsBox = document.createElement('div');
+          fpsBox.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:999;pointer-events:none;background:rgba(2,6,23,.75);color:#4ade80;font:700 13px monospace;padding:3px 9px;border-radius:7px';
+        }
+        fpsBox.textContent = 'FPS: …'; document.body.appendChild(fpsBox);
+        fpsFrames = 0; fpsSince = performance.now();
+        requestAnimationFrame(t => fpsTick(run, t));
+      }
+      try { if (localStorage.getItem('smena.fps') === '1') setFps(true); } catch (e) {}
+
       function renderMenu() {
         const rows = Object.keys(DISP_BASE).map(who => `
           <div style="margin-bottom:10px">
@@ -269,7 +291,7 @@
           '<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px">' +
           btn('⇄ Телепорт', 'teleport') + '<span style="color:#cbd5e1">' + teleportTo + '</span>' + '</div>' +
           '<div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px">' + btn('⇄ Заводоуправление', 'teleport', 'office') + btn('⇄ Баня (СБО)', 'teleport', 'sbo_hall') + btn('🔥 Коксовый цех', 'coke') + btn('⇄ Столовая', 'teleport', 'canteen') + '</div>' +
-          btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
+          btn('Счётчик FPS: ' + (fpsOn ? 'ВКЛ ✅' : 'выкл'), 'fps') + ' ' + btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Всё оружие + ∞ патроны: ' + (cheats.arsenal ? 'ВКЛ ✅' : 'выкл'), 'arsenal') +
           btn('⏭ Пропустить задание', 'skip', '', 0, !canSkipQuest()) +
@@ -322,6 +344,7 @@
         }
         else if (act === 'page') { menuPage = who; renderMenu(); }
         else if (act === 'skip') { closeMenu(); skipQuest(); }
+        else if (act === 'fps') { setFps(!fpsOn); renderMenu(); }
         else if (act === 'god') { cheats.god = !cheats.god; renderMenu(); }
         else if (act === 'arsenal') { toggleArsenal(); renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
@@ -398,7 +421,7 @@
         ['pass', 'mazut', 'materials', 'docs'].forEach(key => drawer.delete(key));
         resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; paperStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
-        inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; throws = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
+        inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; throws = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false, ruined: '', ruinAt: 0 }); hammerFrom = null; weapon = null; boostTime = 0; closeShop();
         ui.winModal.classList.add('hidden');
         const previousScene = gameState.scene;
         gameState.onBus = true; gameState.hasPass = false; gameState.passRefused = false; gameState.passAdmitted = false; gameState.facing = 1;

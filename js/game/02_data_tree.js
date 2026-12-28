@@ -107,10 +107,11 @@
         'Только не камера! И меня заодно вытащите!',
         'Это покушение на гения! Помогите!'
       ];
-      const tree = { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false };
+      const tree = { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false, ruined: '', ruinAt: 0 };
+      const TREE_BURN_MS = 6000;
 
       function fellTree(dir) {
-        if (tree.fallAt) return;
+        if (tree.fallAt || tree.ruined) return;
         Object.assign(tree, { fallAt: Date.now(), dir });
         broken.add('office:tree');
         const n = inspector;
@@ -122,10 +123,37 @@
         if (audioCtx && buf) { const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(audioCtx.destination); src.start(); }
       }
 
-      const treeInReach = () => (weapon === 'grinder' || weapon === 'sledge') && !activeDialogue &&
+      const treeInReach = () => !tree.ruined && (weapon === 'grinder' || weapon === 'sledge') && !activeDialogue &&
         Math.abs(gameState.playerX - TREE_X) <= WEAPONS[weapon].range + 30;
 
+      // где сейчас ёлка: стоит или лежит
+      const treeCenter = () => TREE_X + (tree.fallAt ? tree.dir * 110 : 0);
+      // поставили на место — можно валить снова
+      function standTree() {
+        Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', waited: 0, helper: null, restored: false });
+        broken.delete('office:tree'); propHp.delete('office:tree');
+      }
+      // kind: 'burnt' | 'blown'; восстановится только в новую смену
+      function ruinTree(kind) {
+        if (tree.ruined === 'blown' || tree.ruined === kind) return;
+        const h = tree.helper;
+        if (h && h.npc) { h.who.state = 'walking'; h.who.facing = Math.sign(h.who.targetX - h.who.x) || 1; }
+        if (tree.pinned) { zhenyaHere = false; courier.mode = 'gone'; tree.walker = { x: ZHENYA_X, alpha: 1, phase: 0 }; }
+        standTree();
+        tree.ruined = kind; tree.ruinAt = Date.now();
+        broken.add('office:tree');
+      }
+      function treeThrowHit(o, kind) {
+        if (o.scene === 'office' && Math.abs(o.x1 - treeCenter()) <= WEAPONS[o.kind].radius + (tree.fallAt ? 70 : 30)) ruinTree(kind);
+      }
+
       function updateTree(dt) {
+        const w = tree.walker;
+        if (w && gameState.scene === 'office') { // Женя молча уходит влево и пропадает
+          w.x -= 70 * dt; w.phase += dt * 7;
+          if (w.x < ZHENYA_X - 100) w.alpha -= dt * 2;
+          if (w.alpha <= 0) tree.walker = null;
+        }
         if (!tree.fallAt) return;
         if (!tree.landed) {
           if (Date.now() - tree.fallAt < TREE_FALL_MS) return;
@@ -138,13 +166,6 @@
           return;
         }
         if (gameState.scene !== 'office') return;
-        const w = tree.walker;
-        if (w) { // Женя молча уходит влево и пропадает
-          w.x -= 70 * dt; w.phase += dt * 7;
-          if (w.x < ZHENYA_X - 100) w.alpha -= dt * 2;
-          if (w.alpha <= 0) tree.walker = null;
-        }
-        if (tree.restored) return;
         const h = tree.helper;
         if (!h) {
           tree.waited += dt;
@@ -182,9 +203,8 @@
         } else { // ставит ёлку на место
           face(TREE_X - 100); h.time += dt;
           if (h.time < LIFT_SEC) return;
-          tree.restored = true;
           if (h.npc) { h.who.state = 'walking'; h.who.facing = Math.sign(h.who.targetX - h.who.x) || 1; }
-          tree.helper = null;
+          standTree();
         }
       }
 

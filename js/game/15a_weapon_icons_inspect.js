@@ -65,43 +65,82 @@
       function openInspect(item) {
         if (!item) return;
         const box = document.createElement('dialog');
-        box.style.cssText = 'width:min(560px,94vw);height:min(420px,92dvh);margin:auto;padding:0;border:2px solid #38bdf8;border-radius:14px;background:#101b2d;color:#f8fafc;overflow:hidden';
+        box.style.cssText = 'width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101b2d;color:#f8fafc;overflow:hidden';
         box.innerHTML = '<div data-stage style="position:absolute;inset:0;display:grid;place-items:center;touch-action:none;cursor:grab;font-size:80px"><div style="width:40%">' + item.icon + '</div></div>' +
-          '<b style="position:absolute;left:14px;top:14px;pointer-events:none">' + item.name + '</b>' +
-          '<button type="button" style="position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:10px;background:#334155">✕</button>';
+          '<b style="position:absolute;left:max(14px,env(safe-area-inset-left));top:14px;pointer-events:none">' + item.name + '</b>' +
+          '<button type="button" style="position:absolute;right:max(8px,env(safe-area-inset-right));top:8px;width:44px;height:44px;border-radius:10px;background:#334155">✕</button>';
         document.body.appendChild(box); box.showModal();
         const stage = box.querySelector('[data-stage]');
-        let renderer = null, closed = false;
+        let renderer = null, closed = false, onResize = null;
         box.querySelector('button').onclick = () => box.close();
         box.addEventListener('close', () => {
           closed = true;
+          if (onResize) removeEventListener('resize', onResize);
           if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
           box.remove();
         });
         loadGltf().then(() => new window.GLTFLoader().load(modelUrl(item.id), gltf => {
           if (closed) return;
-          const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, box.clientWidth / box.clientHeight, 0.01, 100);
+          const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
           const pivot = new THREE.Group(), model = gltf.scene;
-          const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3()).length() || 1;
+          const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
+          const k = 2 / (Math.max(size.x, size.y, size.z) || 1); // самая длинная сторона = 2
           model.position.sub(bounds.getCenter(new THREE.Vector3()));
-          pivot.add(model); pivot.scale.setScalar(2 / size); scene.add(pivot);
+          pivot.add(model); pivot.scale.setScalar(k); scene.add(pivot);
           const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 3, 4);
           scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 2), sun);
-          cam.position.z = 4;
           renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-          renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(box.clientWidth, box.clientHeight);
+          renderer.setPixelRatio(Math.min(3, devicePixelRatio));
+          const sharp = renderer.capabilities.getMaxAnisotropy();
+          model.traverse(o => [].concat(o.material || []).forEach(m => { if (m.map) m.map.anisotropy = sharp; }));
           stage.replaceChildren(renderer.domElement);
+          const tanV = Math.tan(cam.fov * Math.PI / 360);
           const draw = () => renderer.render(scene, cam);
-          let last = null;
-          stage.onpointerdown = e => { last = [e.clientX, e.clientY]; stage.setPointerCapture(e.pointerId); };
-          stage.onpointerup = stage.onpointercancel = () => { last = null; };
-          stage.onpointermove = e => {
-            if (!last) return;
-            pivot.rotation.y += (e.clientX - last[0]) * 0.012;
-            pivot.rotation.x = Math.max(-1.3, Math.min(1.3, pivot.rotation.x + (e.clientY - last[1]) * 0.012));
-            last = [e.clientX, e.clientY]; draw();
+          let fit = 4;
+          const reset = () => { // оружие почти во всю ширину экрана
+            fit = Math.max(size.x * k / 2 / (tanV * cam.aspect), size.y * k / 2 / tanV) * 1.12 + size.z * k / 2;
+            cam.position.set(0, 0, fit); pivot.rotation.set(0, 0, 0); draw();
           };
-          stage.onwheel = e => { e.preventDefault(); cam.position.z = Math.max(2, Math.min(7, cam.position.z + Math.sign(e.deltaY) * 0.3)); draw(); };
-          draw();
+          onResize = () => {
+            renderer.setSize(box.clientWidth, box.clientHeight);
+            cam.aspect = box.clientWidth / box.clientHeight; cam.updateProjectionMatrix(); reset();
+          };
+          addEventListener('resize', onResize);
+          const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+          const perPixel = () => 2 * cam.position.z * tanV / box.clientHeight;
+          const pan = (dx, dy) => {
+            const q = perPixel();
+            cam.position.x = clamp(cam.position.x - dx * q, -1.2, 1.2);
+            cam.position.y = clamp(cam.position.y + dy * q, -1.2, 1.2);
+          };
+          const zoom = (factor, px, py) => { // приближаем туда, где курсор или пальцы
+            const dx = px - box.clientWidth / 2, dy = py - box.clientHeight / 2, before = perPixel();
+            cam.position.z = clamp(cam.position.z * factor, fit * 0.15, fit * 1.6);
+            const after = perPixel();
+            pan(-dx * (before - after) / after, -dy * (before - after) / after);
+          };
+          const touches = new Map();
+          stage.onpointerdown = e => { touches.set(e.pointerId, [e.clientX, e.clientY]); stage.setPointerCapture(e.pointerId); };
+          stage.onpointerup = stage.onpointercancel = e => { touches.delete(e.pointerId); };
+          stage.onpointermove = e => {
+            const last = touches.get(e.pointerId);
+            if (!last) return;
+            const dx = e.clientX - last[0], dy = e.clientY - last[1];
+            if (touches.size === 2) { // два пальца: масштаб и сдвиг
+              const other = [...touches].find(([id]) => id !== e.pointerId)[1];
+              const was = Math.hypot(last[0] - other[0], last[1] - other[1]), is = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+              pan(dx / 2, dy / 2);
+              if (was && is) zoom(was / is, (e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2);
+            } else if (e.buttons & 2 || e.shiftKey) pan(dx, dy); // ПК: правая кнопка или Shift
+            else {
+              pivot.rotation.y += dx * 0.012;
+              pivot.rotation.x = clamp(pivot.rotation.x + dy * 0.012, -1.3, 1.3);
+            }
+            touches.set(e.pointerId, [e.clientX, e.clientY]); draw();
+          };
+          stage.oncontextmenu = e => e.preventDefault();
+          stage.ondblclick = reset;
+          stage.onwheel = e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); draw(); };
+          onResize();
         }, undefined, () => {})).catch(() => {}); // не загрузилось — остаётся 2D-иконка
       }

@@ -190,7 +190,7 @@
         grenade:  { name: 'Гранаты', price: 250, kills: 20, type: 'throw', dmg: 150, cd: 1.2, range: 320, radius: 95, all: true, ammo: 5, desc: 'Бросок по дуге. Взрыв убивает всех зомби рядом. В связке 5 штук.' },
         molotov:  { name: 'Коктейль Молотова', price: 150, kills: 10, type: 'throw', dmg: 20, burn: 22, cd: 1.2, range: 270, radius: 80, all: true, ammo: 5, desc: 'Разбивается и оставляет лужу огня на 4 с. В запасе 5 бутылок.' }
       };
-      WEAPONS.shotgun = { name: 'Двустволка', price: 100, kills: 0, type: 'gun', dmg: 130, cd: 0.35, range: 420, ammo: 20, desc: 'Два патрона, огромный урон вблизи. [R] перезарядка.' };
+      WEAPONS.shotgun = { name: 'Двустволка', price: 100, kills: 0, type: 'gun', dmg: 130, cd: 0.35, range: 420, ammo: 20, desc: 'Модель MB-47. Два патрона, огромный урон вблизи. [R] перезарядка.' };
       const ZOMBIE_HP = 100;
       // Свои звуки: впишите сюда путь к файлу или data:-ссылку вместо null
       const SHOTGUN_FILES = { open: null, shell: null, close: null, shot: null };
@@ -319,6 +319,11 @@
       function releaseThrow(kind) { // предмет уходит из руки на середине движения
         const w = WEAPONS[kind], inCoke = gameState.scene === 'coke', z = zombiesAhead()[0];
         let tx = z ? z.x : gameState.playerX + gameState.facing * w.range * 0.75;
+        // ёлка впереди в пределах броска — Иванна целится в неё
+        if (!z && gameState.scene === 'office' && tree.ruined !== 'blown') {
+          const d = (treeCenter() - gameState.playerX) * gameState.facing;
+          if (d > 0 && d <= w.range) tx = treeCenter();
+        }
         if (!inCoke) tx = Math.max(30, Math.min(sceneWidth(gameState.scene) - 30, tx));
         const s = inCoke && coke.down && z ? z.s : inCoke ? coke.side : 0;
         const y0 = inCoke ? cokeG(0) : 0; // высота относительно пола сцены
@@ -358,6 +363,7 @@
             if (o.kind === 'grenade') o.state = 'fuse';
             else {
               moloIgnite(o);
+              treeThrowHit(o, 'burnt');
               blastTargets(o).forEach(z => damageZombie(z, w.dmg * moloW(o.scene).dmg, true));
             }
           } else if (o.state === 'fuse' && o.t >= FUSE_SEC) {
@@ -372,6 +378,7 @@
               }
             });
             grenadeBlast(o, gore);
+            treeThrowHit(o, 'blown');
           } else if (o.state === 'fire') {
             blastTargets(o).forEach(z => { z.burn = Math.max(z.burn, 1.5); z.burnDps = w.burn; });
             moloStep(o, dt);
