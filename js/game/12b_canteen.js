@@ -248,17 +248,17 @@
       // heal — сколько здоровья вернёт блюдо, когда в игре появятся сердечки
       const CANTEEN_MENU = [
         { slot: 'first', title: 'Первое', items: [
-          { name: 'Борщ украинский', price: 35, heal: 25, color: '#b91c1c' },
-          { name: 'Суп гороховый', price: 30, heal: 20, color: '#ca8a04' }] },
+          { name: 'Борщ украинский', img: 'borsch', price: 35, heal: 25, color: '#b91c1c' },
+          { name: 'Суп гороховый', img: 'pea_soup', price: 30, heal: 20, color: '#ca8a04' }] },
         { slot: 'second', title: 'Второе', items: [
-          { name: 'Котлета с пюре', price: 55, heal: 35, color: '#78350f', side: '#fde68a' },
-          { name: 'Котлета с гречкой', price: 50, heal: 35, color: '#78350f', side: '#8a5a2b' },
-          { name: 'Курица с пюре', price: 65, heal: 40, color: '#d97706', side: '#fde68a' }] },
-        { slot: 'salad', title: 'Салат', items: [{ name: 'Салат из капусты', price: 20, heal: 10, color: '#65a30d' }] },
-        { slot: 'bread', title: 'Хлеб', items: [{ name: 'Хлеб', price: 3, heal: 5, color: '#b45309' }] },
+          { name: 'Котлета с пюре', img: 'cutlet_puree', price: 55, heal: 35, color: '#78350f', side: '#fde68a' },
+          { name: 'Котлета с гречкой', img: 'cutlet_buckwheat', price: 50, heal: 35, color: '#78350f', side: '#8a5a2b' },
+          { name: 'Курица с пюре', img: 'chicken_puree', price: 65, heal: 40, color: '#d97706', side: '#fde68a' }] },
+        { slot: 'salad', title: 'Салат', items: [{ name: 'Салат из капусты', img: 'salad', price: 20, heal: 10, color: '#65a30d' }] },
+        { slot: 'bread', title: 'Хлеб', items: [{ name: 'Хлеб', img: 'bread', price: 3, heal: 5, color: '#b45309' }] },
         { slot: 'drink', title: 'Напиток', items: [
-          { name: 'Компот', price: 12, heal: 10, color: '#be123c' },
-          { name: 'Чай', price: 8, heal: 10, color: '#b45309' }] }
+          { name: 'Компот', img: 'compote', price: 12, heal: 10, color: '#be123c' },
+          { name: 'Чай', img: 'tea', price: 8, heal: 10, color: '#b45309' }] }
       ];
       const LUNCH_SEC = 20;
       const LUNCH_WEIGHT = { first: 6, second: 7, salad: 3, bread: 2, drink: 3 };
@@ -277,8 +277,44 @@
         gameState.hp = Math.min(gameState.maxHp, gameState.hp + points);
       }
 
+      const foodSrc = name => 'pictures/food/' + name + '.webp';
+      CANTEEN_MENU.forEach(g => g.items.forEach(d => { new Image().src = foodSrc(d.img); })); // чтобы меню открывалось сразу с картинками
+
+      // Оформление меню: слева доска с блюдами, справа поднос с выбранным
+      const menuStyle = document.createElement('style');
+      menuStyle.textContent = `
+        #canteen-menu { position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,.78);
+          padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); color:#f8fafc; }
+        #canteen-menu button { cursor:pointer; touch-action:manipulation; }
+        .cm-win { width:min(960px,100%); height:min(560px,100%); display:flex; gap:8px; padding:8px; background:#1f3b33; border:3px solid #a3c46c; border-radius:16px; }
+        .cm-board { flex:1; min-width:0; display:flex; flex-direction:column; }
+        .cm-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:15px; font-weight:800; }
+        .cm-head span { color:#fde68a; font-size:13px; }
+        .cm-list { flex:1; min-height:0; overflow-y:auto; touch-action:pan-y; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px 10px; }
+        .cm-group h3 { margin:0 0 2px; font-size:12px; font-weight:700; color:#bbd787; border-bottom:1px solid rgba(187,215,135,.35); }
+        .cm-row { display:flex; gap:6px; height:calc(100% - 20px); }
+        .cm-dish { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; padding:3px 3px 5px; border-radius:12px;
+          background:#f8fafc; color:#1e293b; border:3px solid transparent; }
+        .cm-dish img { width:100%; height:clamp(48px,18vh,120px); object-fit:contain; pointer-events:none; }
+        .cm-dish .cm-name { flex:1; display:flex; align-items:center; font-size:11px; line-height:1.15; font-weight:700; text-align:center; }
+        .cm-dish b { margin-top:2px; padding:0 8px; border-radius:99px; background:#fde68a; font-size:12px; white-space:nowrap; }
+        .cm-dish.on { background:#fef3c7; border-color:#f59e0b; }
+        .cm-dish.on::after { content:'✓'; position:absolute; top:-3px; right:-3px; width:20px; height:20px; border-radius:0 9px 0 9px; background:#f59e0b; color:#fff; font-weight:900; line-height:20px; }
+        .cm-side { width:clamp(160px,25%,240px); display:flex; flex-direction:column; gap:6px; }
+        .cm-close { align-self:flex-end; padding:2px 14px; border-radius:8px; background:#334155; font-weight:700; }
+        .cm-tray { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,minmax(0,1fr)); gap:5px; padding:7px;
+          background:#92400e; border:4px solid #b45309; border-radius:14px; box-shadow:inset 0 0 0 2px #78350f; }
+        .cm-slot { display:flex; align-items:center; justify-content:center; min-height:0; min-width:0; border-radius:10px; background:rgba(0,0,0,.18); color:#fcd9a8; font-size:11px; }
+        .cm-slot.full { background:#f8fafc; padding:2px; }
+        .cm-slot img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+        .cm-total { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:800; }
+        .cm-total.short { color:#fca5a5; }
+        .cm-buy { padding:9px; border-radius:10px; background:#16a34a; font-weight:800; font-size:15px; }
+        .cm-buy.off { background:#475569; }
+      `;
+      document.head.appendChild(menuStyle);
       const menuBox = document.createElement('div');
-      menuBox.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.75);padding:8px;color:#f1f5f9';
+      menuBox.id = 'canteen-menu';
       document.body.appendChild(menuBox);
       let menuPick = {};
 
@@ -286,17 +322,27 @@
       const menuCost = () => menuChosen().reduce((sum, d) => sum + d.price, 0);
 
       function renderCanteenMenu() {
-        const scroll = menuBox.querySelector('[data-scroll]'), top = scroll ? scroll.scrollTop : 0;
+        const list = menuBox.querySelector('[data-scroll]'), top = list ? list.scrollTop : 0;
         const cost = menuCost(), short = cost > gameState.coins;
-        const groups = CANTEEN_MENU.map(g => '<div><div style="color:#fbbf24;font-weight:800;margin-bottom:4px">' + g.title + '</div>' +
-          g.items.map((d, i) => '<button data-slot="' + g.slot + '" data-i="' + i + '" style="display:flex;justify-content:space-between;gap:6px;width:100%;text-align:left;padding:6px 8px;margin-bottom:3px;border-radius:8px;background:' +
-            (menuPick[g.slot] === i ? '#b45309' : '#1e293b') + '"><span>' + d.name + '</span><b style="white-space:nowrap">' + d.price + ' грн</b></button>').join('') + '</div>').join('');
-        menuBox.innerHTML = '<div style="width:min(680px,100%);max-height:100%;display:flex;flex-direction:column;background:#0f172a;border:2px solid #f59e0b;border-radius:14px;padding:10px;font-size:13px">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>Меню столовой · на счету ' + gameState.coins + ' грн</b><button data-act="close" style="padding:4px 12px">✕</button></div>' +
-          '<div data-scroll style="overflow-y:auto;touch-action:pan-y;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 10px">' + groups + '</div>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">' +
-          '<b style="color:' + (short ? '#f87171' : '#f1f5f9') + '">Итого: ' + cost + ' грн' + (short ? ' — не хватает денег' : '') + '</b>' +
-          '<button data-act="buy" style="padding:10px 18px;border-radius:10px;font-weight:bold;background:' + (cost && !short ? '#16a34a' : '#475569') + '">Купить</button></div></div>';
+        // ширина раздела зависит от числа блюд: первое + второе в верхнем ряду, остальное в нижнем
+        const groups = CANTEEN_MENU.map(g => {
+          const n = g.items.length;
+          return '<section class="cm-group" style="flex:' + n + ' ' + n + ' ' + (n * 82) + 'px"><h3>' + g.title + '</h3><div class="cm-row">' +
+            g.items.map((d, i) => '<button class="cm-dish' + (menuPick[g.slot] === i ? ' on' : '') + '" data-slot="' + g.slot + '" data-i="' + i + '" aria-pressed="' + (menuPick[g.slot] === i) + '">' +
+              '<img src="' + foodSrc(d.img) + '" alt=""><span class="cm-name">' + d.name + '</span><b>' + d.price + ' грн</b></button>').join('') +
+            '</div></section>';
+        }).join('');
+        // поднос: пять мест по разделам меню, нажатие на блюдо убирает его
+        const tray = CANTEEN_MENU.map(g => {
+          const i = menuPick[g.slot];
+          return i === undefined ? '<div class="cm-slot">' + g.title + '</div>'
+            : '<button class="cm-slot full" data-slot="' + g.slot + '" data-i="' + i + '" aria-label="Убрать: ' + g.items[i].name + '"><img src="' + foodSrc(g.items[i].img) + '" alt=""></button>';
+        }).join('');
+        menuBox.innerHTML = '<div class="cm-win">' +
+          '<div class="cm-board"><div class="cm-head">Меню столовой<span>на счету ' + gameState.coins + ' грн</span></div><div class="cm-list" data-scroll>' + groups + '</div></div>' +
+          '<div class="cm-side"><button class="cm-close" data-act="close" aria-label="Закрыть">✕</button><div class="cm-tray">' + tray + '</div>' +
+          '<div class="cm-total' + (short ? ' short' : '') + '"><span>' + (short ? 'Не хватает' : 'Итого') + '</span><span>' + cost + ' грн</span></div>' +
+          '<button class="cm-buy' + (cost && !short ? '' : ' off') + '" data-act="buy">Купить</button></div></div>';
         menuBox.querySelector('[data-scroll]').scrollTop = top;
       }
 
