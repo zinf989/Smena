@@ -161,6 +161,11 @@
         ctx.fillStyle = '#5a3210'; ctx.fillRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
         ctx.strokeStyle = nearbyId === 'exit_room' ? '#fbbf24' : '#451a03'; ctx.lineWidth = nearbyId === 'exit_room' ? 4 : 2.5;
         ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
+        if (scene === 'room_chief' && chief.doorT > 0) { // начальник открыл дверь
+          ctx.fillStyle = '#111827'; ctx.fillRect(ROOM_EXIT_X - 35, groundY - 119, 70, 119);
+          ctx.fillStyle = '#7c4a1e'; ctx.beginPath(); ctx.moveTo(ROOM_EXIT_X - 35, groundY - 119); ctx.lineTo(ROOM_EXIT_X - 57, groundY - 111);
+          ctx.lineTo(ROOM_EXIT_X - 57, groundY + 8); ctx.lineTo(ROOM_EXIT_X - 35, groundY); ctx.fill();
+        }
         if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
 
         if (scene === 'room_master') {

@@ -39,7 +39,7 @@
 
       // Каждый кадр: выход из автобуса и охранник, окликающий Иванну у турникета
       function updatePassIntro() {
-        if (gameState.onBus && bus.phase !== 'wait' && bus.phase !== 'arrive') gameState.onBus = false;
+        if (gameState.onBus && !bus.boarded && bus.phase !== 'wait' && bus.phase !== 'arrive') gameState.onBus = false;
         if (gameState.passAdmitted || gameState.scene !== 'checkpoint' || activeDialogue || gameState.modalOpen || isTransitioning) return;
         const x = gameState.playerX;
         if (x < 600 || x >= CP_TURNSTILE_X) return;

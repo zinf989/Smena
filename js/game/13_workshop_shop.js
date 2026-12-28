@@ -187,7 +187,8 @@
         wrench:   { name: 'Разводной ключ', price: 60, kills: 0, type: 'melee', dmg: 35, cd: 0.55, range: 65, stun: 0.25, desc: 'С шансом 25% оглушает на 1,2 с.' },
         grinder:  { name: 'Торцовочная пила', price: 300, kills: 20, type: 'stream', dmg: 60, range: 70, ammo: 12, desc: 'Тяните ручку на себя (держите атаку): диск пилит. Аккумулятора хватает на 12 с.' },
         sledge:   { name: 'Кувалда', price: 350, kills: 20, type: 'melee', dmg: 100, cd: 1.4, range: 95, all: true, push: 40, desc: 'Три тяжёлых удара. Хоккейный замах точно в голову убивает сразу.' },
-        flamer:   { name: 'Самодельный огнемёт', price: 600, kills: 50, type: 'stream', dmg: 25, range: 190, burn: 14, all: true, ammo: 8, color: '#f97316', desc: 'На бензине. Жжёт всю толпу впереди. Бака хватает на 8 с.' }
+        grenade:  { name: 'Гранаты', price: 250, kills: 20, type: 'throw', dmg: 150, cd: 1.2, range: 320, radius: 95, all: true, ammo: 5, desc: 'Бросок по дуге. Взрыв убивает всех зомби рядом. В связке 5 штук.' },
+        molotov:  { name: 'Коктейль Молотова', price: 150, kills: 10, type: 'throw', dmg: 20, burn: 22, cd: 1.2, range: 270, radius: 80, all: true, ammo: 5, desc: 'Разбивается и оставляет лужу огня на 4 с. В запасе 5 бутылок.' }
       };
       WEAPONS.shotgun = { name: 'Двустволка', price: 100, kills: 0, type: 'gun', dmg: 130, cd: 0.35, range: 420, ammo: 20, desc: 'Два патрона, огромный урон вблизи. [R] перезарядка.' };
       const ZOMBIE_HP = 100;
@@ -204,6 +205,8 @@
           src.buffer = buf; f.type = type; f.frequency.value = freq; g.gain.value = vol;
           src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(audioCtx.currentTime + at);
         };
+        if (kind === 'boom') { burst(0, .9, 180, 1.6, 'lowpass'); burst(0, .25, 1200, .8); }
+        if (kind === 'glass') { burst(0, .12, 5200, .9); burst(.05, .18, 3400, .6); burst(.08, .8, 500, .7, 'lowpass'); }
         if (kind === 'shot') { burst(0, .5, 900, 1.2, 'lowpass'); burst(0, .08, 3000, .7); burst(.03, .7, 220, 1, 'lowpass'); }
         if (kind === 'open') { burst(0, .04, 2500, .8); burst(.13, .09, 900, .7); }
         if (kind === 'shell') { burst(0, .09, 700, .6); burst(.09, .04, 1800, .7); }
@@ -304,8 +307,102 @@
       }
       const zombieInRange = () => zombiesAhead()[0];
 
+      // --- ГРАНАТЫ И КОКТЕЙЛЬ МОЛОТОВА ---
+      const THROW_SEC = 0.55, FUSE_SEC = 0.45, FIRE_SEC = 4;
+      let throws = []; // летящие предметы, взрывы и лужи огня
+      function throwItem() {
+        if (hammerWait > 0) return;
+        const w = WEAPONS[weapon], inCoke = gameState.scene === 'coke', z = zombiesAhead()[0];
+        loadSfx(); ensureAudio();
+        hammerWait = w.cd; ammo[weapon]--;
+        let tx = z ? z.x : gameState.playerX + gameState.facing * w.range * 0.75;
+        if (!inCoke) tx = Math.max(30, Math.min(sceneWidth(gameState.scene) - 30, tx));
+        const s = inCoke && coke.down && z ? z.s : inCoke ? coke.side : 0;
+        const y0 = inCoke ? cokeG(0) : 0; // высота относительно пола сцены
+        const y1 = inCoke && coke.down ? COKE_DROP + s * 3 : y0;
+        throws.push({ kind: weapon, scene: gameState.scene, x0: gameState.playerX + gameState.facing * 14, y0, x1: tx, y1, s, t: 0, state: 'fly' });
+      }
+      function blastTargets(o) {
+        let list = zombies.filter(z => z.scene === o.scene);
+        if (o.scene === 'coke') list = !coke || coke.dead ? [] : coke.down ? coke.zs : coke.boss.out >= BOSS_EXIT ? [coke.boss] : [];
+        const r = WEAPONS[o.kind].radius;
+        return list.filter(z => z.hp > 0 && Math.abs(z.x - o.x1) <= r && (o.scene !== 'coke' || !coke.down || Math.abs(z.s - o.s) * 50 <= r));
+      }
+      function updateThrows(dt) {
+        for (const o of throws) {
+          if (o.scene !== gameState.scene) { o.state = 'gone'; continue; }
+          o.t += dt;
+          const w = WEAPONS[o.kind];
+          if (o.state === 'fly' && o.t >= THROW_SEC) {
+            o.t = 0;
+            if (o.kind === 'grenade') o.state = 'fuse';
+            else {
+              o.state = 'fire'; gunSound('glass');
+              blastTargets(o).forEach(z => damageZombie(z, w.dmg));
+            }
+          } else if (o.state === 'fuse' && o.t >= FUSE_SEC) {
+            o.t = 0; o.state = 'boom'; gunSound('boom');
+            blastTargets(o).forEach(z => {
+              damageZombie(z, w.dmg);
+              z.hit = 0.3; z.vx = (z.x >= o.x1 ? 1 : -1) * 320; z.vz = 160;
+            });
+          } else if (o.state === 'fire') {
+            blastTargets(o).forEach(z => { z.burn = Math.max(z.burn, 1.5); z.burnDps = w.burn; });
+            if (o.t >= FIRE_SEC) o.state = 'gone';
+          } else if (o.state === 'boom' && o.t >= 0.4) o.state = 'gone';
+        }
+        throws = throws.filter(o => o.state !== 'gone');
+      }
+      function drawThrowable(kind) { // граната или бутылка с центром в 0,0
+        if (kind === 'grenade') {
+          ctx.fillStyle = '#3f6212'; ctx.beginPath(); ctx.ellipse(0, 0, 5, 6.5, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2.5, -9, 5, 3); ctx.fillRect(1, -8, 5, 1.5);
+        } else {
+          ctx.fillStyle = '#4d7c0f'; ctx.fillRect(-4, -4, 8, 12); ctx.fillRect(-2, -10, 4, 6);
+          ctx.fillStyle = '#e7e5e4'; ctx.fillRect(-2.5, -13, 5, 4);
+          ctx.fillStyle = Date.now() % 160 < 80 ? '#f97316' : '#fde047'; ctx.beginPath(); ctx.arc(1, -16, 4, 0, 7); ctx.fill();
+        }
+      }
+      function drawThrows(groundY) {
+        const dot = (color, x, y, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+        for (const o of throws) {
+          if (o.scene !== gameState.scene) continue;
+          const r = WEAPONS[o.kind].radius, y = groundY + o.y1;
+          if (o.state === 'fly') {
+            const k = Math.min(1, o.t / THROW_SEC);
+            ctx.save(); ctx.translate(o.x0 + (o.x1 - o.x0) * k, groundY + (o.y0 - 58) + (o.y1 - o.y0 + 52) * k - Math.sin(k * Math.PI) * 70);
+            ctx.rotate(k * 9); drawThrowable(o.kind); ctx.restore();
+          } else if (o.state === 'fuse') {
+            ctx.save(); ctx.translate(o.x1, y - 6); ctx.rotate(1.4); drawThrowable(o.kind); ctx.restore();
+          } else if (o.state === 'boom') {
+            const k = o.t / 0.4;
+            ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k);
+            dot('#f97316', o.x1, y - 30, r * (0.3 + 0.7 * k));
+            dot('#fde047', o.x1, y - 30, r * (0.15 + 0.45 * k));
+            for (let i = 0; i < 16; i++) dot('#44403c', o.x1 + Math.cos(i * 0.9) * r * 1.2 * k, y - 25 - Math.abs(Math.sin(i * 1.7)) * r * k, 3);
+            ctx.restore();
+          } else if (o.state === 'fire') {
+            ctx.save(); ctx.globalAlpha = Math.min(1, (FIRE_SEC - o.t) * 1.5);
+            for (let i = 0; i < 18; i++) {
+              const fx = o.x1 - r + (i + 0.5) * r / 9, h = 14 + Math.abs(Math.sin(o.t * 9 + i * 2.3)) * 26;
+              ctx.fillStyle = i % 3 ? '#f97316' : '#fde047';
+              ctx.beginPath(); ctx.moveTo(fx - 7, y); ctx.quadraticCurveTo(fx - 3, y - h * 0.6, fx + Math.sin(o.t * 7 + i) * 4, y - h);
+              ctx.quadraticCurveTo(fx + 5, y - h * 0.5, fx + 7, y); ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      // --- МИГАНИЕ ПРИ УРОНЕ ---
+      let hurtUntil = 0;
+      const hurtPlayer = () => { hurtUntil = performance.now() + 2000; };
+      const hurtAlpha = () => performance.now() < hurtUntil && !(coke && coke.dead) && Math.floor(performance.now() / 110) % 2 === 0 ? 0.2 : 1;
+
       function damageZombie(z, dmg) {
         if (z.hp <= 0) return;
+        const now = performance.now(); // короткое мигание; при горении — вспышками, а не сплошь
+        if (now > (z.blinkUntil || 0) + 250) z.blinkUntil = now + 350;
         z.hp -= dmg;
         if (z.hp <= 0) zombieKills++;
       }
@@ -325,6 +422,7 @@
         if (w.ammo && !ammo[weapon]) { showToast('Пусто. Пополните у кладовщика'); return; }
         gameState.isSitting = false;
         if (w.type === 'gun') { shoot(); return; }
+        if (w.type === 'throw') { throwItem(); return; }
         if (w.type === 'stream') { loadSfx(); ensureAudio(); sprayHeldDown = true; firing = 0.25; return; }
         if (hammerWait > 0) return;
         hammerWait = w.cd;
@@ -412,7 +510,7 @@
         if (pulse) kbTime = 0.25;
         if (weapon === 'grinder') damageProps(w.dmg * dt);
         (w.all ? list : list.slice(0, 1)).forEach(z => {
-          if (pulse) knock(z, weapon === 'flamer' ? 30 : 70);
+          if (pulse) knock(z, 70);
           if (w.dmg) { damageZombie(z, w.dmg * dt); z.hit = 0.05; }
           if (w.burn) { z.burn = 4; z.burnDps = w.burn; }
           if (w.push) z.x = Math.min(sceneWidth(z.scene) - 30, Math.max(30, z.x + gameState.facing * w.push * dt));
@@ -514,6 +612,7 @@
         updateStream(dt);
         updateSwing(dt);
         updateReload(dt);
+        updateThrows(dt);
         sawSound(isFiring() && weapon === 'grinder');
         zombies.forEach(z => {
           if (z.scene !== gameState.scene) return;
@@ -620,15 +719,11 @@
           if (isFiring()) ctx.translate(Math.random() - 0.5, Math.random() - 0.5);
           drawSaw();
           if (isFiring()) { ctx.fillStyle = '#fbbf24'; for (let i = 0; i < 18; i++) ctx.fillRect(44 + Math.random() * 22, -30 + Math.random() * 24, 3, 1.5); }
-        } else if (weapon === 'flamer') {
-          ctx.fillStyle = '#b91c1c'; ctx.fillRect(-4, -48, 13, 20);
-          ctx.fillStyle = '#334155'; ctx.fillRect(10, -48, 34, 7);
-          drawArm(3, -57, 18, -43);
-          if (isFiring()) for (let i = 0; i < 130; i++) {
-            const t = Math.random();
-            ctx.fillStyle = i % 4 === 0 ? '#fef08a' : i % 4 === 1 ? '#ef4444' : '#f97316';
-            ctx.beginPath(); ctx.arc(45 + t * 160, -45 + t * t * 7 + (Math.random() - 0.5) * (2 + 7 * t), 1.5 + 2.2 * t, 0, 7); ctx.fill();
-          }
+        } else if (weapon === 'grenade' || weapon === 'molotov') {
+          const thrown = hammerWait > WEAPONS[weapon].cd - 0.3; // только что бросила: рука вытянута вперёд
+          const hx = thrown ? 24 : 13, hy = thrown ? -60 : -43;
+          if (!thrown && ammo[weapon] > 0) { ctx.save(); ctx.translate(hx + 2, hy - 2); drawThrowable(weapon); ctx.restore(); }
+          drawArm(3, -57, hx, hy);
         } else {
           const big = weapon === 'sledge', p = swing ? swing.t / swing.dur : 0;
           const [, hx, hy, deg, len] = swing ? pose(swing.anim, p) : [0, big ? 12 : 15, big ? -44 : -46, big ? 60 : 65, 1];

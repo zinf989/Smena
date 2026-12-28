@@ -25,6 +25,8 @@
       let shiftNo = 1; // номер рабочего дня (растёт с каждой новой сменой)
 
       // Координаты на улице (yard)
+      const YARD_CP_X = 1720; // калитка к проходной между заводоуправлением и баней
+      const BUS_DOOR_X = 725;  // дверь стоящего автобуса
       const VENDING_MACHINE_X = WORLD_WIDTH - 305 + YARD_OFFSET_X; // 1335 (у заводоуправления)
       const SBO_BUILDING_X = WORLD_WIDTH + YARD_OFFSET_X + 160;    // 1800
       const SBO_DOOR_X = SBO_BUILDING_X + 130;                     // 1930

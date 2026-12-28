@@ -5,15 +5,15 @@
       --game-bottom: max(12px, env(safe-area-inset-bottom));
       --game-left: max(12px, env(safe-area-inset-left));
     }
-    #mm-fullscreen {
+    #mm-install {
       position: absolute; z-index: 5; right: var(--game-right); bottom: var(--game-bottom);
-      display: grid; place-items: center; width: 48px; height: 48px;
+      min-height: 48px; padding: 0 14px; font-size: 14px; font-weight: 800;
       border: 1px solid #fbbf24; border-radius: 12px; background: #172438; color: #fff4ce;
       box-shadow: 0 4px 12px #02061766;
     }
-    #mm-fullscreen:hover { background: #293a50; }
-    #mm-fullscreen:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-    #mm-fullscreen-note {
+    #mm-install:hover { background: #293a50; }
+    #mm-install:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+    #mm-install-note {
       position: absolute; z-index: 5; right: var(--game-right); bottom: calc(var(--game-bottom) + 56px);
       max-width: min(270px, 80vw); padding: 8px 12px; border-radius: 8px;
       background: #172438; color: #fff4ce; font-size: 13px;

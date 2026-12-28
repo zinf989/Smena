@@ -6,7 +6,7 @@
       const fKettle = { state: 'idle', time: 0, hot: 0 }; // комната приёма пищи
       const tea = { chance: 0.25, ask: false, req: null, ignores: 0, held: null, out: false, outT: 75, walkX: 600, dir: 1 };
       function resetTea() { // шанс просьбы копится и между сменами, штрафы - только за смену
-        for (const n of [master, chief]) Object.assign(n, { x: n.seatX, state: 'sit', job: null, serve: null, cup: newCup() });
+        for (const n of [master, chief]) Object.assign(n, { x: n.seatX, state: 'sit', job: null, serve: null, cup: newCup(), entering: false, doorT: 0 });
         Object.assign(bKettle, { state: 'idle', time: 0, hot: 0 });
         Object.assign(fKettle, { state: 'idle', time: 0, hot: 0 });
         Object.assign(tea, { ask: false, req: null, ignores: 0, held: null, out: false, outT: 75 });
@@ -17,12 +17,15 @@
       const fillCup = (c, kind) => { c.fill = kind; c.sips = MUG_SIPS; c.cool = SIP_COOLDOWN; };
       function updateWalker(n, dt) {
         const c = n.cup;
-        if (n.state === 'go' || n.state === 'back') {
-          const d = (n.state === 'go' ? KETTLE_X - 34 : n.seatX) - n.x, step = 90 * dt;
+        if (n.doorT > 0) n.doorT -= dt; // дверь за ним ещё открыта
+        if (n.state === 'enter') { // задержался в дверях
+          if ((n.t -= dt) <= 0) n.state = 'back';
+        } else if (n.state === 'go' || n.state === 'back') {
+          const d = (n.state === 'go' ? KETTLE_X - 34 : n.seatX) - n.x, step = (n.entering ? CHIEF_WALK : 90) * dt;
           n.facing = d >= 0 ? 1 : -1;
           if (Math.abs(d) > step) { n.x += n.facing * step; return; }
           n.x += d;
-          if (n.state === 'back') { n.state = 'sit'; return; }
+          if (n.state === 'back') { n.state = 'sit'; n.facing = -1; n.entering = false; return; }
           if (n.job === 'pour') { n.state = 'pour'; n.t = 4; }
           else { Object.assign(bKettle, { state: 'heating', time: 0 }); if (gameState.scene === 'room_chief') kettleClick(); n.state = 'back'; }
         } else if (n.state === 'pour') {
@@ -32,6 +35,12 @@
           c.cool -= dt;
           if (c.cool <= 0) { c.cool = SIP_COOLDOWN; if (--c.sips <= 0) c.fill = null; }
         }
+      }
+      // Начальник вернулся с обхода: открывает дверь, осматривается и идёт к креслу
+      const CHIEF_DOOR_SEC = 1.5, CHIEF_WALK = 75; // пауза в дверях и скорость — время отойти от сейфа
+      function chiefComesIn() {
+        Object.assign(chief, { x: ROOM_EXIT_X, state: 'enter', t: CHIEF_DOOR_SEC, doorT: CHIEF_DOOR_SEC + 0.8, facing: 1, entering: true, job: null });
+        if (gameState.scene === 'room_chief') { loadSfx(); playShot('door'); }
       }
       // Мастер угощает Иванну чаем: start → switch → back → wait → fetch → carry → pour → deliver → home
       const MY_DESK_X = 225; // где он стоит у стола Иванны
@@ -104,7 +113,7 @@
         if (tea.out) {
           tea.walkX += tea.dir * 55 * dt;
           if (tea.walkX > 1200) tea.dir = -1; else if (tea.walkX < 300) tea.dir = 1;
-          if (tea.outT <= 0) { tea.out = false; tea.outT = 60 + Math.random() * 60; }
+          if (tea.outT <= 0) { tea.out = false; tea.outT = 60 + Math.random() * 60; chiefComesIn(); }
         } else if (tea.outT <= 0 && !here && !tea.req && !tea.ask && chief.state === 'sit' && chief.job !== 'switch') {
           tea.out = true; tea.outT = 25 + Math.random() * 15;
         }
@@ -125,7 +134,7 @@
           else startDialogue([bossSay('Это что, холодная вода с пакетиком? Иванна, чайник для чего стоит?')], () => changeDisp('boss', -1));
           return;
         }
-        if (chief.state !== 'sit' || chief.job === 'switch') { showToast('Он уже сам делает себе чай'); return; }
+        if (chief.state !== 'sit' || chief.job === 'switch') { showToast(chief.entering ? 'Он только вошёл, подождите' : 'Он уже сам делает себе чай'); return; }
         if (c.fill) { showToast('Начальник ещё пьёт из кружки'); return; }
         if (mug.where === 'hand' || heldExt || gameState.heldDrinks.length >= 2) { showToast('Руки заняты'); return; }
         tea.held = newCup();
@@ -162,8 +171,9 @@
         } else {
           if (n === master) drawChair(734, groundY, -1); else drawBossChair(670, groundY);
           drawDesk(deskX, groundY, true);
-          drawCharacter(n.x, groundY, { ...look, facing: n.facing, walkPhase: n.state === 'pour' || n.serve === 'pour' ? 0 : Date.now() / 110 });
-          if (n.state !== 'serve') drawSmallMug(n.x + n.facing * 18, groundY - 40, c.fill, c.fill === 'hot' ? 1 : 0);
+          drawCharacter(n.x, groundY, { ...look, facing: n.facing, walkPhase: n.state === 'pour' || n.state === 'enter' || n.serve === 'pour' ? 0 : Date.now() / 110 });
+          if (n.entering) drawSmallMug(deskX - 34, groundY - 48, c.fill, 0); // кружка ждёт на столе
+          else if (n.state !== 'serve') drawSmallMug(n.x + n.facing * 18, groundY - 40, c.fill, c.fill === 'hot' ? 1 : 0);
           else if (mug.where === 'master') drawSmallMug(n.x + n.facing * 18, groundY - 40, mug.fill, mug.steam);
           if (n.serve === 'pour') drawProgressBar(n.x, groundY - 120, 1 - n.t / 4, 'Наливает… ' + Math.ceil(n.t) + ' с');
           if (n.state === 'pour') drawProgressBar(n.x, groundY - 120, 1 - n.t / 4, 'Наливает… ' + Math.ceil(n.t) + ' с');
@@ -778,6 +788,7 @@
             gameState.isPlayerShowering = false;
             gameState.playerShowerIdx = -1;
             gameState.playerShowerProgress = 0;
+            if (dayStage === 3) { bathed = true; updateQuestUI(); }
             startDialogue([{ speaker: 'Иванна', text: 'Ох, как хорошо освежилась! Можно идти обратно в раздевалку к шкафчику №21.' }]);
           }
         }
@@ -895,9 +906,11 @@
         drawExtinguisherScene(groundY);
         drawSafety(groundY);
         drawZombies(groundY);
+        drawThrows(groundY);
         const nearExt = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const dOff = gameState.drinkAnimTimer > 0 ? Math.sin((gameState.drinkAnimTimer / 28) * Math.PI) : 0;
         if (showPlayer && !(canteenSeated() && gameState.scene === 'canteen')) {
+        ctx.globalAlpha = hurtAlpha();
         if (gameState.scene === 'coke' && coke) drawCokeHero(groundY, dOff);
         else if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
           facing: gameState.facing * spinFacing(), isPlayer: true, walkPhase: gameState.walkPhase,
@@ -907,6 +920,7 @@
         });
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
         if (!(coke && (coke.dead || coke.fall)) && !cokeOwnsWeapon()) drawHeldHammer(cokeG(groundY));
+        ctx.globalAlpha = 1;
         if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawCanteenCarry(groundY);
         drawExtinguisherFront(groundY);
@@ -924,6 +938,7 @@
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }
         drawPowerTalk(groundY);
+        if (nearExt && nearExt.id === 'board_bus') drawNameTag(BUS_DOOR_X, groundY - 150, 'Автобус', true, '[E] Сесть');
         if (nearExt && nearExt.id === 'light_box') drawBreakerTag(groundY);
         if (nearExt && gameState.scene === 'workshop' && /^bench_[12]$/.test(nearExt.id)) {
           const hint = hammerFrom !== null ? '[E] Положить' : '[E] Взять';

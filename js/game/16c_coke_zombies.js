@@ -179,7 +179,7 @@
               z.wind -= dt;
               if (z.wind <= 0) {
                 z.cd = 1.2;
-                if (dist < 1.3 && coke.hit <= 0 && !cheats.god) { coke.hit = 1.3; if (--coke.lives <= 0) czDie('zombie'); }
+                if (dist < 1.3 && coke.hit <= 0 && !cheats.god) { coke.hit = 1.3; hurtPlayer(); if (--coke.lives <= 0) czDie('zombie'); }
               }
               return;
             }
@@ -289,7 +289,7 @@
           z.wind -= dt;
           if (z.wind <= 0) {
             z.cd = 1.2;
-            if (dist < 1.3 && coke.hit <= 0 && !cheats.god) { coke.hit = 1.3; coke.bitten = true; if (--coke.lives <= 0) czDie('zombie'); }
+            if (dist < 1.3 && coke.hit <= 0 && !cheats.god) { coke.hit = 1.3; coke.bitten = true; hurtPlayer(); if (--coke.lives <= 0) czDie('zombie'); }
           }
           return;
         }

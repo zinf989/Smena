@@ -8,39 +8,26 @@
         if (!mmStarted || o === 'towel' || o === mmOutfit || (o === 'civilian' && introStep === 0)) return; // гражданское на старте не затирает робу
         mmOutfit = o; try { localStorage.setItem(MM_KEY, o); } catch (e) {}
       }
-      mm('main-menu').append(mm('mm-fullscreen-controls').content.cloneNode(true));
-      const fullscreenBtn = mm('mm-fullscreen');
-      const fullscreenNote = mm('mm-fullscreen-note');
+      mm('main-menu').append(mm('mm-install-controls').content.cloneNode(true));
+      const installBtn = mm('mm-install'), installNote = mm('mm-install-note');
       const fullscreenRoot = document.documentElement;
       const getFullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
-      function syncFullscreenButton() {
-        const active = Boolean(getFullscreen());
-        const label = active ? 'Выйти из полноэкранного режима' : 'На весь экран';
-        fullscreenBtn.title = label;
-        fullscreenBtn.setAttribute('aria-label', label);
-        fullscreenBtn.setAttribute('aria-pressed', String(active));
-        fullscreenBtn.querySelector('path').setAttribute('d', active
-          ? 'M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5'
-          : 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5');
+      // запущено с ярлыка — кнопка не нужна
+      if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) installBtn.remove();
+      let installNoteTimer;
+      function showInstallNote(text) {
+        installNote.textContent = text; installNote.classList.remove('hidden');
+        clearTimeout(installNoteTimer);
+        installNoteTimer = setTimeout(() => installNote.classList.add('hidden'), 9000);
       }
-      let fullscreenNoteTimer;
-      fullscreenBtn.addEventListener('click', async () => {
-        fullscreenNote.classList.add('hidden');
-        try {
-          const active = Boolean(getFullscreen());
-          const toggle = active ? document.exitFullscreen || document.webkitExitFullscreen
-            : fullscreenRoot.requestFullscreen || fullscreenRoot.webkitRequestFullscreen;
-          if (!toggle) throw new Error('Fullscreen unavailable');
-          await toggle.call(active ? document : fullscreenRoot);
-        } catch {
-          fullscreenNote.textContent = 'Браузер не разрешил полноэкранный режим.';
-          fullscreenNote.classList.remove('hidden');
-          clearTimeout(fullscreenNoteTimer);
-          fullscreenNoteTimer = setTimeout(() => fullscreenNote.classList.add('hidden'), 4000);
-        }
+      installBtn.addEventListener('click', async () => {
+        const prompt = window.installPrompt;
+        if (prompt) { window.installPrompt = null; prompt.prompt(); return; } // системное окно «Установить»
+        showInstallNote(/iPhone|iPad|iPod/.test(navigator.userAgent)
+          ? 'В Safari нажмите «Поделиться», затем «На экран „Домой“».'
+          : 'Откройте меню браузера ⋮ и выберите «Добавить на гл. экран» или «Установить приложение».');
       });
-      document.addEventListener('fullscreenchange', syncFullscreenButton);
-      document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
+      addEventListener('appinstalled', () => { installBtn.remove(); installNote.classList.add('hidden'); });
       function mmShow() {
         mmSave(); mmOpen = true;
         mm('mm-hero').setAttribute('href', MM_SPRITES[mmOutfit]);
@@ -130,7 +117,7 @@
       // браузер разрешает полный экран только после касания, поэтому включаем при первом же нажатии
       async function enterFullscreen(e) {
         if (!touchDevice || getFullscreen() || phoneDialog.open) return;
-        if (e.target instanceof Element && e.target.closest('#mm-fullscreen, a')) return;
+        if (e.target instanceof Element && e.target.closest('#mm-install, a')) return;
         if (portraitScreen.matches && !rotateBlocker.contains(e.target)) return;
         const request = fullscreenRoot.requestFullscreen || fullscreenRoot.webkitRequestFullscreen;
         if (!request) return; // например, Safari на iPhone

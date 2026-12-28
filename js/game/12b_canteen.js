@@ -485,7 +485,8 @@
       }
 
       // --- КОНЕЦ ДНЯ: звонок, обеденный перерыв, переход на новый день ---
-      // dayStage: 0 — обычная работа, 1 — звонок, 2 — идти на обед, 3 — финал
+      // dayStage: 0 — работа, 1 — звонок, 2 — идти на обед, 3 — баня и дорога домой, 4 — смена окончена
+      var bathed = false; // помылась после обеда
       var dayStage = 0, workDay = 1, bellTime = 0, lunchCrowd = [], crowdClock = 0;
 
       // Электрический заводской звонок: дребезжащие гармоники
@@ -530,6 +531,7 @@
           if (paperStep === 2 && !activeDialogue && !gameState.modalOpen && !isTransitioning && !kick && !watching) startLunchBreak();
           return;
         }
+        if (dayStage === 3) updateEvening();
         for (const w of lunchCrowd) {
           if (w.scene !== gameState.scene) continue;
           if (w.delay > 0) { w.delay -= dt; w.walk = 0; continue; }
@@ -573,9 +575,36 @@
         setTimeout(() => { box.remove(); gameState.modalOpen = false; }, 6900);
       }
 
-      function finishFirstDay() {
-        dayStage = 3; updateQuestUI();
-        startDialogue([{ speaker: 'Иванна', text: 'Ну вот, первый рабочий день и прошёл.' }], showNewDay);
+      function finishFirstDay() { // после обеда: баня, гражданское, автобус
+        dayStage = 3; bathed = false; lunchCrowd = []; updateQuestUI();
+        startDialogue([{ speaker: 'Иванна', text: 'Вкусно! Теперь в баню: помоюсь, переоденусь — и домой, на автобус.' }]);
+      }
+      function updateEveningQuestUI() {
+        const o = gameState.playerOutfit;
+        ui.questCounter.textContent = dayStage === 4 ? '1/1' : '0/1';
+        ui.questText.textContent = dayStage === 4 ? 'Рабочий день завершён'
+          : !bathed ? (o === 'towel' ? 'Помыться в женской душевой' : 'Баня (СБО): переодеться в полотенце в шкафчике №21')
+          : o !== 'civilian' ? 'Переодеться в гражданское в шкафчике №21'
+          : gameState.scene !== 'checkpoint_street' ? 'Через проходную выйти на остановку'
+          : bus.evening && bus.phase === 'unload' ? 'Сесть в автобус' : 'Дождаться автобуса на остановке';
+      }
+      function boardBus() {
+        bus.boarded = true; bus.spawnTimer = 1.2;
+        gameState.onBus = true; gameState.isSitting = false; gameState.isMovingLeft = gameState.isMovingRight = false;
+        playShot('door'); showToast('Поехали домой!');
+      }
+      // вечер: следим за остановкой и отъездом автобуса
+      function updateEvening() {
+        if (bus.boarded) {
+          if (bus.phase === 'gone' || (bus.x > GATE_X + 90 && gateOpen === 0)) { dayStage = 4; updateQuestUI(); showNewDay(); }
+          return;
+        }
+        if (!bathed || gameState.playerOutfit !== 'civilian') return;
+        if (gameState.scene === 'checkpoint_street' && !bus.evening) { // вечерний автобус приезжает через 6 с
+          resetBus(); Object.assign(bus, { evening: true, spawned: WORKER_COUNT, time: BUS_ARRIVE_AT - BUS_DRIVE_TIME - 6 });
+        }
+        const key = gameState.scene + bus.phase;
+        if (key !== updateEvening.key) { updateEvening.key = key; updateQuestUI(); }
       }
 
       // --- СТЕНЫ И ПОЛ ---

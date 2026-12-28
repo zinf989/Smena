@@ -70,6 +70,8 @@
         const eat = o.eat !== undefined, ph = o.phase * L.speed + L.off;
         ctx.save(); ctx.translate(x, y);
         if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+        const ms = performance.now();
+        if (ms < z.blinkUntil && Math.floor(ms / 70) % 2 === 0) ctx.globalAlpha *= 0.25; // получил урон
         zaDot('rgba(0,0,0,.33)', 0, 0, (eat ? 26 : 19) * L.size, 4.5);
         ctx.translate(0, -air); ctx.scale(o.dir, 1);
         if (o.dead) ctx.rotate(-Math.min(1, o.dead * 3) * 1.55);

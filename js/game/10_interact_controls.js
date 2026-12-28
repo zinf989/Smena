@@ -5,7 +5,8 @@
 
       function getSceneInteractables() {
         if (gameState.scene === 'checkpoint_street') {
-          return [{ id: 'to_checkpoint', x: CP_STREET_DOOR_X, range: 80 }, { id: 'bench_stop', x: 170, range: 70, isBench: true }];
+          return [{ id: 'to_checkpoint', x: CP_STREET_DOOR_X, range: 80 }, { id: 'bench_stop', x: 170, range: 70, isBench: true },
+            ...(bus.evening && bus.phase === 'unload' && !bus.boarded ? [{ id: 'board_bus', x: BUS_DOOR_X, range: 70 }] : [])];
         }
         if (gameState.scene === 'checkpoint') {
           return [
@@ -61,6 +62,7 @@
             { id: 'vending_machine', x: VENDING_MACHINE_X, range: 72 },
             { id: 'to_office', x: WORLD_WIDTH - 130 + YARD_OFFSET_X, range: 90 },
             { id: 'to_sbo', x: SBO_DOOR_X, range: 90 },
+            { id: 'to_cp_from_yard', x: YARD_CP_X, range: 60 },
             { id: 'to_canteen', x: CANTEEN_DOOR_X, range: 90 }
           ];
         }
@@ -171,6 +173,8 @@
         if (near.id === 'light_box') { useBreaker(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
+        if (near.id === 'board_bus') { boardBus(); return; }
+
         // звук двери на всех переходах, кроме лестниц
         if (/^(to_|exit_room$|door_209$)/.test(near.id) && !near.id.startsWith('to_office_')) playShot('door');
 
@@ -221,6 +225,8 @@
           startDialogue([{ speaker: 'Иванна', text: 'Руки заняты огнетушителем. Сначала поставлю его.' }]);
         } else if (near.id === 'to_checkpoint') {
           switchScene('checkpoint', 180);
+        } else if (near.id === 'to_cp_from_yard') {
+          switchScene('checkpoint', 1040);
         } else if (near.id === 'to_checkpoint_street') {
           switchScene('checkpoint_street', CP_STREET_DOOR_X);
         } else if (near.id === 'to_yard_from_cp') {

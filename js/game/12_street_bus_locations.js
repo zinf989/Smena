@@ -125,6 +125,8 @@
           const from = -BUS_LENGTH - 900;
           bus.x = from + (BUS_STOP_X - from) * (1 - Math.pow(1 - k, 3));
           if (k >= 1) bus.phase = 'unload';
+        } else if (bus.phase === 'unload' && bus.evening) { // вечером ждёт, пока Иванна не сядет
+          if (bus.boarded && (bus.spawnTimer -= dt) <= 0) bus.phase = 'leave';
         } else if (bus.phase === 'unload') {
           bus.spawnTimer -= dt;
           if (bus.spawnTimer <= 0) {
@@ -772,6 +774,14 @@
         ctx.fillStyle = '#1e3a8a'; ctx.fillRect(doorX - 62, groundY - 118, 124, 12);
         if (nearbyId === 'to_office') drawNameTag(doorX, groundY - 166, 'Заводоуправление ▸', true, '[E] Войти');
         ctx.restore();
+
+        // калитка к проходной
+        ctx.fillStyle = '#64748b'; ctx.fillRect(YARD_CP_X - 56, groundY - 128, 112, 128);
+        ctx.fillStyle = nearbyId === 'to_cp_from_yard' ? '#fbbf24' : '#94a3b8'; ctx.fillRect(YARD_CP_X - 36, groundY - 96, 72, 96);
+        ctx.fillStyle = '#334155'; ctx.fillRect(YARD_CP_X - 32, groundY - 92, 64, 92);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(YARD_CP_X - 50, groundY - 122, 100, 20);
+        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ПРОХОДНАЯ', YARD_CP_X, groundY - 108);
+        if (nearbyId === 'to_cp_from_yard') drawNameTag(YARD_CP_X, groundY - 150, '◂ Проходная', true, '[E] Войти');
 
         // СБО (БАНЯ)
         const sboW = 260, sboH = 260, sboTop = groundY - sboH;

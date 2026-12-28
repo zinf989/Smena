@@ -99,7 +99,7 @@
           if (d.t >= d.warn + COKE_FIRE) { coke.fire.delete(i); coke.cool.set(i, coke.time + COKE_COOL); }
         });
         if (burned && coke.hit <= 0 && !cheats.god) {
-          coke.hit = 1.3; coke.bitten = false;
+          coke.hit = 1.3; coke.bitten = false; hurtPlayer();
           if (--coke.lives <= 0) czDie('fire');
         }
       }
