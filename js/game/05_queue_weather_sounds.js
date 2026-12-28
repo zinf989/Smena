@@ -30,7 +30,8 @@
       const isOutdoor = scene => scene === 'yard' || scene === 'checkpoint_street' || scene === 'coke';
 
       // коксовый цех — всегда гроза; первый рабочий день — без дождя
-      const forcedWeather = () => gameState.scene === 'coke' ? 'storm' : workDay === 1 ? 'sun' : null;
+      let rainTest = false; // тестовая кнопка погоды разрешает дождь и в первый день
+      const forcedWeather = () => gameState.scene === 'coke' ? 'storm' : workDay === 1 && !rainTest ? 'sun' : null;
       let weatherBeforeCoke = null;
       function setWeather(kind, silent) {
         kind = forcedWeather() || kind;

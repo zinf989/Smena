@@ -523,7 +523,7 @@
           }).join('') + '</div></div>';
         drawerBox.innerHTML = '<div style="background:#0f172a;border:2px solid #b45309;border-radius:14px;padding:12px;width:min(600px,100%);max-height:100%;overflow:auto">' +
           '<div style="display:flex;gap:14px;justify-content:center">' +
-          grid('Рюкзак', owned.filter(i => !drawer.has(i[0])), 6, 2, true) +
+          grid('Рюкзак', owned.filter(i => !drawer.has(i[0])), BACKPACK_SLOTS, 3, true) +
           grid('Ящик стола', owned.filter(i => drawer.has(i[0])), DRAWER_SLOTS, 4, false) +
           '</div><div style="font-size:11px;color:#94a3b8;margin:8px 0">Нажми на вещь, чтобы переложить.</div>' +
           '<button type="button" data-close style="width:100%;min-height:40px;border-radius:9px;background:#fbbf24;color:#111827;font-weight:800">Закрыть</button></div>';
@@ -542,25 +542,10 @@
         playPaperRustle(); renderDrawerBox();
       });
 
-      // Предметы по заданиям занимают пустые слоты рюкзака
-      function renderJobItems() {
-        phoneSlot.style.visibility = inDrawer('phone') ? 'hidden' : '';
-        const items = [...canteenItems(), ...ownedItems().filter(i => i[0] !== 'phone' && !inDrawer(i[0])).map(i => [i[1], i[2]])];
-        inventoryDialog.querySelectorAll('span.inventory-slot').forEach((slot, i) => {
-          const item = items[i];
-          slot.textContent = item ? item[0] : '';
-          slot.setAttribute('aria-label', item ? item[1] : 'Пустой слот');
-          if (item) {
-            const label = document.createElement('span');
-            label.className = 'inventory-slot-label'; label.textContent = item[1];
-            slot.appendChild(label);
-          }
-        });
-      }
-
       function selectPhone(selected) {
         phoneSlot.setAttribute('aria-expanded', String(selected));
         usePhoneButton.classList.toggle('hidden', !selected);
+        pickForInspect(selected ? { id: 'phone', name: 'Redmi 14', icon: '📱' } : null);
       }
 
       function closeInventory() {

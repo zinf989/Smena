@@ -329,7 +329,8 @@
         else if (act === 'sfxtest') { closeMenu(); openSoundTest(); }
         else if (act === 'weather') {
           const kinds = Object.keys(WEATHER);
-          setWeather(kinds[(kinds.indexOf(gameState.weather) + 1) % kinds.length]); renderMenu();
+          const next = kinds[(kinds.indexOf(gameState.weather) + 1) % kinds.length];
+          rainTest = next !== 'sun'; setWeather(next); renderMenu();
         }
       }
 
@@ -406,7 +407,7 @@
         gameState.hasBossSignature = false; gameState.hasPrintedSheets = false;
         gameState.questTargets = []; gameState.vendingInserted = 0; zhenyaOffered = false; coffeeTreat = null;
         gameState.heldDrinks = []; gameState.deskDrinks = []; sapOrders = []; gameState.seasoning = null; gameState.seasoningFrom = -1;
-        playerWet = 0; setWeather(randomWeather(), true);
+        playerWet = 0; rainTest = false; setWeather(randomWeather(), true);
         initSboNPCs(); generateVendingQueue(); generateSmokingAreaEvent(); generateWorkshopChatEvent();
         updateCoinsUI(); updateDrinkButtonUI(); updateQuestUI();
         if (previousScene !== gameState.scene) showLocationBadge(); else hideLocationBadge();

@@ -903,6 +903,7 @@
           case 'sbo_men_shower': drawSboShower(groundY, false, timeSec); break;
           case 'sbo_women_shower': drawSboShower(groundY, true, timeSec); break;
         }
+        drawPuddles(groundY, viewW, showPlayer);
         drawLunchCrowd(groundY);
         drawExtinguisherScene(groundY);
         drawSafety(groundY);

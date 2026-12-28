@@ -566,22 +566,29 @@
       function closeShop() { gameState.modalOpen = false; shopBox.style.display = 'none'; }
 
       function renderShop() {
-        const w = WEAPONS[shopSel], locked = !TEST_UNLOCK_WEAPONS && zombieKills < w.kills, have = owned.has(shopSel);
-        const items = Object.entries(WEAPONS).filter(([id]) => id !== 'hammer').map(([id, x]) =>
-          `<button data-id="${id}" style="display:block;width:100%;text-align:left;padding:8px;margin-bottom:4px;border-radius:8px;background:${id === shopSel ? '#b45309' : '#1e293b'}">${!TEST_UNLOCK_WEAPONS && zombieKills < x.kills ? '🔒 ' : owned.has(id) ? '✅ ' : ''}${x.name}</button>`).join('');
+        const lockedId = id => !TEST_UNLOCK_WEAPONS && zombieKills < WEAPONS[id].kills;
+        const w = WEAPONS[shopSel], locked = lockedId(shopSel), have = owned.has(shopSel);
+        const cells = Object.entries(WEAPONS).filter(([id]) => id !== 'hammer').map(([id, x]) => {
+          const sel = id === shopSel;
+          const state = lockedId(id) ? '🔒 Заблокировано' : sel ? 'Выбрано' : owned.has(id) ? '✅ Куплено' : '';
+          return `<button data-id="${id}" aria-label="${x.name}" aria-pressed="${sel}" style="aspect-ratio:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px;border-radius:10px;border:2px solid ${sel ? '#fbbf24' : owned.has(id) ? '#16a34a' : '#334155'};background:${sel ? '#3b2a0c' : '#1e293b'};opacity:${lockedId(id) ? 0.5 : 1}">
+            <span style="flex:1;min-height:0;width:70%">${weaponIcon(id)}</span>
+            <span style="font-size:10px;line-height:1.2;color:#94a3b8">${state || '&nbsp;'}</span>
+            <b style="font-size:11px;line-height:1.2">${owned.has(id) ? 'Куплено' : '🪙 ' + x.price}</b></button>`;
+        }).join('');
         const rate = w.type === 'stream' ? 'непрерывно' : 'раз в ' + w.cd + ' с';
-        const full = have && w.ammo && ammo[shopSel] >= w.ammo;
-        const refill = Math.round(w.price * 0.2);
+        const refill = have && w.ammo && ammo[shopSel] < w.ammo;
+        const off = locked || (have && !refill);
         const label = locked ? 'Нужно убить зомби: ' + zombieKills + '/' + w.kills
-          : !have ? 'Купить за ' + w.price : w.ammo && !full ? 'Пополнить за ' + refill : 'Взять в руки';
-        shopBox.innerHTML = `<div style="width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column;background:#0f172a;border:2px solid #f59e0b;border-radius:14px;padding:12px;font-size:13px">
-          <div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Склад ЖДЦ. Монеты: ${gameState.coins}. Убито зомби: ${zombieKills}</b><button data-act="close">✕</button></div>
+          : !have ? 'Купить' : refill ? 'Пополнить за ' + Math.round(w.price * 0.2) : 'Куплено';
+        shopBox.innerHTML = `<div style="width:min(680px,100%);max-height:96vh;display:flex;flex-direction:column;background:#0f172a;border:2px solid #f59e0b;border-radius:14px;padding:10px;font-size:13px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Склад ЖДЦ. Монеты: ${gameState.coins}. Убито зомби: ${zombieKills}</b><button data-act="close" style="width:36px;height:36px">✕</button></div>
           <div style="display:flex;gap:10px;min-height:0">
-            <div style="width:45%;overflow-y:auto">${items}</div>
-            <div style="flex:1;display:flex;flex-direction:column;overflow-y:auto">
-              <b style="font-size:16px">${w.name}</b><p style="margin:6px 0">${w.desc}</p>
-              <p>Урон: ${w.dmg}${w.type === 'stream' ? ' в секунду' : ''}<br>Скорость: ${rate}<br>Дальность: ${w.range}<br>Цели: ${w.all ? 'все в зоне' : 'одна'}${have && w.ammo ? '<br>Запас: ' + Math.ceil(ammo[shopSel]) + ' из ' + w.ammo : ''}</p>
-              <button data-act="buy" style="margin-top:auto;align-self:flex-end;padding:10px 14px;border-radius:10px;background:${locked ? '#475569' : '#16a34a'};font-weight:bold">${label}</button>
+            <div style="width:min(52%,330px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start;overflow-y:auto">${cells}</div>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+              <div style="flex:1;min-height:0;overflow-y:auto"><b style="font-size:16px">${w.name}</b><p style="margin:4px 0">${w.desc}</p>
+              <p>Урон: ${w.dmg}${w.type === 'stream' ? ' в секунду' : ''}<br>Скорость: ${rate}<br>Дальность: ${w.range}<br>Цели: ${w.all ? 'все в зоне' : 'одна'}${have && w.ammo ? '<br>Запас: ' + Math.ceil(ammo[shopSel]) + ' из ' + w.ammo : ''}</p></div>
+              <button data-act="buy" ${off ? 'disabled' : ''} style="margin-top:8px;min-height:42px;border-radius:10px;background:${off ? '#475569' : '#16a34a'};font-weight:bold">${label}</button>
             </div></div></div>`;
       }
 
@@ -593,10 +600,7 @@
         const w = WEAPONS[shopSel], have = owned.has(shopSel);
         if (!TEST_UNLOCK_WEAPONS && zombieKills < w.kills) return;
         const refill = have && w.ammo && ammo[shopSel] < w.ammo;
-        if (have && !refill) {
-          if (heldExt) { showToast('Сначала поставьте огнетушитель'); return; }
-          weapon = shopSel; closeShop(); return;
-        }
+        if (have && !refill) return;
         const cost = TEST_UNLOCK_WEAPONS ? 0 : refill ? Math.round(w.price * 0.2) : w.price;
         if (gameState.coins < cost) { showToast('Не хватает монет'); return; }
         takeCoins(cost); owned.add(shopSel);
