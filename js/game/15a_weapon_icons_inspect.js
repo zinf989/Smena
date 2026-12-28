@@ -22,8 +22,49 @@
       inspectBtn.type = 'button'; inspectBtn.textContent = 'Осмотреть';
       inspectBtn.style.cssText = 'width:100%;min-height:44px;margin-top:10px;border-radius:9px;background:#38bdf8;color:#08223a;font-weight:800';
       let inspectPick = null;
+      // складская бирка: висит на выбранном оружии, по нажатию открывается учётная карточка
+      const itemTag = document.createElement('button');
+      itemTag.type = 'button'; itemTag.title = 'Бирка';
+      itemTag.setAttribute('aria-label', 'Прочитать бирку');
+      itemTag.style.cssText = 'position:absolute;right:-9px;top:-11px;width:30px;height:41px;padding:12px 0 0;z-index:2;transform-origin:50% 4px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))';
+      itemTag.innerHTML = '<svg viewBox="0 0 34 46" width="30" height="41" style="position:absolute;inset:0" aria-hidden="true">' +
+        '<path d="M17 9Q9 1 3 3" fill="none" stroke="#e7e5e4" stroke-width="1.3"/><path d="M9 7h16l6 8v29H3V15z" fill="#d9b77c" stroke="#8a6a3b" stroke-width="1.5"/>' +
+        '<circle cx="17" cy="13" r="3" fill="#1b2940" stroke="#8a6a3b"/><path d="M8 22h18M8 27h18M8 32h12" stroke="#6b4f2a" stroke-width="1.6"/>' +
+        '<text x="17" y="42" font-size="8" font-weight="900" text-anchor="middle" fill="#991b1b">ЖДЦ</text></svg>';
+      itemTag.onclick = e => { e.stopPropagation(); openItemCard(inspectPick); };
+      itemTag.onkeydown = e => e.stopPropagation();
+
+      function openItemCard(item) {
+        const w = item && WEAPONS[item.id];
+        if (!w) return;
+        const [kind, ...story] = (w.lore || w.desc).split('\n');
+        const box = document.createElement('dialog');
+        box.style.cssText = 'width:min(600px,94vw);max-height:94dvh;margin:auto;padding:0;border:0;border-radius:6px;background:#efe3c4;color:#2b2118;overflow-y:auto;box-shadow:0 14px 50px #000';
+        box.innerHTML = '<div style="padding:14px 18px 20px;font-family:Georgia,serif;background:repeating-linear-gradient(transparent 0 23px,rgba(120,90,50,.13) 23px 24px)">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #6b4f2a;padding-bottom:6px">' +
+            '<span style="font:700 11px monospace;letter-spacing:2px">СКЛАД ЖДЦ · УЧЁТНАЯ КАРТОЧКА</span>' +
+            '<button type="button" aria-label="Закрыть" style="width:40px;height:40px;font-size:18px;color:#2b2118">✕</button></div>' +
+          '<div style="display:flex;gap:12px;align-items:center;margin:10px 0">' +
+            '<div style="width:74px;height:74px;flex:none;padding:6px;background:#1b2940;border:3px solid #fff;transform:rotate(-4deg);box-shadow:0 3px 8px rgba(0,0,0,.35)">' + item.icon + '</div>' +
+            '<div><div style="font-size:20px;font-weight:700">' + w.name + '</div>' +
+            (w.lore ? '<div style="font-style:italic;font-size:13px;margin-top:3px">' + kind + '</div>' : '') + '</div></div>' +
+          '<p style="font-size:14px;line-height:24px;margin:0;white-space:pre-line">' + (w.lore ? story.join('\n') : kind) + '</p>' +
+          (w.lore ? '<p style="font:700 12px monospace;margin:12px 0 0">Примечание: ' + w.desc + '</p>' : '') +
+          '<div style="width:max-content;margin:14px 6px 0 auto;padding:4px 12px;border:3px double #991b1b;border-radius:6px;color:#991b1b;font:900 13px monospace;transform:rotate(-7deg);opacity:.85">ВЫДАНО ИВАННЕ</div></div>';
+        document.body.appendChild(box); box.showModal(); box.scrollTop = 0;
+        box.querySelector('button').onclick = () => box.close();
+        box.onclick = e => { e.stopPropagation(); if (e.target === box) box.close(); }; // касание мимо карточки
+        box.addEventListener('close', () => box.remove());
+        box.animate([{ opacity: 0, transform: 'translateY(-40px) rotate(-6deg) scale(.85)' }, { opacity: 1, transform: 'rotate(1.5deg)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      }
+
       function pickForInspect(item) { // item = { id, name, icon } или null
-        inspectPick = item; inspectBtn.remove();
+        inspectPick = item; inspectBtn.remove(); itemTag.remove();
+        const slot = item && inventoryDialog.querySelector('[data-item="' + item.id + '"]');
+        if (slot && WEAPONS[item.id]) { // бирка выпадает и покачивается
+          slot.appendChild(itemTag);
+          itemTag.animate([{ transform: 'rotate(-55deg)' }, { transform: 'rotate(32deg)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(9deg)' }, { transform: 'rotate(0)' }], { duration: 900, easing: 'ease-out' });
+        }
         inventoryDialog.querySelectorAll('[data-item]').forEach(s => { s.style.borderColor = item && s.dataset.item === item.id ? '#fbbf24' : ''; });
         if (item) hasModel(item.id).then(ok => { if (ok && inspectPick === item) inventoryDialog.querySelector('.inventory-panel').appendChild(inspectBtn); });
       }
@@ -43,7 +84,8 @@
           const item = items[i], slot = document.createElement('span');
           slot.className = 'inventory-slot'; slot.setAttribute('aria-label', item ? item.name : 'Пустой слот');
           if (item) {
-            slot.innerHTML = '<span style="width:70%;height:62%;margin-bottom:12px;display:grid;place-items:center;font-size:22px">' + item.icon + '</span><span class="inventory-slot-label">' + item.name + '</span>';
+            const long = item.name.length > 14; // длинное название: мельче, а значок выше
+            slot.innerHTML = '<span style="width:70%;height:' + (long ? '46%;margin-bottom:24px' : '62%;margin-bottom:12px') + ';display:grid;place-items:center;font-size:22px;min-height:0">' + item.icon + '</span><span class="inventory-slot-label"' + (long ? ' style="font-size:8.5px;line-height:1.05;bottom:2px"' : '') + '>' + item.name + '</span>';
             if (item.id) {
               slot.dataset.item = item.id; slot.tabIndex = 0; slot.style.cursor = 'pointer';
               slot.onclick = () => { selectPhone(false); pickForInspect(item); };

@@ -185,12 +185,17 @@
       const WEAPONS = {
         hammer:   { name: 'Молоток', price: 0, kills: 0, type: 'melee', dmg: 25, cd: 0.45, range: 60, desc: 'Быстрый, но слабый. Одна цель. Лежит на столах в цеху.' },
         wrench:   { name: 'Разводной ключ', price: 60, kills: 0, type: 'melee', dmg: 35, cd: 0.55, range: 65, stun: 0.25, desc: 'С шансом 25% оглушает на 1,2 с.' },
-        grinder:  { name: 'Торцовочная пила', price: 300, kills: 20, type: 'stream', dmg: 60, range: 70, ammo: 12, desc: 'Тяните ручку на себя (держите атаку): диск пилит. Аккумулятора хватает на 12 с.' },
+        grinder:  { name: 'Торцовочная пила «Секач»', price: 300, kills: 20, type: 'stream', dmg: 60, range: 70, ammo: 12, desc: 'Тяните ручку на себя (держите атаку): диск пилит. Аккумулятора хватает на 12 с.' },
         sledge:   { name: 'Кувалда', price: 350, kills: 20, type: 'melee', dmg: 100, cd: 1.4, range: 95, all: true, push: 40, desc: 'Три тяжёлых удара. Хоккейный замах точно в голову убивает сразу.' },
         grenade:  { name: 'Гранаты', price: 250, kills: 20, type: 'throw', dmg: 150, cd: 1.2, range: 320, radius: 95, all: true, ammo: 5, desc: 'Бросок по дуге. Взрыв убивает всех зомби рядом. В связке 5 штук.' },
         molotov:  { name: 'Коктейль Молотова', price: 150, kills: 10, type: 'throw', dmg: 20, burn: 22, cd: 1.2, range: 270, radius: 80, all: true, ammo: 5, desc: 'Разбивается и оставляет лужу огня на 4 с. В запасе 5 бутылок.' }
       };
-      WEAPONS.shotgun = { name: 'Двустволка', price: 100, kills: 0, type: 'gun', dmg: 130, cd: 0.35, range: 420, ammo: 20, desc: 'Модель MB-47. Два патрона, огромный урон вблизи. [R] перезарядка.' };
+      WEAPONS.shotgun = { name: 'ТОЗ-63 «Классика»', price: 100, kills: 0, type: 'gun', dmg: 130, cd: 0.35, range: 420, ammo: 20, desc: 'Два патрона, огромный урон вблизи. [R] перезарядка.' };
+      // описания: первая строка — что это, дальше рассказ (склад и «бирка» в рюкзаке)
+      WEAPONS.shotgun.lore = `Двуствольное курковое охотничье ружьё, 16-й калибр.
+Надёжная, как кувалда, советская «горизонталка» родом из 1960-х. Созданное для промысловой охоты, это ружьё пережило не одного хозяина, пару смен эпох и десятки сырых зим — во многом благодаря хромированным каналам стволов, которые прощают небрежный уход и скверный порох. Внешние курки позволяют держать патроны в патронниках сколько угодно долго, не сажая боевые пружины, и взводить их лишь в последний миг перед выстрелом. Долго перезаряжается и вмещает всего два патрона, но на короткой дистанции превращает почти любую цель в решето.`;
+      WEAPONS.grinder.lore = `Контактный электроинструмент, 2 съёмных аккумулятора.
+Мощная торцовка, переделанная под работу на весу — без станины, проводов и выхлопа, только голый привод и визг закалённого диска. Главный козырь — бешеная скорость реза: обороты не проседают даже под плотной нагрузкой, а зубья проходят через любой материал, не оставляя времени на реакцию. Два съёмных аккумулятора позволяют не делать долгих пауз: один блок выкладывается до последнего вольта, второй уже ждёт щелчка фиксатора, чтобы снова выдать максимум. Тяжёлый и шумный инструмент, но в ближнем бою ему трудно найти равных.`;
       const ZOMBIE_HP = 100;
       // Свои звуки: впишите сюда путь к файлу или data:-ссылку вместо null
       const SHOTGUN_FILES = { open: null, shell: null, close: null, shot: null };
@@ -594,7 +599,7 @@
             <div style="width:min(52%,330px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start;overflow-y:auto">${cells}</div>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column">
               <div style="flex:1;min-height:0;overflow-y:auto"><b style="font-size:16px">${w.name}</b><p style="margin:4px 0">${w.desc}</p>
-              <p>Урон: ${w.dmg}${w.type === 'stream' ? ' в секунду' : ''}<br>Скорость: ${rate}<br>Дальность: ${w.range}<br>Цели: ${w.all ? 'все в зоне' : 'одна'}${have && w.ammo ? '<br>Запас: ' + Math.ceil(ammo[shopSel]) + ' из ' + w.ammo : ''}</p></div>
+              <p>Урон: ${w.dmg}${w.type === 'stream' ? ' в секунду' : ''}<br>Скорость: ${rate}<br>Дальность: ${w.range}<br>Цели: ${w.all ? 'все в зоне' : 'одна'}${have && w.ammo ? '<br>Запас: ' + Math.ceil(ammo[shopSel]) + ' из ' + w.ammo : ''}</p>${w.lore ? '<p style="white-space:pre-line;color:#cbd5e1;border-top:1px solid #334155;padding-top:8px">' + w.lore + '</p>' : ''}</div>
               <button data-act="buy" ${off ? 'disabled' : ''} style="margin-top:8px;min-height:42px;border-radius:10px;background:${off ? '#475569' : '#16a34a'};font-weight:bold">${label}</button>
             </div></div></div>`;
       }
