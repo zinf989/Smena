@@ -20,6 +20,8 @@
     '13a_zhdc_infected_visuals',
     '13b_zhdc_peace_visuals',
     '13c_zombie_art',
+    '13d_molotov',
+    '13e_sounds',
     '14_rooms_sbo',
     '16_tea_desk_loop',
     '16b_coke_shop',

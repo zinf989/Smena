@@ -88,7 +88,7 @@
         if (forced && gameState.weather !== forced) setWeather(forced, true);
         if (weatherTimer <= 0 && !activeDialogue && !gameState.modalOpen) setWeather(randomWeather());
         const w = WEATHER[gameState.weather], out = isOutdoor(gameState.scene);
-        setRainVolume(w.sound * (out ? 1 : 0.25));
+        setRainVolume(w.sound * (out ? 1 : 0.25) * zsDuck());
         boltFlash = Math.max(0, boltFlash - dt * 3);
         if (gameState.weather === 'storm') {
           boltTimer -= dt;
@@ -383,10 +383,25 @@
       let coffeeHumOsc = null;
       let coffeeHumGain = null;
 
+      let masterGain = null, soundMuted = false;
+      try { soundMuted = localStorage.getItem('smena.mute') === '1'; } catch (e) {}
+      function toggleSound() {
+        soundMuted = !soundMuted;
+        try { localStorage.setItem('smena.mute', soundMuted ? '1' : '0'); } catch (e) {}
+        if (masterGain) masterGain.gain.value = soundMuted ? 0 : 1;
+        showToast(soundMuted ? '🔇 Звук выключен' : '🔊 Звук включён');
+      }
+
       function ensureAudio() {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
+          if (AC) {
+            audioCtx = new AC();
+            // общий мастер-гейн: все звуки игры идут через него
+            masterGain = audioCtx.createGain(); masterGain.gain.value = soundMuted ? 0 : 1;
+            masterGain.connect(audioCtx.destination);
+            Object.defineProperty(audioCtx, 'destination', { value: masterGain });
+          }
         }
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
       }

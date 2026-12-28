@@ -905,6 +905,7 @@
         drawLunchCrowd(groundY);
         drawExtinguisherScene(groundY);
         drawSafety(groundY);
+        if (gameState.scene !== 'coke') drawFireGround(groundY);
         drawZombies(groundY);
         drawThrows(groundY);
         const nearExt = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;

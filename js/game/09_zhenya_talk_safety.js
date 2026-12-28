@@ -273,7 +273,8 @@
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Всё оружие + ∞ патроны: ' + (cheats.arsenal ? 'ВКЛ ✅' : 'выкл'), 'arsenal') +
           btn('⏭ Пропустить задание', 'skip', '', 0, !canSkipQuest()) +
-          btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') + '</div>';
+          btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') +
+          btn(soundMuted ? '🔇 Звук: выкл' : '🔊 Звук: вкл', 'mute') + btn('🧪 Тест огня и звуков', 'sfxtest') + '</div>';
         if (menuPage === 'disp') document.getElementById('menu-body').innerHTML =
           btn('← Назад', 'page', 'main') + '<div style="color:#fbbf24;margin:12px 0 8px">Расположение</div>' + rows +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
@@ -324,6 +325,8 @@
         else if (act === 'god') { cheats.god = !cheats.god; renderMenu(); }
         else if (act === 'arsenal') { toggleArsenal(); renderMenu(); }
         else if (act === 'shift') { closeMenu(); newShift(); }
+        else if (act === 'mute') { toggleSound(); renderMenu(); }
+        else if (act === 'sfxtest') { closeMenu(); openSoundTest(); }
         else if (act === 'weather') {
           const kinds = Object.keys(WEATHER);
           setWeather(kinds[(kinds.indexOf(gameState.weather) + 1) % kinds.length]); renderMenu();

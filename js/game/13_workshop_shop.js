@@ -337,8 +337,8 @@
             o.t = 0;
             if (o.kind === 'grenade') o.state = 'fuse';
             else {
-              o.state = 'fire'; gunSound('glass');
-              blastTargets(o).forEach(z => damageZombie(z, w.dmg));
+              moloIgnite(o);
+              blastTargets(o).forEach(z => damageZombie(z, w.dmg * moloW(o.scene).dmg, true));
             }
           } else if (o.state === 'fuse' && o.t >= FUSE_SEC) {
             o.t = 0; o.state = 'boom'; gunSound('boom');
@@ -348,7 +348,11 @@
             });
           } else if (o.state === 'fire') {
             blastTargets(o).forEach(z => { z.burn = Math.max(z.burn, 1.5); z.burnDps = w.burn; });
-            if (o.t >= FIRE_SEC) o.state = 'gone';
+            moloStep(o, dt);
+            if (o.t >= o.dur) { o.state = 'smolder'; o.t = 0; }
+          } else if (o.state === 'smolder') {
+            moloStep(o, dt);
+            if (o.t >= MOLO_SMOLDER) o.state = 'gone';
           } else if (o.state === 'boom' && o.t >= 0.4) o.state = 'gone';
         }
         throws = throws.filter(o => o.state !== 'gone');
@@ -357,11 +361,7 @@
         if (kind === 'grenade') {
           ctx.fillStyle = '#3f6212'; ctx.beginPath(); ctx.ellipse(0, 0, 5, 6.5, 0, 0, 7); ctx.fill();
           ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2.5, -9, 5, 3); ctx.fillRect(1, -8, 5, 1.5);
-        } else {
-          ctx.fillStyle = '#4d7c0f'; ctx.fillRect(-4, -4, 8, 12); ctx.fillRect(-2, -10, 4, 6);
-          ctx.fillStyle = '#e7e5e4'; ctx.fillRect(-2.5, -13, 5, 4);
-          ctx.fillStyle = Date.now() % 160 < 80 ? '#f97316' : '#fde047'; ctx.beginPath(); ctx.arc(1, -16, 4, 0, 7); ctx.fill();
-        }
+        } else drawBottle();
       }
       function drawThrows(groundY) {
         const dot = (color, x, y, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
@@ -369,6 +369,7 @@
           if (o.scene !== gameState.scene) continue;
           const r = WEAPONS[o.kind].radius, y = groundY + o.y1;
           if (o.state === 'fly') {
+            if (o.kind === 'molotov') { moloFlight(o, groundY); continue; }
             const k = Math.min(1, o.t / THROW_SEC);
             ctx.save(); ctx.translate(o.x0 + (o.x1 - o.x0) * k, groundY + (o.y0 - 58) + (o.y1 - o.y0 + 52) * k - Math.sin(k * Math.PI) * 70);
             ctx.rotate(k * 9); drawThrowable(o.kind); ctx.restore();
@@ -381,16 +382,7 @@
             dot('#fde047', o.x1, y - 30, r * (0.15 + 0.45 * k));
             for (let i = 0; i < 16; i++) dot('#44403c', o.x1 + Math.cos(i * 0.9) * r * 1.2 * k, y - 25 - Math.abs(Math.sin(i * 1.7)) * r * k, 3);
             ctx.restore();
-          } else if (o.state === 'fire') {
-            ctx.save(); ctx.globalAlpha = Math.min(1, (FIRE_SEC - o.t) * 1.5);
-            for (let i = 0; i < 18; i++) {
-              const fx = o.x1 - r + (i + 0.5) * r / 9, h = 14 + Math.abs(Math.sin(o.t * 9 + i * 2.3)) * 26;
-              ctx.fillStyle = i % 3 ? '#f97316' : '#fde047';
-              ctx.beginPath(); ctx.moveTo(fx - 7, y); ctx.quadraticCurveTo(fx - 3, y - h * 0.6, fx + Math.sin(o.t * 7 + i) * 4, y - h);
-              ctx.quadraticCurveTo(fx + 5, y - h * 0.5, fx + 7, y); ctx.fill();
-            }
-            ctx.restore();
-          }
+          } else if (o.state === 'fire' || o.state === 'smolder') drawFire(o, groundY);
         }
       }
 
@@ -399,12 +391,14 @@
       const hurtPlayer = () => { hurtUntil = performance.now() + 2000; };
       const hurtAlpha = () => performance.now() < hurtUntil && !(coke && coke.dead) && Math.floor(performance.now() / 110) % 2 === 0 ? 0.2 : 1;
 
-      function damageZombie(z, dmg) {
+      function damageZombie(z, dmg, fire) {
         if (z.hp <= 0) return;
+        if (fire) z.burnLevel = Math.min(1, (z.burnLevel || 0) + dmg / ZOMBIE_HP);
+        sfxZombieHurt(z.x);
         const now = performance.now(); // короткое мигание; при горении — вспышками, а не сплошь
         if (now > (z.blinkUntil || 0) + 250) z.blinkUntil = now + 350;
         z.hp -= dmg;
-        if (z.hp <= 0) zombieKills++;
+        if (z.hp <= 0) { zombieKills++; if (fire || z.burn > 0) { z.charred = true; z.burnLevel = 1; } }
       }
 
       function canAttack() {
@@ -605,20 +599,24 @@
         if (cheats.arsenal) for (const k in WEAPONS) if (WEAPONS[k].ammo) ammo[k] = WEAPONS[k].ammo;
         const label = '🔧 ' + (weapon ? WEAPONS[weapon].name + (WEAPONS[weapon].ammo ? ' · ' + (weapon === 'shotgun' ? shells + '/' + (ammo.shotgun - shells) : Math.ceil(ammo[weapon])) : '') : 'Без оружия') + ' [Q]';
         if (weaponBtn.textContent !== label) weaponBtn.textContent = label;
-        if (activeDialogue || gameState.modalOpen || isTransitioning) { firing = 0; sawSound(false); return; }
+        const paused = activeDialogue || gameState.modalOpen || isTransitioning;
+        zsTick(dt, paused);
+        if (paused) { firing = 0; sawSound(false); return; }
         hammerWait = Math.max(0, hammerWait - dt);
         boostTime = Math.max(0, boostTime - dt);
         nailTrace = Math.max(0, nailTrace - dt);
         updateStream(dt);
         updateSwing(dt);
         updateReload(dt);
+        moloTime += dt;
         updateThrows(dt);
+        moloScorchStep(dt);
         sawSound(isFiring() && weapon === 'grinder');
         zombies.forEach(z => {
           if (z.scene !== gameState.scene) return;
           if (z.hp <= 0) { z.dead += dt; return; }
           z.hit = Math.max(0, z.hit - dt);
-          if (z.burn > 0) { z.burn -= dt; damageZombie(z, z.burnDps * dt); }
+          if (z.burn > 0) burnZombie(z, dt);
           z.x = arenaX(z, z.x + z.vx * dt);
           z.vx *= Math.exp(-7 * dt);
           z.air = Math.max(0, z.air + z.vz * dt);
@@ -641,7 +639,7 @@
             z.x += d / dist * go;
           }
         });
-        zombies = zombies.filter(z => z.dead < 1.5);
+        zombies = zombies.filter(z => z.dead < zombieGone(z));
       }
 
       function drawZombies(groundY) {
@@ -651,14 +649,12 @@
             // своих ударов у этих зомби нет — замах только для вида, когда дотянулись до героини
             const near = z.hp > 0 && !z.hit && !z.stun && !z.air && !foamOnNpc.has(z) && Math.abs(gameState.playerX - z.x) <= 36;
             const c = near ? (Date.now() / 1000 + zaLook(z).off) % 1.7 : 0;
+            if (near && c < 0.55 && !z.swinging) sfxZombieAttack(z.x);
+            z.swinging = near && c < 0.55;
             zaDraw(z, z.x, groundY, { dir: z.dir, phase: z.phase, moving: !near, chase: true, hit: z.hit > 0, air: z.air,
-              dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (1.5 - z.dead) * 2)),
+              dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (zombieGone(z) - z.dead) * 2)),
               atk: near ? zaAttack(z, c < 0.55 ? 0.55 - c : 0, 0.55, c < 0.55 ? 0 : 1.2 - (c - 0.55), 1.2) : undefined });
           });
-          if (z.hp > 0 && z.burn > 0) { for (let i = 0; i < 14; i++) {
-              ctx.fillStyle = i % 3 ? 'rgba(249,115,22,.8)' : 'rgba(253,224,71,.9)';
-              ctx.beginPath(); ctx.arc(z.x + (Math.random() - 0.5) * 24, groundY - z.air - 12 - Math.random() * 76, 2 + Math.random() * 4, 0, 7); ctx.fill();
-            } }
           if (z.hp > 0 && z.stun > 0) { ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', z.x, groundY - 112); }
           if (z.hp > 0 && z.hp < ZOMBIE_HP) {
             ctx.fillStyle = '#111827'; ctx.fillRect(z.x - 18, groundY - 108, 36, 5);

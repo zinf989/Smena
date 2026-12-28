@@ -154,7 +154,7 @@
           if (coke.moving && z.s < CZ_DSM_SIDE && z.x < coke.dsm + 10 && z.x > coke.dsm - 560) { czSplat(z); z.gone = true; return; }
           if (z.hp <= 0) { z.dead += dt; return; }
           z.hit = Math.max(0, z.hit - dt);
-          if (z.burn > 0) { z.burn -= dt; damageZombie(z, z.burnDps * dt); }
+          if (z.burn > 0) burnZombie(z, dt);
           z.x += z.vx * dt; z.vx *= Math.exp(-7 * dt);
           z.air = Math.max(0, z.air + z.vz * dt);
           z.vz = z.air > 0 ? z.vz - 900 * dt : Math.max(0, z.vz);
@@ -183,7 +183,7 @@
               }
               return;
             }
-            if (dist < 1.05 && !z.cd && !z.hit) { z.wind = 0.45; return; }
+            if (dist < 1.05 && !z.cd && !z.hit) { z.wind = 0.45; sfxZombieAttack(z.x); return; }
             if (dist > 0.9) {
               z.phase += dt * 8;
               const go = Math.min(290, 90 + coke.downTime * 6) * (0.5 + 0.5 * Math.abs(Math.sin(z.phase))) * dt;
@@ -201,7 +201,7 @@
         });
         czUpdateBoss(dt);
         if (!coke.dead) czSeparate();
-        coke.zs = coke.zs.filter(z => !z.gone && z.dead < 1.5);
+        coke.zs = coke.zs.filter(z => !z.gone && z.dead < zombieGone(z));
         coke.bits = coke.bits.filter(b => {
           b.t += dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
           if (b.y < b.floor + b.size / 2) { b.y = b.floor + b.size / 2; b.vx *= 0.8; b.vz *= 0.8; b.vy = 0; }
@@ -263,7 +263,7 @@
         }
         if (z.hp <= 0) { z.dead += dt; return; }
         z.hit = Math.max(0, z.hit - dt);
-        if (z.burn > 0) { z.burn -= dt; damageZombie(z, z.burnDps * dt); }
+        if (z.burn > 0) burnZombie(z, dt);
         z.x += z.vx * dt; z.vx *= Math.exp(-7 * dt);
         z.air = Math.max(0, z.air + z.vz * dt);
         z.vz = z.air > 0 ? z.vz - 900 * dt : Math.max(0, z.vz);
@@ -293,7 +293,7 @@
           }
           return;
         }
-        if (ramp && dist < 1.05) { if (!z.cd && !z.hit) z.wind = 0.45; return; }
+        if (ramp && dist < 1.05) { if (!z.cd && !z.hit) { z.wind = 0.45; sfxZombieAttack(z.x); } return; }
         if (Math.abs(dx) > 4) {
           z.phase += dt * 8; z.moving = true;
           z.x += Math.sign(dx) * Math.min(Math.abs(dx), BOSS_SPEED * (0.5 + 0.5 * Math.abs(Math.sin(z.phase))) * dt);
@@ -302,10 +302,10 @@
       }
       function czDrawBoss(g) {
         const z = coke.boss, d = coke.dead;
-        if (z.out < 0 || z.dead >= 1.5 || czEater(z)) return;
+        if (z.out < 0 || z.dead >= zombieGone(z) || czEater(z)) return;
         zaDraw(z, z.x, g, { dir: z.hx < 0 ? -1 : 1, phase: z.phase, moving: z.moving, chase: z.moving || z.wind > 0,
           hit: z.hit > 0, air: z.air, dead: z.hp > 0 ? 0 : z.dead,
-          alpha: Math.max(0, Math.min(1, z.out * 2.5, (1.5 - z.dead) * 2)), atk: d ? undefined : zaAttack(z, z.wind, 0.45, z.cd, 1.2) });
+          alpha: Math.max(0, Math.min(1, z.out * 2.5, (zombieGone(z) - z.dead) * 2)), atk: d ? undefined : zaAttack(z, z.wind, 0.45, z.cd, 1.2) });
         if (z.x > coke.dsm) cokeFrontRail(g, Math.floor((z.x - 40) / 60) * 60, z.x + 40); // перила перед ним
       }
       // в кабине: px — передний край ДСМ, f — рельс (рисуется в том же масштабе, что и ДСМ)
@@ -353,7 +353,7 @@
         [0, 1].forEach(i => { p[i].ox += fx * 0.035; p[i].oz += fz * 0.035; });
         [7, 9].forEach(i => { p[i].ox -= fx * 0.03 + 0.008; p[i].oz -= fz * 0.03; });
         coke.dead = { kind, t: 0, p, sticks, gy, fx, fz, x: gameState.playerX };
-        if (kind === 'zombie') czSpots();
+        if (kind === 'zombie') { czSpots(); sfxPlayerDeath(); }
         coke.moving = false; // ДСМ останавливается, сцену ничто не прерывает
         coke.lives = 0; coke.jump = -1; coke.drop = null; coke.fall = null;
         coke.fire.clear(); sprayHeldDown = false; firing = 0; swing = null; sawSound(false);
@@ -449,7 +449,7 @@
         const d = coke.dead, arrived = d && z.spot && z.spot.done;
         const dir = (z.hx || (z.look && gameState.playerX < z.x ? -1 : z.way)) < 0 ? -1 : 1;
         zaDraw(z, z.x, y, { dir, phase: z.phase, moving: d ? !!z.spot && !arrived && d.t >= z.spot.wait : z.walk || z.chase,
-          chase: z.chase, hit: z.hit > 0, air: z.air, dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (1.5 - z.dead) * 2)),
+          chase: z.chase, hit: z.hit > 0, air: z.air, dead: z.hp > 0 ? 0 : z.dead, alpha: Math.max(0, Math.min(1, (zombieGone(z) - z.dead) * 2)),
           atk: d ? undefined : zaAttack(z, z.wind, 0.45, z.cd, 1.2), eat: z.eat && arrived ? d.t : undefined });
       }
 

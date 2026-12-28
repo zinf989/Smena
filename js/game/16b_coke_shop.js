@@ -616,6 +616,7 @@
         }
         ctx.globalAlpha = 1;
         drawDebris2(g);
+        drawFireGround(g);
         czDraw2(g, false);
         drawLadders2(g);
         czDrawHeart(g);

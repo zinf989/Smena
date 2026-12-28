@@ -66,7 +66,7 @@
 
       // o: dir, phase, moving, chase, hit, alpha, dead, air, atk {type, t, rec}, eat (время грызни)
       function zaDraw(z, x, y, o) {
-        const L = zaLook(z), now = Date.now() / 1000 + L.off, air = o.air || 0;
+        const L = moloSoot(z), now = Date.now() / 1000 + L.off, air = o.air || 0;
         const eat = o.eat !== undefined, ph = o.phase * L.speed + L.off;
         ctx.save(); ctx.translate(x, y);
         if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
@@ -77,7 +77,7 @@
         if (o.dead) ctx.rotate(-Math.min(1, o.dead * 3) * 1.55);
         ctx.scale(L.size, L.size);
 
-        const jacket = o.hit ? '#fecaca' : L.jacket;
+        const jacket = o.hit && !z.charred ? '#fecaca' : L.jacket;
         let hipX = 0, hipY = -32, lean = L.stoop + (o.moving ? Math.sin(ph) * 0.07 : Math.sin(now * 1.3) * 0.04);
         // руки в координатах корпуса (плечо в 0,-30)
         const j = o.moving ? 1.8 : 0.6;
@@ -138,8 +138,11 @@
         zaBox('rgba(0,0,0,.24)', -12, -32, 8, 30);
         zaLine('rgba(0,0,0,.45)', 1.2, [3, -33, 3, -3]);
         zaLine('#23262c', 3.5, [-7, -35, 2, -30, 10, -36]);                                  // воротник
+        ctx.save(); ctx.globalAlpha *= 1 - (z.burnLevel || 0) * 0.85;                      // полосы коптятся
         zaBox('rgba(208,214,160,.8)', -12, -17, 9, 3); zaBox('rgba(208,214,160,.55)', -1, -17, 6, 3); zaBox('rgba(208,214,160,.8)', 7, -17, 6, 3); // светоотражатель
         zaBox('rgba(208,214,160,.45)', -11, -10, 23, 1.6);
+        ctx.restore();
+        if (z.charred) { zaLine('#4b4643', 1.6, [-9, -31, -11, -6]); zaLine('#3f3a37', 1.4, [8, -33, 11, -12]); } // серые блики
         zaDot('rgba(12,10,8,.55)', -5 + L.dirt * 9, -25 + L.dirt * 6, 4.5, 3.5);              // сажа
         zaDot('rgba(140,70,25,.6)', 6 - L.dirt * 10, -7, 4, 2.6, 0.5);                        // ржавчина
         if (L.blood) zaDot('rgba(95,18,18,.75)', 6, -28, 2.5, 4);
@@ -147,6 +150,7 @@
         zaArm(L, jacket, 6, -30, front[0], front[1], eat ? 0 : L.tool, false);
         ctx.restore();
         ctx.restore();
+        moloZombieFx(z, x, y, o);
       }
 
       // атака: выбор приёма на каждый новый удар (wind: 0.45 -> 0, потом короткая отдача)
