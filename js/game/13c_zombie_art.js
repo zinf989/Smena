@@ -77,7 +77,7 @@
         if (o.dead) ctx.rotate(-Math.min(1, o.dead * 3) * 1.55);
         ctx.scale(L.size, L.size);
 
-        const jacket = o.hit && !z.charred ? '#fecaca' : L.jacket;
+        const jacket = o.hit && !z.charred && !o.dead ? '#fecaca' : L.jacket;
         let hipX = 0, hipY = -32, lean = L.stoop + (o.moving ? Math.sin(ph) * 0.07 : Math.sin(now * 1.3) * 0.04);
         // руки в координатах корпуса (плечо в 0,-30)
         const j = o.moving ? 1.8 : 0.6;
@@ -124,6 +124,7 @@
         const legs = eat ? [[-2, -3, -20, -4], [14, -3, -4, -3]]
           : [[-5 - sw * L.limp * 0.5, -17, -6 - sw * L.limp, -3], [5 + sw * 0.6, -18 - lift * 0.5, 6 + sw, -3 - lift]];
         legs.forEach(([kx, ky, fx, fy], i) => {
+          if (i && z.lost && z.lost.leg) { zaLine(L.pants, 9, [hipX, hipY, hipX * 0.4 + kx * 0.6, hipY * 0.7]); zaDot('#6b1414', hipX * 0.4 + kx * 0.6, hipY * 0.7, 4.5, 4); return; }
           zaLine(L.pants, 9, [hipX, hipY, hipX * 0.4 + kx, ky, fx, fy]);
           if (!i) zaLine('rgba(0,0,0,.3)', 9, [hipX, hipY, hipX * 0.4 + kx, ky, fx, fy]);
           zaBox('#15171c', fx - 4, fy - 1, 12, 4.5);
@@ -147,7 +148,8 @@
         zaDot('rgba(140,70,25,.6)', 6 - L.dirt * 10, -7, 4, 2.6, 0.5);                        // ржавчина
         if (L.blood) zaDot('rgba(95,18,18,.75)', 6, -28, 2.5, 4);
         ctx.save(); ctx.translate(headX, headY); ctx.rotate(headR); zaHead(L, z.woman, open); ctx.restore();
-        zaArm(L, jacket, 6, -30, front[0], front[1], eat ? 0 : L.tool, false);
+        if (z.lost && z.lost.arm) { zaLine(jacket, 7, [6, -30, 11, -24]); zaDot('#6b1414', 12, -23, 4, 4); } // оторвана взрывом
+        else zaArm(L, jacket, 6, -30, front[0], front[1], eat ? 0 : L.tool, false);
         ctx.restore();
         ctx.restore();
         moloZombieFx(z, x, y, o);

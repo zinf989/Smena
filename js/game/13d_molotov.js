@@ -83,7 +83,7 @@
 
       // бутылка в полёте: шлейф считается по пройденной траектории
       function moloFlight(o, groundY) {
-        const at = k => [o.x0 + (o.x1 - o.x0) * k, groundY + (o.y0 - 58) + (o.y1 - o.y0 + 52) * k - Math.sin(k * Math.PI) * 70];
+        const at = k => [o.x0 + (o.x1 - o.x0) * k, groundY + (o.y0 - 88) + (o.y1 - o.y0 + 82) * k - Math.sin(k * Math.PI) * 55];
         const k = Math.min(1, o.t / THROW_SEC), art = moloArt();
         ctx.save();
         for (let i = 7; i >= 1; i--) {
@@ -157,6 +157,7 @@
 
       // слой под персонажами: гарь и горящая лужа
       function drawFireGround(groundY) {
+        drawCraters(groundY);
         for (const s of scorches) {
           if (s.scene !== gameState.scene) continue;
           const y = groundY + s.y, grow = Math.min(1, s.age * 4), a = Math.min(1, s.life * 3);
@@ -312,6 +313,262 @@
             const [ex, ey] = spot(i);
             ctx.globalAlpha = Math.max(0, Math.min(1, 2.4 - z.dead)) * (0.5 + 0.5 * Math.sin(t * 9 + i * 3));
             ctx.fillRect(ex, ey, 2, 2);
+          }
+        }
+        ctx.restore();
+      }
+
+      // --- БРОСОК (общий для гранаты и коктейля) ---
+      const THROW_ANIM = 0.6, THROW_AT = 0.55; // длительность движения и момент, когда предмет уходит из руки
+      let throwAnim = null;                    // { kind, scene, t, released }
+      // кадры: [доля времени, рука x, рука y, наклон корпуса] (минус — назад, за спину)
+      const THROW_KEYS = [[0, 13, -43, 0], [0.35, -25, -82, -0.24], [0.46, -10, -98, -0.1], [0.55, 22, -88, 0.16], [0.65, 32, -60, 0.3], [1, 13, -43, 0]];
+      function throwPose() {
+        if (!throwAnim) return { hx: 13, hy: -43, lean: 0, p: 0 };
+        const p = Math.min(1, throwAnim.t / THROW_ANIM);
+        let i = 1; while (i < THROW_KEYS.length - 1 && THROW_KEYS[i][0] < p) i++;
+        const a = THROW_KEYS[i - 1], b = THROW_KEYS[i];
+        let q = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0])));
+        if (i !== 3 && i !== 4) q = q * q * (3 - 2 * q); // замах и возврат плавные, сам бросок резкий
+        const v = j => a[j] + (b[j] - a[j]) * q;
+        return { hx: v(1), hy: v(2), lean: v(3), p };
+      }
+      // поворот корпуса вокруг пояса (плечи чуть сжимаются — разворот)
+      function torsoTwist(lean) {
+        if (!lean) return;
+        ctx.translate(0, -30); ctx.rotate(lean); ctx.scale(1 - Math.abs(lean) * 0.45, 1); ctx.translate(0, 30);
+      }
+      const throwArmBehind = () => !!throwAnim && throwAnim.t / THROW_ANIM > 0.12 && throwAnim.t / THROW_ANIM < 0.44;
+
+      // --- ГРАНАТА: спрайт и физика ---
+      const NADE_G = 1500, NADE_STEP = 1 / 120;
+      function drawGrenade() { // центр в (0,0), запал вверх
+        ctx.save();
+        const g = ctx.createRadialGradient(-2, -2, 1, 0, 1, 8);
+        g.addColorStop(0, '#8aa63a'); g.addColorStop(0.55, '#4d6422'); g.addColorStop(1, '#1f2a0e');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 1, 6, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#141b09'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath(); // насечки-рёбра
+        ctx.moveTo(-5.8, -1.5); ctx.quadraticCurveTo(0, 0.2, 5.8, -1.5); ctx.moveTo(-5.8, 3.5); ctx.quadraticCurveTo(0, 5.4, 5.8, 3.5);
+        ctx.moveTo(-2.3, -6); ctx.quadraticCurveTo(-3.4, 1, -2.3, 8); ctx.moveTo(2.3, -6); ctx.quadraticCurveTo(3.4, 1, 2.3, 8); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.fillRect(-3, -9.5, 6, 3.6);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-2, -11, 4, 1.8); ctx.fillRect(-3, -9.5, 6, 1);
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(1, -10.5); ctx.lineTo(6, -8); ctx.lineTo(6.8, 2); ctx.stroke(); // скоба
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(-4.2, -10.5, 2.4, 0, Math.PI * 2); ctx.stroke(); // кольцо
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-2.8, -2, 1, 2.4, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // общий шаг для гранаты, камней и обломков; h — высота относительно пола (вверх — минус)
+      function bodyStep(b, dt, rest, maxBounce, onHit) {
+        b.vy += NADE_G * dt; b.vx *= Math.exp(-0.25 * dt);
+        b.x += b.vx * dt; b.h += b.vy * dt; b.a += b.spin * dt;
+        if (b.h < 0) return;
+        b.h = 0;
+        if (b.vy > 70 && b.bounces < maxBounce) {
+          b.bounces++; if (onHit) onHit(b);
+          b.vy = -b.vy * rest; b.vx *= 0.62; b.spin *= 0.5;
+        } else { // катится и останавливается
+          b.vy = 0; b.vx *= Math.exp(-7 * dt); b.spin = b.vx / 6;
+        }
+      }
+      function grenadeLaunch(o) { // скорости подбираются так, чтобы к взрыву граната докатилась ровно до цели
+        const H = 88 + (o.y1 - o.y0), T = H > 150 ? 0.6 : 0.5;
+        const n = { x: 0, h: -H, vx: 1, vy: (H - NADE_G * T * T / 2) / T, a: 0, spin: 14, bounces: 0 };
+        const probe = { ...n };
+        for (let i = Math.round((THROW_SEC + FUSE_SEC) / NADE_STEP); i > 0; i--) bodyStep(probe, NADE_STEP, 0.38, 2);
+        n.vx = (o.x1 - o.x0) / probe.x; n.spin = (n.vx >= 0 ? 1 : -1) * 16; n.acc = 0; n.age = 0;
+        o.n = n;
+      }
+      function grenadeStep(o, dt) {
+        const n = o.n; n.acc += dt; n.age += dt;
+        while (n.acc >= NADE_STEP) { n.acc -= NADE_STEP; bodyStep(n, NADE_STEP, 0.38, 2, b => sfxGrenadeBounce(o.x0 + b.x, b.bounces)); }
+      }
+      function grenadeDraw(o, groundY) {
+        const n = o.n, x = o.x0 + n.x, floor = groundY + o.y1, high = Math.min(1, -n.h / 200);
+        ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * (1 - high) + ')';
+        ctx.beginPath(); ctx.ellipse(x, floor + 1, 7 - high * 3, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(x, floor + n.h - 7); ctx.rotate(n.a); drawGrenade();
+        const left = THROW_SEC + FUSE_SEC - n.age; // искра у запала мигает всё чаще
+        if (Math.sin(n.age * (24 + (1 - left) * 45)) > -0.2) {
+          ctx.globalCompositeOperation = 'lighter';
+          moloBlob(moloArt().glow, 0, -11, 18, 18, 0.95); moloBlob(moloArt().core, 0, -11, 7, 7, 1);
+        }
+        ctx.restore();
+      }
+
+      // --- ВЗРЫВ, ВОРОНКА, КАМНИ, ОБЛОМКИ ---
+      let blasts = [], craters = [], rubble = [], gibs = [], shake = { t: 0, amp: 0 };
+      const RUBBLE_MAX = 60, GIB_MAX = 24, CRATER_MAX = 8;
+      const CRATER_LIFE = { sun: 45, rain: 28, storm: 18 };
+      const frand = (a, b) => a + Math.random() * (b - a);
+
+      function craterArt(r) { // рисуется один раз, потом только копируется
+        const cv = document.createElement('canvas'); cv.width = 240; cv.height = 72;
+        const c = cv.getContext('2d'); c.translate(120, 36);
+        const K = Math.min(1.15, r / 95);
+        c.scale(K, K);
+        // гарь с неровными краями
+        c.save(); c.scale(1, 0.26);
+        const soot = c.createRadialGradient(0, 0, 8, 0, 0, 100);
+        soot.addColorStop(0, 'rgba(0,0,0,.9)'); soot.addColorStop(0.55, 'rgba(12,9,8,.65)'); soot.addColorStop(1, 'rgba(12,9,8,0)');
+        c.fillStyle = soot; c.beginPath(); c.arc(0, 0, 100, 0, Math.PI * 2); c.fill();
+        c.restore();
+        c.fillStyle = 'rgba(10,8,7,.55)';
+        for (let i = 0; i < 40; i++) { const a = frand(0, 6.28), d = frand(40, 98); c.fillRect(Math.cos(a) * d, Math.sin(a) * d * 0.25, frand(2, 7), frand(1, 2.5)); }
+        // трещины
+        c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 1.3;
+        for (let i = 0; i < 9; i++) {
+          const a = i / 9 * 6.28 + frand(-0.3, 0.3);
+          c.beginPath(); c.moveTo(Math.cos(a) * 30, Math.sin(a) * 8);
+          for (let d = 48; d < frand(70, 112); d += 18) c.lineTo(Math.cos(a) * d + frand(-6, 6), Math.sin(a) * d * 0.26 + frand(-3, 3));
+          c.stroke();
+        }
+        const ring = (rx, ry, jag) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.28, k = frand(1 - jag, 1 + jag); return [Math.cos(a) * rx * k, Math.sin(a) * ry * k]; });
+        const poly = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+        poly(ring(44, 12, 0.22), '#6b6560');                    // сколотый край
+        poly(ring(36, 9.5, 0.2), '#2b2420');                    // стенки воронки
+        poly(ring(25, 6, 0.18).map(([x, y]) => [x, y + 1.5]), '#070505'); // дно
+        // приподнятые куски покрытия по краю
+        for (let i = 0; i < 9; i++) {
+          const a = i / 9 * 6.28 + frand(-0.25, 0.25), x = Math.cos(a) * 43, y = Math.sin(a) * 11.5, w = frand(7, 14), up = frand(3, 8);
+          poly([[x - w / 2, y + 2], [x - w * 0.3, y - up], [x + w * 0.45, y - up * 0.6], [x + w / 2, y + 2]], '#474b52');
+          poly([[x - w * 0.3, y - up], [x + w * 0.45, y - up * 0.6], [x + w * 0.3, y - up * 0.6 + 2], [x - w * 0.25, y - up + 2]], '#8b919a');
+        }
+        return cv;
+      }
+
+      // gore — убитые взрывом вплотную, им отрывает конечности
+      function grenadeBlast(o, gore) {
+        const r = WEAPONS.grenade.radius;
+        blasts.push({ scene: o.scene, x: o.x1, y: o.y1, r, t: 0,
+          fire: Array.from({ length: 11 }, () => ({ dx: frand(-0.5, 0.5), dy: frand(-0.75, 0), s: frand(0.6, 1.15), d: frand(0, 0.08) })),
+          smoke: Array.from({ length: 12 }, () => ({ dx: frand(-0.55, 0.55), dy: frand(-0.5, 0), vy: frand(35, 90), s: frand(0.55, 1), d: frand(0.05, 0.3) })) });
+        if (blasts.length > 4) blasts.shift();
+        craters.push({ scene: o.scene, x: o.x1, y: o.y1, life: 1, art: craterArt(r) });
+        if (craters.length > CRATER_MAX) craters.shift();
+        const count = 14 + Math.floor(Math.random() * 6);
+        for (let i = 0; i < count; i++) {
+          const s = i < 4 ? frand(4.5, 7) : frand(1.8, 4);
+          rubble.push({ scene: o.scene, floor: o.y1 + frand(-2, 8), x: o.x1 + frand(-20, 20), h: -2, vx: frand(-300, 300), vy: frand(-620, -200), a: frand(0, 6), spin: frand(-14, 14), bounces: 0, t: 0, s,
+            color: ['#3f434a', '#585d66', '#2a2c30', '#77716a'][i % 4], shape: Array.from({ length: 5 }, (_, k) => frand(0.6, 1.2)) });
+        }
+        rubble.splice(0, Math.max(0, rubble.length - RUBBLE_MAX));
+        gore.forEach(z => {
+          const L = zaLook(z), dir = z.x >= o.x1 ? 1 : -1, legToo = Math.random() < 0.6;
+          z.lost = { arm: true, leg: legToo };
+          const floor = o.y1 + (o.scene === 'coke' && z.s !== undefined ? (z.s - o.s) * 3 : 0);
+          const parts = [Math.random() < 0.5 ? 'arm' : 'forearm', 'rag'];
+          if (legToo) parts.push('leg');
+          parts.forEach(type => gibs.push({ scene: o.scene, floor, type, x: z.x, h: type === 'leg' ? -20 : -55, vx: dir * frand(70, 260), vy: frand(-520, -260), a: frand(0, 6), spin: frand(-11, 11), bounces: 0, t: 0,
+            cloth: type === 'leg' ? L.pants : L.jacket, skin: L.skin, marks: [] }));
+        });
+        gibs.splice(0, Math.max(0, gibs.length - GIB_MAX));
+        const dist = Math.abs(o.x1 - gameState.playerX);
+        shake = { t: 0.45, amp: 11 * Math.max(0.25, 1 - dist / 800) };
+        sfxGrenadeBoom(o.x1);
+        if (gore.length) sfxGore(o.x1);
+      }
+
+      function blastStep(dt) {
+        shake.t = Math.max(0, shake.t - dt);
+        blasts.forEach(b => { b.t += dt; });
+        blasts = blasts.filter(b => b.t < 2.4);
+        craters.forEach(c => { c.life -= dt / CRATER_LIFE[moloKind(c.scene)]; });
+        craters = craters.filter(c => c.life > 0);
+        const move = (p, rest, max, onHit) => { p.t += dt; if (p.h < 0 || p.vy || Math.abs(p.vx) > 3) bodyStep(p, dt, rest, max, onHit); };
+        rubble.forEach(p => move(p, 0.4, 3));
+        rubble = rubble.filter(p => p.t < 7);
+        gibs.forEach(p => move(p, 0.3, 2, b => { if (b.marks.length < 3) b.marks.push({ x: b.x, w: frand(5, 10) }); }));
+        gibs = gibs.filter(p => p.t < 6);
+      }
+      function blastShake() {
+        if (!shake.t) return [0, 0];
+        const k = shake.amp * shake.t / 0.45, t = performance.now() / 1000;
+        return [Math.sin(t * 91) * k, Math.sin(t * 117 + 1) * k];
+      }
+
+      function drawCraters(groundY) {
+        for (const c of craters) {
+          if (c.scene !== gameState.scene) continue;
+          ctx.globalAlpha = Math.min(1, c.life * 2.5);
+          ctx.drawImage(c.art, c.x - 120, groundY + c.y + 4 - 36);
+          ctx.globalAlpha = 1;
+        }
+      }
+      function drawGib(p) {
+        const line = (color, w, pts) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
+        const dot = (color, x, y, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+        if (p.type === 'arm' || p.type === 'forearm') {
+          if (p.type === 'arm') line(p.cloth, 7, [[-13, -3], [0, 1], [8, -1]]); else line(p.cloth, 6, [[-3, 0], [7, -1]]);
+          line(p.skin, 4, [[9, -1], [14, -1]]); line(p.skin, 1.5, [[14, -1], [18, -4]]); line(p.skin, 1.5, [[14, 0], [18, 2]]);
+          dot('#6b1414', p.type === 'arm' ? -14 : -4, p.type === 'arm' ? -3 : 0, 3.4);
+        } else if (p.type === 'leg') {
+          line(p.cloth, 9, [[-13, -2], [0, 0], [12, -1]]);
+          ctx.fillStyle = '#15171c'; ctx.fillRect(11, -7, 6, 11);
+          dot('#6b1414', -14, -2, 4.4); dot('#d6c7b0', -15, -2, 1.5);
+        } else { // клок робы со светоотражающей полосой
+          ctx.fillStyle = p.cloth; ctx.beginPath(); ctx.moveTo(-9, -5); ctx.lineTo(2, -7); ctx.lineTo(10, -2); ctx.lineTo(4, 1); ctx.lineTo(7, 6); ctx.lineTo(-3, 3); ctx.lineTo(-8, 6); ctx.fill();
+          line('rgba(208,214,160,.75)', 2.5, [[-7, 0], [5, -2]]);
+        }
+      }
+      function drawBlasts(groundY) {
+        const art = moloArt();
+        ctx.save();
+        for (const p of gibs) {
+          if (p.scene !== gameState.scene) continue;
+          const floor = groundY + p.floor;
+          ctx.globalAlpha = Math.max(0, Math.min(1, 6 - p.t));
+          ctx.fillStyle = 'rgba(110,18,18,.6)'; // следы там, где ударился
+          p.marks.forEach(m => { ctx.beginPath(); ctx.ellipse(m.x, floor + 2, m.w, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(m.x + m.w + 2, floor + 1, 2, 1.5); });
+          ctx.save(); ctx.translate(p.x, floor + p.h - 3); ctx.rotate(p.a); drawGib(p); ctx.restore();
+          if (p.h < -8 && p.t < 0.8) { ctx.fillStyle = '#7f1d1d'; for (let i = 1; i <= 3; i++) ctx.fillRect(p.x - p.vx * i * 0.016, floor + p.h - p.vy * i * 0.016, 2.5, 2.5); }
+        }
+        for (const p of rubble) {
+          if (p.scene !== gameState.scene) continue;
+          ctx.globalAlpha = Math.max(0, Math.min(1, 7 - p.t));
+          ctx.save(); ctx.translate(p.x, groundY + p.floor + p.h - p.s * 0.5); ctx.rotate(p.a); ctx.fillStyle = p.color; ctx.beginPath();
+          p.shape.forEach((k, i) => { const a = i * 1.2566, x = Math.cos(a) * p.s * k, y = Math.sin(a) * p.s * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+          ctx.fill(); ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        for (const b of blasts) {
+          if (b.scene !== gameState.scene) continue;
+          const y = groundY + b.y, r = b.r, t = b.t;
+          ctx.globalCompositeOperation = 'source-over';
+          for (const s of b.smoke) { // тёмное облако поднимается вверх
+            const q = (t - s.d) / (2.3 - s.d);
+            if (q <= 0 || q >= 1) continue;
+            const size = r * s.s * (0.55 + q * 1.3);
+            moloBlob(art.smoke, b.x + s.dx * r * (1 + q), y - 14 + s.dy * r - s.vy * (t - s.d), size, size, Math.min(1, q * 7) * (1 - q) * 1.1);
+          }
+          ctx.globalCompositeOperation = 'lighter';
+          if (t < 0.4) moloBlob(art.glow, b.x, y - 30, r * 7, r * 4.5, (1 - t / 0.4) * 0.75); // подсветка окружения
+          if (t < 0.6) {
+            for (const f of b.fire) {
+              const q = (t - f.d) / 0.5;
+              if (q <= 0 || q >= 1) continue;
+              const grow = 1 - Math.pow(1 - q, 3), size = r * f.s * (0.35 + grow * 0.8);
+              const x = b.x + f.dx * r * 1.7 * grow, fy = y - 16 + f.dy * r * grow - q * 22;
+              moloBlob(art.glow, x, fy, size * 1.5, size * 1.5, 1 - q);
+              moloBlob(art.core, x, fy, size * 0.8, size * 0.8, 1 - q * 1.6);
+              ctx.fillStyle = 'rgba(249,115,22,' + 0.6 * (1 - q) + ')';
+              moloTongue(x, fy + size * 0.2, size * 0.16, size * (0.75 - q * 0.3), f.dx * 40);
+            }
+          }
+          if (t < 0.07) moloBlob(art.core, b.x, y - 24, r * 4, r * 3, 1); // вспышка
+          if (t < 0.3) { // ударная волна
+            const q = t / 0.3, R = r * (0.2 + 1.25 * q);
+            ctx.strokeStyle = 'rgba(255,240,215,' + (1 - q) * 0.8 + ')'; ctx.lineWidth = 7 * (1 - q) + 1;
+            ctx.beginPath(); ctx.arc(b.x, y - 20, R, Math.PI, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(b.x, y + 2, R * 1.15, R * 0.17, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (t < 0.9) { // искры
+            ctx.fillStyle = '#fde68a'; ctx.globalAlpha = 1 - t / 0.9;
+            for (let i = 0; i < 18; i++) {
+              const a = Math.PI + (i + 0.5) / 18 * Math.PI, v = 170 + (i * 67) % 230;
+              ctx.fillRect(b.x + Math.cos(a) * v * t, y - 12 + Math.sin(a) * v * t + 420 * t * t, 2.4, 2.4);
+            }
+            ctx.globalAlpha = 1;
           }
         }
         ctx.restore();

@@ -83,7 +83,7 @@
         coke.drop = { t: 0, from: coke.side, to: Math.max(2.8, coke.side) };
       }
       function czLand() {
-        coke.drop = null; coke.down = true; coke.downTime = 0; coke.wave = 2; coke.hit = 1;
+        coke.drop = null; coke.down = true; coke.jumped = true; coke.downTime = 0; coke.wave = 2; coke.hit = 1;
         czArm();
       }
       function czArm() { // внизу в руки берётся своё оружие, если оно есть
@@ -437,10 +437,13 @@
 
       // --- 2D ---
       let czViewNow = 0.67; // где на экране линия рампы: ниже неё — дорога и ямы, поэтому кадр плавно поднимается
+      let czNear = 1; // приближение к нижней дороге после прыжка с рампы (только низкий сенсорный экран)
       function czView() {
+        const close = touch3 && innerHeight <= 540 && coke && !coke.top && !coke.climb && (coke.drop || (coke.down && coke.jumped));
+        czNear += ((close ? 1.6 : 1) - czNear) * 0.08;
         const want = !coke ? 0.67 : !coke.dead && (coke.climb || coke.top) ? 0.67 + 0.37 * Math.max(-0.45, Math.min(1, (coke.climb ? coke.climb.h2 : ROOF_H) / ROOF_H)) :
           coke.dead && coke.dead.kind === 'zombie' && coke.down ? 0.68 - (COKE_DROP + coke.side * 3) * sceneZoom('coke', innerWidth, innerHeight) * czZoom() / innerHeight :
-          coke.dead && coke.down ? 0.44 : coke.down || coke.drop ? 0.5 : coke.fall ? 0.52 : 0.67;
+          coke.dead && coke.down ? 0.44 : (coke.down && coke.jumped) || coke.drop ? 0.5 + (0.77 - COKE_DROP * czNear / 820 - 0.5) * Math.min(1, (czNear - 1) / 0.6) * (coke.drop ? czLevel() : 1) : coke.down ? 0.5 : coke.fall ? 0.52 : 0.67;
         czViewNow += (want - czViewNow) * 0.12;
         return czViewNow;
       }
@@ -601,10 +604,10 @@
       }
       // у старта камера чуть дальше, чтобы стрелок помещался в кадр; дальше плавно возвращается
       function czZoom() {
-        if (coke && coke.dead && coke.dead.kind === 'zombie') return 1 + 0.7 * Math.min(1, coke.dead.t / 0.9); // наезд камеры на добивание
-        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead) return 1;
+        if (coke && coke.dead && coke.dead.kind === 'zombie') return Math.max(czNear, 1 + 0.7 * Math.min(1, coke.dead.t / 0.9)); // наезд камеры на добивание
+        if (!coke || coke.down || coke.top || coke.climb || coke.drop || coke.dead) return czNear;
         const near = Math.max(0, Math.min(1, (700 - Math.abs(gameState.playerX - CZ_ROOF_X)) / 300));
-        return 1 - 0.18 * near;
+        return (1 - 0.18 * near) * czNear;
       }
       function czDrawRoof2(g) {
         const r = coke && coke.roof;
@@ -689,7 +692,7 @@
         }
       }
       function climbEnd(to, dir) {
-        coke.climb = null; coke.down = to.level === 'road'; coke.top = to.level === 'roof';
+        coke.climb = null; coke.jumped = false; coke.down = to.level === 'road'; coke.top = to.level === 'roof';
         if (coke.down) { coke.downTime = 0; coke.wave = 2; }
         if (coke3On && to.level === 'ramp' && to.x === LAD_X) { coke.ladder = dir; coke.hold = true; }
       }

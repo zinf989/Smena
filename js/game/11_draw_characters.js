@@ -470,9 +470,12 @@
         // Режим ГРАЖДАНСКОГО (кремовая куртка, чёрная шапка с ушками, чёрный рюкзак)
         if (isPlayer && playerOutfit === 'civilian') {
           // Чёрный рюкзак за плечами
+          const lean = throwPose().lean;
+          ctx.save(); torsoTwist(lean);
           ctx.fillStyle = '#111827';
           ctx.strokeStyle = '#374151'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.roundRect(-22, -60 + c - bob, 11, 28, 4); ctx.fill(); ctx.stroke();
+          ctx.restore();
           // Ноги / ботинки
           ctx.fillStyle = '#334155';
           ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
@@ -481,6 +484,7 @@
           ctx.fillRect(-11 - swing * 0.4, -5, 11, 5);
           ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
           // Кремовая куртка
+          torsoTwist(lean);
           ctx.fillStyle = '#f5ead6';
           ctx.fillRect(-14, -64 + c - bob, 28, 36);
           ctx.strokeStyle = '#a89271'; ctx.lineWidth = 1; ctx.strokeRect(-14, -64 + c - bob, 28, 36);
@@ -526,6 +530,7 @@
         ctx.fillStyle = '#111827';
         ctx.fillRect(-11 - swing * 0.4, -5, 11, 5);
         ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
+        if (isPlayer) torsoTwist(throwPose().lean); // замах и бросок: корпус выше пояса поворачивается
         ctx.fillStyle = jacketColor;
         ctx.fillRect(-14, -64 + c - bob, 28, 36);
         ctx.fillStyle = accentColor;

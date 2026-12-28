@@ -873,6 +873,7 @@
         const viewTop = groundY - screenGround / zoom, viewBottom = viewTop + ch / zoom;
         ctx.clearRect(0, 0, cw, ch);
         ctx.save(); ctx.translate(0, screenGround - groundY * zoom); ctx.scale(zoom, zoom); ctx.translate(-cameraX, 0);
+        ctx.translate(...blastShake());
         const timeSec = Date.now() * 0.001;
         if (gameState.scene === 'coke' && coke && coke.dead && coke.dead.kind === 'zombie' && coke.dead.t < 0.7) {
           const k = (0.7 - coke.dead.t) / 0.7, a = 7 * k;
@@ -913,14 +914,17 @@
         if (showPlayer && !(canteenSeated() && gameState.scene === 'canteen')) {
         ctx.globalAlpha = hurtAlpha();
         if (gameState.scene === 'coke' && coke) drawCokeHero(groundY, dOff);
-        else if (!seat) drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
+        else if (!seat) {
+          if (throwArmBehind()) drawHeldHammer(groundY); // на замахе рука уходит за спину
+          drawCharacter(gameState.playerX, groundY - (gameState.isSitting && gameState.scene === 'checkpoint_street' ? 16 : 0), {
           facing: gameState.facing * spinFacing(), isPlayer: true, walkPhase: gameState.walkPhase,
           drinksCount: gameState.heldDrinks.length, drinkingOffset: dOff,
           playerOutfit: gameState.playerOutfit,
           isCrouched: gameState.isSitting
-        });
+          });
+        }
         if (gameState.scene === 'checkpoint') drawCheckpointFront(groundY);
-        if (!(coke && (coke.dead || coke.fall)) && !cokeOwnsWeapon()) drawHeldHammer(cokeG(groundY));
+        if (!(coke && (coke.dead || coke.fall)) && !cokeOwnsWeapon() && !(throwArmBehind() && gameState.scene !== 'coke' && !seat)) drawHeldHammer(cokeG(groundY));
         ctx.globalAlpha = 1;
         if (gameState.scene === 'coke') drawCokeFront(groundY);
         drawCanteenCarry(groundY);
@@ -962,6 +966,9 @@
         }
         ctx.restore();
         if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround);
+        if (gameState.scene === 'coke' && touch3) { // на маленьком экране тёмный металл сливается: поднимаем тени
+          ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(150,162,176,0.3)'; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+        }
         gameState.scene = realScene;
         drawKickCloseup(cw, ch, groundY, zoom);
         if (gameState.scene === 'coke') drawCokeHud(cw, ch);

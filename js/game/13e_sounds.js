@@ -1,7 +1,7 @@
       // --- ПРОЦЕДУРНЫЕ ЗВУКИ МОЛОТОВА И ЗОМБИ (Web Audio, без файлов) ---
       // Общий мастер-гейн и mute — в ensureAudio (05_queue_weather_sounds.js).
       const ZS_MAX_VOICES = 4, ZS_MAX_IDLE = 2;
-      const ZS_COOLDOWN = { hurt: 150, attack: 600, idle: 2500, break: 90 }; // мс
+      const ZS_COOLDOWN = { hurt: 150, attack: 600, idle: 2500, break: 90, bounce: 70, boom: 120, gore: 350 }; // мс
       let zsBus = null, zsNoise = null, zsFireNodes = null, zsVoices = [], zsIdleIn = 3, zsDuckUntil = 0, zsCrackleIn = 0;
       const zsLast = {};
       const zsRand = (a, b) => a + Math.random() * (b - a);
@@ -56,7 +56,7 @@
         const now = performance.now();
         if (now - (zsLast[kind] || 0) < ZS_COOLDOWN[kind]) return 0;
         zsVoices = zsVoices.filter(v => v.end > now);
-        if (kind !== 'break') {
+        if (kind !== 'break' && kind !== 'boom') { // взрыв не должен пропадать из-за занятых голосов
           if (zsVoices.length >= ZS_MAX_VOICES) return 0;
           if (kind === 'idle' && zsVoices.filter(v => v.kind === 'idle').length >= ZS_MAX_IDLE) return 0;
           zsVoices.push({ kind, end: now + dur * 1000 });
@@ -73,6 +73,34 @@
         zsTone(out, t, 0.18, 150, 50, 0.5, 600, 'sine');
         for (let i = 0; i < 7; i++) zsHiss(out, t + 0.02 + Math.random() * 0.25, zsRand(0.03, 0.09), 'bandpass', zsRand(3500, 8500), zsRand(0.25, 0.55), 6); // стекло
         zsHiss(out, t + 0.05, 0.7, 'highpass', 2500, 0.28, 0.7, 6000);    // вспышка пламени
+      }
+      // щелчок гранаты об асфальт: n — номер отскока, второй тише
+      function sfxGrenadeBounce(x, n = 1) {
+        if (!zsReady()) return;
+        const k = zsTake('bounce', 0.12); if (!k) return;
+        const out = zsOut(zsPan(x)), t = audioCtx.currentTime, v = n > 1 ? 0.45 : 1;
+        zsHiss(out, t, 0.035, 'bandpass', 2400, 0.55 * v * k, 5);
+        zsTone(out, t, 0.09, 1250, 900, 0.09 * v * k, 3000, 'triangle'); // металл
+        zsTone(out, t, 0.07, 190, 90, 0.25 * v * k, 700, 'sine');        // камень
+      }
+      function sfxGrenadeBoom(x) {
+        if (!zsReady()) return;
+        if (!zsTake('boom', 1.4)) return;
+        zsDuckUntil = Math.max(zsDuckUntil, performance.now() + 700);
+        const out = zsOut(zsPan(x)), t = audioCtx.currentTime;
+        zsTone(out, t, 0.75, 130, 28, 1.1, 500, 'sine');              // бум с падением тона
+        zsHiss(out, t, 0.09, 'highpass', 1800, 0.5);                  // разрыв
+        zsHiss(out, t, 0.55, 'lowpass', 2600, 0.95, 0.8, 220);        // плотный шум
+        for (let i = 0; i < 6; i++) zsHiss(out, t + 0.12 + Math.random() * 0.5, zsRand(0.02, 0.06), 'bandpass', zsRand(1200, 4200), zsRand(0.08, 0.2), 6); // щебень
+        [0.17, 0.34, 0.55].forEach((d, i) => zsHiss(zsOut(i % 2 ? 0.45 : -0.45), t + d, 0.75, 'lowpass', 520 - i * 120, 0.3 - i * 0.075, 0.7)); // эхо
+      }
+      function sfxGore(x) {
+        if (!zsReady()) return;
+        const k = zsTake('gore', 0.35); if (!k) return;
+        const out = zsOut(zsPan(x)), t = audioCtx.currentTime + 0.05;
+        zsHiss(out, t, 0.14, 'lowpass', 1400, 0.45 * k, 4, 260);      // шлепок
+        zsHiss(out, t + 0.04, 0.05, 'bandpass', 1900, 0.2 * k, 5);    // хруст
+        zsHiss(out, t + 0.32, 0.1, 'lowpass', 700, 0.22 * k, 3, 220); // упало
       }
       function sfxZombieIdle(x) {
         if (!zsReady()) return;
@@ -188,11 +216,20 @@
         mute: () => toggleSound()
       };
       window.molotovTest = molotovTest;
+      Object.assign(molotovTest, { // граната: из консоли grenadeTest.boom(), .bounce(), .gore(), .blast()
+        bounce: () => { sfxGrenadeBounce(undefined, 1); setTimeout(() => sfxGrenadeBounce(undefined, 2), 300); },
+        boom: () => sfxGrenadeBoom(), gore: () => sfxGore(),
+        blast: () => { // взрыв перед героиней без урона
+          const y = gameState.scene === 'coke' && coke ? (coke.down ? COKE_DROP + coke.side * 3 : cokeG(0)) : 0;
+          grenadeBlast({ scene: gameState.scene, x1: gameState.playerX + gameState.facing * 140, y1: y, s: coke ? coke.side : 0 }, []);
+        }
+      });
+      window.grenadeTest = molotovTest;
 
       const zsPanel = document.createElement('div');
       zsPanel.style.cssText = 'position:fixed;right:8px;top:60px;z-index:55;display:none;grid-template-columns:1fr 1fr;gap:5px;width:250px;padding:8px;border-radius:12px;background:rgba(15,23,42,.92);border:1px solid #38bdf8';
       zsPanel.innerHTML = [['break', '🍾 Разбитие'], ['fire', '🔥 Огонь'], ['idle', 'Зомби: хрип'], ['attack', 'Зомби: атака'], ['hurt', 'Зомби: урон'],
-        ['death', 'Добивание'], ['stress', '15 зомби в огне'], ['weather', '🌧 Погода'], ['mute', '🔊 Звук вкл/выкл'], ['close', '✕ Закрыть']]
+        ['death', 'Добивание'], ['bounce', '💣 Отскок'], ['boom', '💥 Взрыв'], ['gore', 'Обломки'], ['blast', 'Взрыв на сцене'], ['stress', '15 зомби в огне'], ['weather', '🌧 Погода'], ['mute', '🔊 Звук вкл/выкл'], ['close', '✕ Закрыть']]
         .map(([id, name]) => `<button type="button" data-zs="${id}" style="background:#334155;color:#fff;border-radius:8px;padding:8px 4px;font:700 12px Inter,sans-serif">${name}</button>`).join('');
       document.body.appendChild(zsPanel);
       zsPanel.addEventListener('click', e => {

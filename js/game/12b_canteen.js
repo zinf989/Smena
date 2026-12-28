@@ -299,7 +299,7 @@
         .cm-list { min-height:0; overflow-y:auto; touch-action:pan-y; display:grid; grid-template-columns:repeat(7,var(--d)); column-gap:6px; row-gap:6px; padding:0 8px 6px; }
         .cm-group { display:contents; }
         .cm-list h3 { grid-row:var(--r); grid-column:var(--c) / span var(--n); margin:0; font-size:12px; font-weight:700; color:#9fb4ec; border-bottom:1px solid rgba(159,180,236,.25); }
-        .cm-dish { grid-row:calc(var(--r) + 1); display:flex; flex-direction:column; align-items:center; gap:2px; padding:0; min-width:0; background:none; color:inherit; }
+        .cm-dish { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; grid-row:calc(var(--r) + 1); display:flex; flex-direction:column; align-items:center; gap:2px; padding:0; min-width:0; background:none; color:inherit; }
         .cm-pic { display:flex; width:var(--d); height:var(--d); padding:4px; border-radius:50%; background:#0b1330; border:3px solid #2b3d78; transition:background .15s,border-color .15s,box-shadow .15s; }
         .cm-pic img, .cm-slot img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
         .cm-dish .cm-name { min-height:2.3em; display:flex; align-items:center; font-size:11px; line-height:1.15; font-weight:700; text-align:center; }
@@ -308,13 +308,17 @@
         .cm-dish.on .cm-name { color:#ffd257; }
         .cm-side { width:var(--side); display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
         .cm-close { align-self:flex-end; padding:2px 14px; border-radius:8px; background:#2b3d78; font-weight:700; }
-        .cm-tray { display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:6px; flex:1; padding:6px; background:#101a3b; border:1px solid #2b3d78; border-radius:14px; }
-        .cm-slot { display:flex; align-items:center; justify-content:center; width:min(var(--d), calc((var(--side) - 22px) / 2)); aspect-ratio:1; padding:3px; border-radius:50%; background:#0b1330; border:1px dashed #3d54a0; color:#7f93cc; font-size:10px; }
+        .cm-tray { display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:4px; flex:1; min-height:0; padding:6px; background:#101a3b; border:1px solid #2b3d78; border-radius:14px; }
+        .cm-slot { display:flex; align-items:center; justify-content:center; width:min(var(--d), calc((var(--side) - 24px) / 3), 18vh); aspect-ratio:1; padding:3px; border-radius:50%; background:#0b1330; border:1px dashed #3d54a0; color:#7f93cc; font-size:10px; }
         .cm-slot.full { border:2px solid #ffc93c; }
         .cm-total { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:800; }
         .cm-total.short { color:#ff9b9b; }
         .cm-buy { padding:9px; border-radius:12px; background:#ffc93c; color:#141f45; font-weight:800; font-size:15px; }
         #canteen-menu .cm-buy.off { background:#2b3d78; color:#9fb4ec; }
+        .cm-win { flex:none; transform-origin:center; }
+        #canteen-menu.drag .cm-tray { border:2px dashed #ffc93c; }
+        #canteen-menu.drag .cm-tray.over { background:#3b3212; box-shadow:0 0 16px rgba(255,201,60,.7); }
+        .cm-ghost { position:fixed; z-index:61; width:84px; height:84px; margin:-62px 0 0 -42px; pointer-events:none; filter:drop-shadow(0 8px 8px rgba(0,0,0,.6)); }
       `;
       document.head.appendChild(menuStyle);
       const menuBox = document.createElement('div');
@@ -349,7 +353,53 @@
           '<div class="cm-total' + (short ? ' short' : '') + '"><span>' + (short ? 'Не хватает' : 'Итого') + '</span><span>' + cost + ' грн</span></div>' +
           '<button class="cm-buy' + (cost && !short ? '' : ' off') + '" data-act="buy">Купить</button></div></div>';
         menuBox.querySelector('[data-scroll]').scrollTop = top;
+        fitCanteenMenu();
       }
+
+      // на низком экране телефона уменьшаем всё окно целиком, чтобы кнопка «Купить» всегда была видна
+      function fitCanteenMenu() {
+        const win = menuBox.querySelector('.cm-win');
+        if (!win) return;
+        win.style.transform = ''; win.style.maxWidth = win.style.maxHeight = 'none';
+        const view = window.visualViewport, w = view ? view.width : innerWidth, h = view ? view.height : innerHeight;
+        const k = Math.min(1, (w - 12) / win.offsetWidth, (h - 12) / win.offsetHeight);
+        if (k < 1) win.style.transform = 'scale(' + k + ')';
+      }
+      addEventListener('resize', () => { if (menuBox.style.display !== 'none') fitCanteenMenu(); });
+
+      // перетаскивание блюда пальцем на поднос: зажать (или сразу потянуть) и отпустить над подносом
+      let cmDrag = null, cmSkipClick = 0;
+      const overTray = e => !!document.elementFromPoint(e.clientX, e.clientY)?.closest('#canteen-menu .cm-side');
+      function cmLift() {
+        if (!cmDrag || cmDrag.ghost) return;
+        const g = cmDrag.ghost = document.createElement('img');
+        g.className = 'cm-ghost'; g.src = cmDrag.src; g.style.left = cmDrag.x + 'px'; g.style.top = cmDrag.y + 'px';
+        document.body.appendChild(g); menuBox.classList.add('drag');
+      }
+      function cmEnd(e) {
+        if (!cmDrag || (e && e.pointerId !== cmDrag.id)) return;
+        const d = cmDrag; cmDrag = null; clearTimeout(d.timer);
+        if (!d.ghost) return;                 // обычное нажатие обработает click
+        d.ghost.remove(); menuBox.classList.remove('drag'); cmSkipClick = performance.now() + 350;
+        if (e && e.type === 'pointerup' && overTray(e) && menuBox.style.display !== 'none') menuPick[d.slot] = d.i;
+        renderCanteenMenu();
+      }
+      menuBox.addEventListener('pointerdown', e => {
+        const b = e.target.closest('.cm-dish');
+        if (!b || cmDrag) return;
+        cmDrag = { id: e.pointerId, slot: b.dataset.slot, i: Number(b.dataset.i), src: b.querySelector('img').src, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, timer: setTimeout(cmLift, 220) };
+      });
+      addEventListener('pointermove', e => {
+        if (!cmDrag || e.pointerId !== cmDrag.id) return;
+        cmDrag.x = e.clientX; cmDrag.y = e.clientY;
+        if (!cmDrag.ghost && Math.hypot(e.clientX - cmDrag.x0, e.clientY - cmDrag.y0) > 10) cmLift();
+        if (!cmDrag.ghost) return;
+        cmDrag.ghost.style.left = e.clientX + 'px'; cmDrag.ghost.style.top = e.clientY + 'px';
+        menuBox.querySelector('.cm-tray').classList.toggle('over', overTray(e));
+      });
+      addEventListener('pointerup', cmEnd);
+      addEventListener('pointercancel', cmEnd);
+      menuBox.addEventListener('contextmenu', e => e.preventDefault());
 
       function openCanteenMenu() {
         menuPick = {}; gameState.modalOpen = true;
@@ -360,7 +410,7 @@
 
       menuBox.addEventListener('click', e => {
         const b = e.target.closest('button');
-        if (!b) return;
+        if (!b || performance.now() < cmSkipClick) return;
         if (b.dataset.act === 'close') { closeCanteenMenu(); return; }
         if (b.dataset.act === 'buy') {
           const dishes = menuChosen();

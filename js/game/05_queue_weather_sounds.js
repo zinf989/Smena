@@ -111,7 +111,7 @@
         const w = WEATHER[gameState.weather];
         if (!w.drops) return;
         const t = Date.now() * 0.001, storm = gameState.weather === 'storm';
-        ctx.fillStyle = (storm ? 'rgba(38,44,56,' : 'rgba(84,94,110,') + w.dim + ')'; ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = (storm ? 'rgba(38,44,56,' : 'rgba(84,94,110,') + w.dim * (gameState.scene === 'coke' && touch3 ? 0.35 : 1) + ')'; ctx.fillRect(0, 0, cw, ch);
         const count = Math.round(w.drops * Math.max(0.5, Math.min(1.4, cw / 1200)));
         const len = storm ? 24 : 12, speed = storm ? 1100 : 620, slant = storm ? 0.32 : 0.1;
         ctx.strokeStyle = storm ? 'rgba(200,220,245,0.6)' : 'rgba(215,232,250,0.55)'; ctx.lineWidth = storm ? 1.4 : 1;
