@@ -1,26 +1,13 @@
       // --- АВАТАРЫ: имя -> эмоции. Иванна всегда слева, собеседник справа ---
       // В реплике: mood - эмоция говорящего, ivanna - эмоция Иванны, когда она слушает
+      const faces = (path, moods = ['normal', 'angry', 'laugh', 'scared']) =>
+        Object.fromEntries(moods.map(m => [m, 'pictures/characters/' + path + m + '.webp']));
+      // Иванна: свой набор лиц на каждый наряд (playerOutfit: work / civilian / towel)
+      const IVA_FACES = { work: faces('Iva/work_'), civilian: faces('Iva/civilian_'), towel: faces('Iva/towel_') };
       const AVATARS = {
-        'Иванна': {
-          normal: 'pictures/ivanna_normal.webp',
-          angry: 'pictures/ivanna_angry.webp',
-          laugh: 'pictures/ivanna_laugh.webp',
-          scared: 'pictures/ivanna_scared.webp'
-        },
-        'Женя': {
-          towel: 'pictures/zhenya_towel.webp',
-          upset: 'pictures/zhenya_upset.webp',
-          normal: 'pictures/zhenya_normal.webp',
-          angry: 'pictures/zhenya_angry.webp',
-          laugh: 'pictures/zhenya_laugh.webp',
-          scared: 'pictures/zhenya_scared.webp'
-        },
-        'Евгений Викторович': {
-          laugh: 'pictures/boss_laugh.webp',
-          normal: 'pictures/boss_normal.webp',
-          angry: 'pictures/boss_angry.webp',
-          scared: 'pictures/boss_scared.webp'
-        }
+        get 'Иванна'() { return IVA_FACES[gameState.playerOutfit] || IVA_FACES.work; },
+        'Женя': faces('Zhenya/', ['normal', 'angry', 'laugh', 'scared', 'towel', 'upset']),
+        'Евгений Викторович': faces('Boss/')
       };
       function setAvatar(id, name, mood, speaking) {
         const img = document.getElementById(id);

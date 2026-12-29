@@ -1,5 +1,5 @@
       // --- ГЛАВНОЕ МЕНЮ ---
-      const MM_SPRITES = { civilian: 'pictures/menu_civilian.webp', work: 'pictures/menu_work.webp' }, MM_KEY = 'ivanna_outfit_v2'; // новый ключ: старое сохранённое значение не берём
+      const MM_SPRITES = { civilian: 'pictures/characters/Iva/menu_civilian.webp', work: 'pictures/characters/Iva/menu_work.webp' }, MM_KEY = 'ivanna_outfit_v2'; // новый ключ: старое сохранённое значение не берём
       let mmOpen = true, mmStarted = false, mmOutfit = 'civilian';
       try { mmOutfit = localStorage.getItem(MM_KEY) === 'work' ? 'work' : 'civilian'; } catch (e) {}
       const mm = id => document.getElementById(id);
