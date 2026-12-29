@@ -722,34 +722,13 @@
 
       function drawYard(groundY, viewW, viewTop, viewBottom) {
         const timeSec = Date.now() * 0.001;
-        const skyTop = Math.min(0, viewTop);
-        const sky = ctx.createLinearGradient(0, skyTop, 0, groundY);
-        sky.addColorStop(0, '#0284c7'); sky.addColorStop(0.65, '#7dd3fc'); sky.addColorStop(1, '#bae6fd');
-        ctx.fillStyle = sky; ctx.fillRect(-viewW, skyTop - 2, YARD_WIDTH + viewW * 2, groundY - skyTop + 3);
-        drawYardCloud(260 + Math.sin(timeSec * 0.12) * 14, 78, 0.9);
-        drawYardCloud(640 + Math.sin(timeSec * 0.09 + 1) * 18, 56, 1.05);
-        drawYardCloud(1020 + Math.sin(timeSec * 0.1 + 2) * 12, 84, 0.85);
-        drawYardCloud(1360 + Math.sin(timeSec * 0.11 + 3) * 14, 72, 0.9);
-        drawYardCloud(1820 + Math.sin(timeSec * 0.1 + 4) * 16, 66, 0.95);
-        const horizonY = groundY - 155;
-        ctx.fillStyle = '#5c6b57'; ctx.fillRect(-viewW, horizonY + 12, YARD_WIDTH + viewW * 2, groundY - (horizonY + 12) - 12);
-        const roadTop = groundY - 12, roadHeight = 148;
-        ctx.fillStyle = '#3f444c'; ctx.fillRect(-viewW, roadTop, YARD_WIDTH + viewW * 2, roadHeight);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(-viewW, roadTop - 5, YARD_WIDTH + viewW * 2, 6);
-        ctx.fillStyle = '#64748b'; ctx.fillRect(-viewW, roadTop + roadHeight - 2, YARD_WIDTH + viewW * 2, 7);
-        ctx.fillStyle = 'rgba(248,250,252,0.78)';
-        for (let rx = 30; rx < YARD_WIDTH - 30; rx += 64) ctx.fillRect(rx, roadTop + 62, 34, 5);
-        ctx.fillStyle = '#334155'; ctx.fillRect(-viewW, roadTop + roadHeight + 5, YARD_WIDTH + viewW * 2, Math.max(160, viewBottom - roadTop - roadHeight));
+        drawYardScenery(groundY, viewW, viewTop, timeSec);
+        ctx.fillStyle = yardEvening() ? '#3d3438' : '#334155'; ctx.fillRect(-viewW, groundY + 141, YARD_WIDTH + viewW * 2, Math.max(160, viewBottom - groundY - 136));
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
         drawSmokingArea(groundY, timeSec, nearbyId);
         ctx.save(); ctx.translate(YARD_OFFSET_X, 0);
-        drawSmokeStack(360, horizonY + 12, 165, 16, 30, timeSec);
-        drawSmokeStack(560, horizonY + 12, 135, 14, 26, timeSec + 1.7);
-        drawSmokeStack(955, horizonY + 12, 155, 15, 28, timeSec + 3.1);
-        ctx.fillStyle = '#475569'; ctx.fillRect(210, horizonY - 42, 230, 54);
-        ctx.fillStyle = '#526071'; ctx.fillRect(820, horizonY - 48, 250, 60);
-        drawRailCrossing(460, groundY); drawRailCrossing(760, groundY); drawRailTrafficLight(400, groundY - 2, timeSec);
+        drawYardSignal(400, groundY - 2, timeSec);
         const jdcW = 250, jdcH = 240, jdcTop = groundY - jdcH;
         ctx.fillStyle = '#475569'; ctx.fillRect(0, jdcTop, jdcW, jdcH);
         ctx.fillStyle = '#1e293b'; ctx.fillRect(0, jdcTop - 10, jdcW + 8, 12);

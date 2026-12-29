@@ -213,7 +213,7 @@
         const left = -cw, right = STREET_VIEW_W + cw, full = right - left;
         const S = STOP_SPACE, g = groundY;
         const sky = ctx.createLinearGradient(0, 0, 0, g);
-        sky.addColorStop(0, '#0369a1'); sky.addColorStop(1, '#dbeafe');
+        sky.addColorStop(0, yardEvening() ? '#4f5a8a' : '#0369a1'); if (yardEvening()) sky.addColorStop(0.65, '#e8935f'); sky.addColorStop(1, yardEvening() ? '#ffc98a' : '#dbeafe');
         box(left, 0, full, g, sky); box(left, -1500, full, 1501, '#0369a1');
         [[150, 90, 1.1], [700, 60, 0.9], [1300, 80, 1], [1800, 64, 0.85], [2450, 76, 1]].forEach(([x, y, s], i) => drawYardCloud(x + Math.sin(t * 0.1 + i) * 16, y, s));
 
@@ -296,4 +296,174 @@
         const near = (!activeDialogue && !isTransitioning) ? getNearbyInteractable() : null;
         if (near && near.id === 'to_checkpoint') drawNameTag(dx, g - 182, 'Проходная ▸', true, '[E] Войти');
         if (near && near.id === 'bench_stop' && !gameState.isSitting) drawNameTag(170, g - 196, 'Лавочка', true, '[E] Сесть');
+      }
+
+
+      // --- ТЕРРИТОРИЯ ЗАВОДА: небо, дальний план, пути, дорога ---
+      // Вечер: помылась, переоделась и идёт домой
+      function yardEvening() { return bathed && gameState.playerOutfit === 'civilian'; }
+      const YA_DAY = { sky: ['#6f93ad', '#8eabbd', '#cfd0c6'], far: '#8796a0', wall: '#66707e', roof: '#465063', win: '#9fb0bd', lit: '#9fb0bd',
+        fence: '#a7aba3', grass: '#5f6e4e', road: '#41454e', gravel: '#6b6c70', rail: '#dfe5ea', sun: '255,236,170', cloud: '#f2f3ee', cloudShade: '#c3ccd2', haze: '214,208,190' };
+      const YA_EVE = { sky: ['#4f5a8a', '#b4747a', '#ffb56e'], far: '#9a7378', wall: '#80666a', roof: '#5d4a55', win: '#b59a92', lit: '#ffc45c',
+        fence: '#bda48c', grass: '#7d7248', road: '#5c4c49', gravel: '#85706a', rail: '#ffe3c0', sun: '255,196,120', cloud: '#ffd9b0', cloudShade: '#c8707a', haze: '255,170,110' };
+      const yaRnd = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+      const yaTiles = new Map(); let yaKey = '', yaPuff = null;
+
+      function drawYardScenery(g, viewW, viewTop, t) {
+        const eve = yardEvening(), P = eve ? YA_EVE : YA_DAY, left = -viewW, full = YARD_WIDTH + viewW * 2, top = Math.min(0, viewTop) - 2;
+        const sky = ctx.createLinearGradient(0, g - 620, 0, g - 140);
+        sky.addColorStop(0, P.sky[0]); sky.addColorStop(0.55, P.sky[1]); sky.addColorStop(1, P.sky[2]);
+        ctx.fillStyle = sky; ctx.fillRect(left, top, full, g - top);
+        const sx = (eve ? 660 : 1470) + cameraX * 0.05, sy = g - (eve ? 225 : 340);
+        const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, eve ? 170 : 95);
+        glow.addColorStop(0, 'rgba(' + P.sun + ',0.95)'); glow.addColorStop(0.15, 'rgba(' + P.sun + ',0.5)'); glow.addColorStop(1, 'rgba(' + P.sun + ',0)');
+        ctx.fillStyle = glow; ctx.fillRect(sx - 170, sy - 170, 340, 340);
+        // облака с параллаксом
+        for (let i = 0; i < 14; i++) {
+          const x = -300 + i * 270 + yaRnd(i) * 120 + Math.sin(t * 0.08 + i) * 16 + cameraX * 0.3;
+          yaCloud(x, g - 200 - yaRnd(i + 9) * 130, 0.75 + yaRnd(i + 3) * 0.5, P);
+        }
+        // дальняя эстакада, купола и тонкие трубы
+        ctx.save(); ctx.translate(cameraX * 0.15, 0); ctx.globalAlpha = 0.45; ctx.strokeStyle = ctx.fillStyle = P.far; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = -600; x < YARD_WIDTH + 600; x += 28) { ctx.moveTo(x, g - 190); ctx.lineTo(x + 14, g - 212); ctx.lineTo(x + 28, g - 190); }
+        ctx.stroke();
+        ctx.fillRect(-600, g - 214, YARD_WIDTH + 1200, 3); ctx.fillRect(-600, g - 192, YARD_WIDTH + 1200, 5);
+        for (let i = 0; i < 9; i++) {
+          const x = -200 + i * 390;
+          ctx.fillRect(x, g - 260 - yaRnd(i) * 30, 8, 130); ctx.fillRect(x + 80, g - 192, 6, 60);
+          ctx.beginPath(); ctx.ellipse(x + 230, g - 185, 34, 38, 0, Math.PI, 0); ctx.fill();
+        }
+        ctx.restore();
+        [[600, 165, 16, 30, 0], [800, 135, 14, 26, 1.7], [1195, 155, 15, 28, 3.1]].forEach(([x, h, a, b, d]) => yaStack(x, g - 143, h, a, b, t + d));
+        const haze = ctx.createLinearGradient(0, g - 240, 0, g - 140);
+        haze.addColorStop(0, 'rgba(' + P.haze + ',0)'); haze.addColorStop(1, 'rgba(' + P.haze + ',0.35)');
+        ctx.fillStyle = haze; ctx.fillRect(left, g - 240, full, 100);
+        // статика кешируется плитками
+        const scale = Math.max(1, Math.min(3, Math.ceil(ctx.getTransform().a * 4) / 4)), key = scale + (eve ? 'e' : 'd');
+        if (key !== yaKey) { yaKey = key; yaTiles.clear(); }
+        const W = 512, m = ctx.getTransform(), vx = -m.e / m.a, vw = ctx.canvas.width / m.a;
+        for (let i = Math.floor(vx / W); i <= Math.floor((vx + vw) / W); i++) {
+          let c = yaTiles.get(i);
+          if (!c) {
+            c = document.createElement('canvas'); c.width = Math.ceil((W + 1) * scale); c.height = Math.ceil(450 * scale);
+            const k = c.getContext('2d'); k.scale(scale, scale); k.translate(-i * W, 280);
+            yaStatic(k, i * W, i * W + W + 1, P); yaTiles.set(i, c);
+          }
+          ctx.drawImage(c, i * W, g - 280, c.width / scale, c.height / scale);
+        }
+      }
+
+      function yaCloud(x, y, s, P) {
+        ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+        [[P.cloudShade, 6], [P.cloud, 0]].forEach(([color, dy]) => {
+          ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(-34, dy - 4, 96, 22, 11);
+          [[-8, 0, 17], [18, -9, 23], [42, 0, 16]].forEach(([cx, cy, r]) => { ctx.moveTo(cx + r, cy + dy); ctx.arc(cx, cy + dy, r, 0, Math.PI * 2); });
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      function yaStack(x, base, h, topW, botW, t) {
+        const top = base - h, half = y => (topW + (botW - topW) * (y - top) / h) / 2;
+        const band = (y, hh, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x - half(y), y); ctx.lineTo(x + half(y), y); ctx.lineTo(x + half(y + hh), y + hh); ctx.lineTo(x - half(y + hh), y + hh); ctx.fill(); };
+        band(top, h, '#a5adb8');
+        for (let i = 1; i <= 3; i++) band(top + i * 26, 12, '#c8303a');
+        ctx.fillStyle = 'rgba(15,23,42,0.25)'; ctx.beginPath(); ctx.moveTo(x + 2, top); ctx.lineTo(x + topW / 2, top); ctx.lineTo(x + botW / 2, base); ctx.lineTo(x + 4, base); ctx.fill();
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(x - topW / 2 - 3, top - 5, topW + 6, 6);
+        if (!yaPuff) {
+          yaPuff = document.createElement('canvas'); yaPuff.width = yaPuff.height = 64;
+          const k = yaPuff.getContext('2d'), r = k.createRadialGradient(32, 32, 4, 32, 32, 32);
+          r.addColorStop(0, 'rgba(238,240,244,0.9)'); r.addColorStop(1, 'rgba(238,240,244,0)');
+          k.fillStyle = r; k.fillRect(0, 0, 64, 64);
+        }
+        for (let p = 0; p < 11; p++) {
+          const a = (t * 0.09 + p / 11) % 1, r = 8 + a * 30;
+          ctx.globalAlpha = Math.min(1, a * 8) * (1 - a) * 0.85;
+          ctx.drawImage(yaPuff, x + a * a * 70 + a * 55 + Math.sin(t + p) * 3 - r, top - 8 - a * 120 + a * a * 30 - r, r * 2, r * 2);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // k — контекст плитки, y = 0 соответствует уровню земли
+      function yaStatic(k, x0, x1, P) {
+        const box = (x, y, w, h, c) => { k.fillStyle = c; k.fillRect(x, y, w, h); };
+        const poly = (pts, c) => { k.fillStyle = c; k.beginPath(); pts.forEach(([x, y], i) => i ? k.lineTo(x, y) : k.moveTo(x, y)); k.fill(); };
+        const line = (x1_, y1, x2, y2, c, w) => { k.strokeStyle = c; k.lineWidth = w; k.beginPath(); k.moveTo(x1_, y1); k.lineTo(x2, y2); k.stroke(); };
+        // корпуса среднего плана
+        [[-420, 220, 50], [8, 176, 58], [478, 170, 50], [750, 194, 40], [1058, 256, 60], [1328, 90, 44], [1640, 92, 68], [1760, 90, 46], [2020, 200, 56], [2320, 180, 42], [2660, 220, 60]].forEach(([x, w, h], n) => {
+          const y = -142 - h;
+          box(x, y, w, h, P.wall); box(x - 3, y - 4, w + 6, 6, P.roof); box(x + 24, y - 12, 20, 8, P.roof);
+          for (let wx = x + 10, i = 0; wx < x + w - 14; wx += 18, i++) { box(wx, y + 14, 8, 13, yaRnd(n * 31 + i) > 0.45 ? P.lit : P.win); box(wx + 3, y + 36, 2, h - 36, P.roof); }
+          box(x, y + 36, w, 4, P.fence);
+        });
+        // трава, пятна, кусты
+        box(x0, -142, x1 - x0, 130, P.grass);
+        for (let i = Math.floor(x0 / 5) - 6; i < x1 / 5 + 6; i++) {
+          const x = i * 5, y = -112 + yaRnd(i + 1) * 96;
+          box(x, y, 1.5, 3 + yaRnd(i + 2) * 3, yaRnd(i + 3) > 0.5 ? 'rgba(180,190,110,0.35)' : 'rgba(25,40,20,0.3)');
+          if (i % 23 === 0) { k.fillStyle = 'rgba(130,100,70,0.3)'; k.beginPath(); k.ellipse(x, y, 26, 6, 0, 0, Math.PI * 2); k.fill(); }
+          if (i % 31 === 0) [[0, 0, 11, '#44603a'], [12, 3, 8, '#44603a'], [-2, -3, 6, '#668050']].forEach(([dx, dy, r, c]) => { k.fillStyle = c; k.beginPath(); k.arc(x + dx, -92 + yaRnd(i) * 40 + dy, r, 0, Math.PI * 2); k.fill(); });
+        }
+        // бетонный забор
+        for (let x = Math.floor(x0 / 50) * 50; x < x1; x += 50) { box(x, -142, 50, 26, P.fence); box(x + 6, -137, 38, 16, 'rgba(40,45,55,0.14)'); box(x, -145, 50, 4, P.fence); box(x, -142, 3, 28, P.roof); }
+        // опоры и провода
+        const poles = [-420, 40, 330, 900, 1360, 1760, 2230, 2720];
+        poles.forEach((x, i) => {
+          box(x - 2, -258, 4, 150, '#3b4252'); box(x - 17, -254, 34, 3, '#3b4252'); box(x - 14, -241, 28, 3, '#3b4252');
+          const nx = poles[i + 1];
+          if (nx) { k.strokeStyle = 'rgba(40,45,60,0.55)'; k.lineWidth = 1; k.beginPath(); k.moveTo(x, -255); k.quadraticCurveTo((x + nx) / 2, -228, nx, -255); k.stroke(); }
+        });
+        // дорога
+        box(x0, -12, x1 - x0, 148, P.road);
+        for (let i = Math.floor(x0 / 4) - 25; i < x1 / 4 + 25; i++) {
+          const x = i * 4, y = -8 + yaRnd(i + 5) * 140;
+          box(x, y, 1.5, 1.5, yaRnd(i + 6) > 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.25)');
+          if (i % 47 === 0) line(x, y, x + 14, y + 4, 'rgba(10,12,18,0.6)', 1), line(x + 14, y + 4, x + 25, y + 1, 'rgba(10,12,18,0.6)', 1);
+          if (i % 83 === 0) box(x, y, 52, Math.min(18, 134 - y), 'rgba(15,18,26,0.28)');
+          if (i % 109 === 0) { k.fillStyle = 'rgba(160,185,210,0.09)'; k.beginPath(); k.ellipse(x, 100, 50, 6, 0, 0, Math.PI * 2); k.fill(); }
+        }
+        for (let x = Math.floor(x0 / 64) * 64 - 34; x < x1; x += 64) box(x, 70, 34, 4, 'rgba(235,238,240,0.6)');
+        box(x0, -17, x1 - x0, 6, '#aab3bf'); box(x0, 134, x1 - x0, 7, '#7b8493');
+        for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) { box(x, -17, 1.5, 6, P.roof); box(x, 134, 1.5, 7, P.roof); }
+        // два пути в перспективе
+        [700, 1000].forEach((cx, n) => {
+          if (cx + 100 < x0 || cx - 100 > x1) return;
+          const T = -193, B = 145;
+          poly([[cx - 28, T], [cx + 40, T], [cx + 102, B], [cx - 88, B]], 'rgba(0,0,0,0.22)');
+          poly([[cx - 27, T], [cx + 27, T], [cx + 87, B], [cx - 87, B]], P.gravel);
+          for (let i = 0; i < 520; i++) {
+            const f = yaRnd(i + n * 700), y = T + f * (B - T), hw = 26 + f * 58, s = 1 + f * 2.5;
+            box(cx - hw + yaRnd(i + 999) * hw * 2, y, s, s * 0.7, i % 2 ? 'rgba(235,230,220,0.3)' : 'rgba(20,20,25,0.35)');
+          }
+          for (let y = T + 3; y < B;) {
+            const f = (y - T) / (B - T), hw = 17 + f * 42, h = 2 + f * 6;
+            box(cx - hw, y + h, hw * 2, 1 + f * 2, 'rgba(0,0,0,0.4)'); box(cx - hw, y, hw * 2, h, '#5a3522'); box(cx - hw, y, hw * 2, 1, '#8a5c3e');
+            y += 5 + f * 11;
+          }
+          [-1, 1].forEach(d => {
+            const a = cx + d * 9, b = cx + d * 40;
+            poly([[a, T], [a + 2.5, T], [b + 7, B], [b - 1, B]], '#3a2c28');
+            poly([[a, T], [a + 1.5, T], [b + 4, B], [b, B]], P.rail);
+          });
+        });
+      }
+
+      // переездной светофор: крест и два красных огня по очереди
+      function drawYardSignal(x, g, t) {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 6, g, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.fillRect(x - 10, g - 6, 20, 6);
+        for (let i = 0; i < 11; i++) { ctx.fillStyle = i % 2 ? '#1e293b' : '#f1f5f9'; ctx.fillRect(x - 4, g - 22 - i * 16, 8, 16); }
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(x - 16, g - 147, 32, 7);
+        const on = Math.floor(t * 2) % 2;
+        [-18, 18].forEach((dx, i) => {
+          const lit = i === on;
+          if (lit) { ctx.fillStyle = 'rgba(239,68,68,0.28)'; ctx.beginPath(); ctx.arc(x + dx, g - 144, 21, 0, Math.PI * 2); ctx.fill(); }
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(x + dx, g - 144, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = lit ? '#ff3b30' : '#450a0a'; ctx.beginPath(); ctx.arc(x + dx, g - 144, 8, 0, Math.PI * 2); ctx.fill();
+        });
+        [['#dc2626', 9], ['#f8fafc', 5]].forEach(([c, w]) => {
+          ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+          ctx.moveTo(x - 22, g - 193); ctx.lineTo(x + 22, g - 171); ctx.moveTo(x + 22, g - 193); ctx.lineTo(x - 22, g - 171); ctx.stroke();
+        });
       }
