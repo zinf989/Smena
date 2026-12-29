@@ -516,7 +516,9 @@
           drawGaitLimb(WW.refl, 7.8, ...gaitBetween(kx, ky, fx, fy, 0.6), ...gaitBetween(kx, ky, fx, fy, 0.8));
         }
         if (o.far) drawGaitLimb('rgba(2,6,23,0.22)', 7.5, hx, hy, kx, ky, fx, fy);
-        ctx.fillStyle = o.boot || o.color; ctx.beginPath(); ctx.roundRect(fx - 4, fy - 1.5, 11, o.boot ? 5 : 4, 2); ctx.fill();
+        if (o.denim) drawGaitLimb('rgba(191,219,254,0.3)', 1.2, hx + 1, hy, kx + 1.5, ky, fx + 1, fy - 2);
+        if (o.sneaker) drawSneaker(ctx, fx - 4, fy - 2);
+        else { ctx.fillStyle = o.boot || o.color; ctx.beginPath(); ctx.roundRect(fx - 4, fy - 1.5, 11, o.boot ? 5 : 4, 2); ctx.fill(); }
         ctx.restore();
       }
 
@@ -529,6 +531,10 @@
         ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         drawGaitLimb(o.uniform ? WW.dark : o.color === '#f8d5b8' ? '#e2b08d' : 'rgba(2,6,23,0.45)', 7.5, sx, sy, ex, ey, hx, hy); // контур
         drawGaitLimb(o.color, 6, sx, sy, ex, ey, hx, hy);
+        if (o.rim) {                                                             // блик на рукаве и манжета
+          drawGaitLimb('#4b5563', 1, sx + 1.5, sy, ex + 1.5, ey, hx, hy);
+          drawGaitLimb('#14161b', 7, ...gaitBetween(ex, ey, hx, hy, 0.65), ...gaitBetween(ex, ey, hx, hy, 0.75));
+        }
         if (o.uniform) {
           drawGaitLimb(WW.red, 2.2, ...gaitBetween(sx, sy, ex, ey, 0.15), ...gaitBetween(sx, sy, ex, ey, 0.6));
           ctx.lineCap = 'butt';
@@ -536,6 +542,122 @@
         }
         if (o.far) drawGaitLimb('rgba(2,6,23,0.25)', 6, sx, sy, ex, ey, hx, hy);
         ctx.fillStyle = o.skin || '#f8d5b8'; ctx.beginPath(); ctx.arc(hx, hy, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // --- ГЕРОИНЯ В ГРАЖДАНСКОМ: волосы, рюкзак, кеды, худи, джинсы ---
+      const HERO = { hair: '#d98e45', hairDark: '#9c5524', hairMid: '#bf7233', hairLite: '#f7c77e', hoodie: '#23262d', jeans: '#41699b', jeansDark: '#2b4a73' };
+      // path: [начало, затем четвёрки/шестёрки кривых Безье]
+      function heroShape(c, color, p) {
+        c.fillStyle = color; c.beginPath(); c.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 6) c.bezierCurveTo(...p.slice(i, i + 6));
+        c.closePath(); c.fill();
+      }
+      function heroStroke(c, color, w, x1, y1, cx1, cy1, cx2, cy2, x2, y2) {
+        c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1);
+        c.bezierCurveTo(cx1, cy1, cx2, cy2, x2, y2); c.stroke();
+      }
+      function drawSneaker(c, x, y) {
+        heroShape(c, '#1c1f26', [x, y + 4, x, y, x + 1, y - 1, x + 4, y, x + 6, y + 2, x + 11, y + 1, x + 11, y + 4, x + 8, y + 4, x + 3, y + 4, x, y + 4]);
+        c.fillStyle = '#f8fafc'; c.fillRect(x, y + 3.6, 11.4, 1.7);                     // подошва
+        c.beginPath(); c.ellipse(x + 9.4, y + 3, 2, 1.6, 0, 0, Math.PI * 2); c.fill(); // белый носок
+        heroStroke(c, '#f8fafc', 0.7, x + 3.5, y + 0.6, x + 5, y + 1.6, x + 5, y + 0.6, x + 7, y + 2);
+      }
+      // волосы за спиной (dy — смещение, sway — покачивание)
+      function drawHeroHairBack(c, dy, sway) {
+        const shift = p => p.map((v, i) => i % 2 ? v + dy : v);
+        heroShape(c, HERO.hairDark, shift([2, -86, -12, -92, -17, -76, -13, -68, -20 - sway, -60, -12 - sway, -56, -17 - sway, -47, -10 - sway, -52, -8, -44, -3, -50, -7, -56, 2, -62, 2, -70]));
+        heroShape(c, HERO.hair, shift([0, -85, -11, -89, -14, -76, -11, -69, -17 - sway, -61, -9 - sway, -58, -13 - sway, -50, -7, -54, -3, -60, -5, -65, -2, -70, 0, -78, 0, -85]));
+        heroStroke(c, HERO.hairLite, 1.3, -9, -76 + dy, -13, -68 + dy, -6 - sway, -63 + dy, -11 - sway, -55 + dy);
+        heroStroke(c, HERO.hairMid, 1.2, -5, -72 + dy, -9, -65 + dy, -2, -59 + dy, -7 - sway, -49 + dy);
+      }
+      // волосы сверху и прядь спереди (глаза не закрывают)
+      function drawHeroHairFront(c, dy) {
+        const shift = p => p.map((v, i) => i % 2 ? v + dy : v);
+        heroShape(c, HERO.hair, shift([-10, -68, -16, -82, -9, -90, 1, -89, 9, -89, 13, -83, 11.5, -77, 9, -81, 6, -84, 3, -85, 1, -81, -4, -80, -6, -78, -8, -74, -5, -70, -10, -68]));
+        heroShape(c, HERO.hair, shift([8, -84, 14, -80, 10, -72, 13, -66, 16, -60, 9, -58, 12, -51, 7, -54, 8, -60, 10, -64, 6, -70, 11, -75, 8, -84]));
+        heroStroke(c, HERO.hairLite, 1.3, -8, -81 + dy, -5, -88 + dy, 2, -88 + dy, 7, -85 + dy);
+        heroStroke(c, HERO.hairLite, 1, 10, -79 + dy, 9, -71 + dy, 14, -66 + dy, 10, -58 + dy);
+        heroStroke(c, HERO.hairMid, 0.9, 3, -87 + dy, 0, -83 + dy, -8, -83 + dy, -9, -73 + dy);
+      }
+      function drawHeroBackpack(c, dy) {
+        const box = (x, y, w, h, color, r) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y + dy, w, h, r); c.fill(); };
+        c.strokeStyle = '#111318'; c.lineWidth = 2; c.beginPath(); c.arc(-15, -61 + dy, 4, Math.PI, 0); c.stroke(); // ручка
+        box(-24, -61, 17, 31, '#171a21', [8, 4, 4, 6]);
+        box(-23, -59, 4, 26, '#2c313c', 3);                                              // объём
+        box(-22, -45, 11, 13, '#252a34', 3);                                             // карман
+        heroStroke(c, '#94a3b8', 0.8, -21, -42 + dy, -18, -44 + dy, -15, -44 + dy, -12, -42 + dy);
+        heroStroke(c, '#64748b', 0.8, -22, -52 + dy, -18, -57 + dy, -13, -57 + dy, -9, -53 + dy);
+        heroStroke(c, '#07090d', 1, -22, -48 + dy, -17, -46 + dy, -14, -50 + dy, -10, -49 + dy);
+      }
+
+      function drawPlayer(ctx, x, y, direction, isWalking, frame, o = {}) {
+        const { c = 0, lean = 0, drink = null } = o;
+        const bob = isWalking ? Math.abs(Math.cos(frame)) * 2 : 0, d = c - bob;
+        const sway = isWalking ? Math.sin(frame) * 1.5 : 0;
+        const holding = drink !== null;
+        const sleeve = { color: HERO.hoodie, rim: true };
+        ctx.save(); ctx.translate(x, y); ctx.scale(direction, 1); ctx.lineCap = 'round';
+        ctx.fillStyle = 'rgba(2,6,23,0.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 2.3, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save(); torsoTwist(lean);
+        drawHeroHairBack(ctx, d, sway);
+        drawHeroBackpack(ctx, d);
+        if (isWalking) drawGaitArm(frame + Math.PI, -57 + d, { ...sleeve, far: true });
+        ctx.restore();
+
+        if (isWalking) {
+          [frame + Math.PI, frame].forEach((p, i) => drawGaitLeg(p, bob, { color: i ? HERO.jeans : HERO.jeansDark, far: !i, denim: true, sneaker: true }));
+        } else {
+          const g = ctx.createLinearGradient(-9, 0, 10, 0);
+          g.addColorStop(0, HERO.jeansDark); g.addColorStop(0.35, '#5580b3'); g.addColorStop(0.5, HERO.jeansDark); g.addColorStop(0.8, '#5580b3'); g.addColorStop(1, HERO.jeans);
+          const h = 26 - c, top = -31 + c;
+          [[-9, -1], [0.8, 1]].forEach(([lx, s]) => {
+            heroShape(ctx, g, [lx, top, lx + 3, top - 1, lx + 6, top - 1, lx + 8.5, top,
+              lx + 9, top + h * 0.3, lx + 6.8, top + h * 0.45, lx + 7.2 + s * 0.5, top + h * 0.55,
+              lx + 7.5, top + h * 0.7, lx + 6.5, top + h * 0.85, lx + 6.8, -5,
+              lx + 5, -5, lx + 3, -5, lx + 1.8, -5,
+              lx + 2, top + h * 0.8, lx + 0.8, top + h * 0.6, lx + 1.3, top + h * 0.5,
+              lx, top + h * 0.3, lx - 0.3, top + h * 0.15, lx, top]);
+            heroStroke(ctx, 'rgba(191,219,254,0.35)', 1.6, lx + 4, top + 4, lx + 4.5, top + h * 0.25, lx + 4.5, top + h * 0.3, lx + 4, top + h * 0.4);
+            heroStroke(ctx, 'rgba(15,23,42,0.45)', 0.6, lx + 2, -8, lx + 4, -6.5, lx + 5, -8.5, lx + 6.8, -7.5);
+            drawSneaker(ctx, lx + 0.2, -5.4);
+          });
+        }
+
+        torsoTwist(lean);
+        ctx.fillStyle = '#f8d5b8'; ctx.fillRect(-3.5, -68 + d, 7, 7);                   // шея
+        const s = p => p.map((v, i) => i % 2 ? v + d : v);
+        const grad = ctx.createLinearGradient(-12, 0, 12, 0);
+        grad.addColorStop(0, '#15171c'); grad.addColorStop(0.55, '#2b2f38'); grad.addColorStop(1, '#3a404c');
+        heroShape(ctx, '#2f343e', s([-10, -61, -15, -68, -6, -68, -3, -65, -1, -61, -6, -57, -10, -61])); // капюшон
+        heroShape(ctx, grad, s([-5, -65, -9, -64, -12, -62, -12, -56, -11, -48, -9, -44, -11, -30, -4, -28, 4, -28, 11, -30,
+          9, -44, 11, -48, 12, -56, 12, -62, 9, -64, 5, -65, 3, -61, -2, -61, -5, -65]));
+        heroStroke(ctx, '#cbd5e1', 1.2, -4, -64.5 + d, -1, -60 + d, 2, -60 + d, 5, -64.5 + d); // подкладка капюшона
+        ctx.fillStyle = '#14161b'; ctx.beginPath(); ctx.roundRect(-11, -32 + d, 22, 4.2, 2); ctx.fill(); // резинка
+        heroStroke(ctx, '#64748b', 0.9, 2.5, -60 + d, 3, -50 + d, 2.5, -42 + d, 2.8, -32 + d);    // молния
+        heroStroke(ctx, '#4b5563', 0.9, -8, -33 + d, -7, -40 + d, -5, -43 + d, -1, -43 + d);      // карман
+        heroStroke(ctx, '#4b5563', 0.9, 4.5, -43 + d, 8, -42 + d, 8, -39 + d, 9, -34 + d);
+        heroStroke(ctx, '#0b0d11', 1.2, -7, -48 + d, -3, -45 + d, 0, -48 + d, 1, -46 + d);        // складки
+        heroStroke(ctx, '#111318', 2.6, -9, -63 + d, -7, -56 + d, -8, -50 + d, -10, -44 + d);     // лямка
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(-9.6, -50 + d, 2.4, 1.6);
+
+        const arm = pts => {                                                                        // рукав стоя
+          heroStroke(ctx, '#0f1115', 6.4, ...s(pts)); heroStroke(ctx, HERO.hoodie, 5, ...s(pts));
+          heroStroke(ctx, '#4b5563', 0.8, ...s(pts.map((v, i) => i % 2 ? v : v + 1.2)));
+        };
+        const hand = (hx, hy) => { ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(hx, hy + d, 2.6, 0, Math.PI * 2); ctx.fill(); };
+        if (!isWalking) {
+          arm([-9.5, -59, -15, -52, -13, -45, -13.5, -37]);
+          ctx.fillStyle = '#14161b'; ctx.fillRect(-16.5, -38 + d, 6, 2.8); hand(-13.5, -33);
+          if (!holding) { arm([9, -59, 16, -50, 14, -42, 7, -39]); ctx.fillStyle = '#14161b'; ctx.fillRect(5.5, -41.5 + d, 2.8, 5); }
+        }
+
+        ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + d, 11, 0, Math.PI * 2); ctx.fill(); // лицо как раньше
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + d, 2.5, 2.5);
+        drawHeroHairFront(ctx, d);
+        if (holding) drawGaitArm(0, -57 + d, { ...sleeve, hold: true });
+        else if (isWalking) drawGaitArm(frame, -57 + d, sleeve);
         ctx.restore();
       }
 
@@ -768,50 +890,10 @@
           return;
         }
 
-        // Режим ГРАЖДАНСКОГО (кремовая куртка, чёрная шапка с ушками, чёрный рюкзак)
+        // Режим ГРАЖДАНСКОГО (чёрное худи, джинсы, кеды, чёрный рюкзак)
         if (isPlayer && playerOutfit === 'civilian') {
-          // Чёрный рюкзак за плечами
-          const lean = throwPose().lean;
-          ctx.save(); torsoTwist(lean);
-          ctx.fillStyle = '#111827';
-          ctx.strokeStyle = '#374151'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(-22, -60 + c - bob, 11, 28, 4); ctx.fill(); ctx.stroke();
-          ctx.restore();
-          // Ноги / ботинки
-          const step = walkPhase !== 0 && !isCrouched;
-          if (step) {
-            drawGaitArm(walkPhase + Math.PI, -57 + c - bob, { color: '#f5ead6', far: true });
-            [walkPhase + Math.PI, walkPhase].forEach((p, i) => drawGaitLeg(p, bob, { color: '#334155', boot: '#64748b', far: !i }));
-          } else {
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(-10, -30 + c, 8, 26 - c);
-            ctx.fillRect(2, -30 + c, 8, 26 - c);
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(-11, -5, 11, 5);
-            ctx.fillRect(1, -5, 11, 5);
-          }
-          // Кремовая куртка
-          torsoTwist(lean);
-          ctx.fillStyle = '#f5ead6';
-          ctx.fillRect(-14, -64 + c - bob, 28, 36);
-          ctx.strokeStyle = '#a89271'; ctx.lineWidth = 1; ctx.strokeRect(-14, -64 + c - bob, 28, 36);
-          // Меховая опушка капюшона
-          ctx.fillStyle = '#d6c3a5';
-          ctx.fillRect(-15, -67 + c - bob, 30, 6);
-          if (step) drawGaitArm(walkPhase, -57 + c - bob, { color: '#f5ead6', hold: drinksCount > 0 });
-          // Рыжие волосы
-          ctx.fillStyle = '#c2410c';
-          ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-14, -74 + c - bob, 10, 22);
-          // Лицо
-          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + c - bob, 11, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + c - bob, 2.5, 2.5);
-          // Чёрная вязаная шапка с ушками/помпонами
-          ctx.fillStyle = '#1e293b';
-          ctx.beginPath(); ctx.arc(0, -82 + c - bob, 12, Math.PI, 0); ctx.fill();
-          ctx.fillRect(-12, -83 + c - bob, 24, 5);
-          ctx.beginPath(); ctx.arc(-9, -91 + c - bob, 4.2, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(9, -91 + c - bob, 4.2, 0, Math.PI * 2); ctx.fill();
+          drawPlayer(ctx, 0, 0, 1, walkPhase !== 0 && !isCrouched, walkPhase,
+            { c, lean: throwPose().lean, drink: drinksCount > 0 ? drinkingOffset : null });
           if (drinksCount > 0) {
             ctx.fillStyle = '#f8fafc'; ctx.fillRect(12 - drinkingOffset * 6, -54 + c - bob - drinkingOffset * 20, 9, 12);
             ctx.fillStyle = '#78350f'; ctx.fillRect(12 - drinkingOffset * 6, -50 + c - bob - drinkingOffset * 20, 9, 4);

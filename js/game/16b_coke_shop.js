@@ -221,8 +221,8 @@
         const lean = rest ? 0.6 + heave * 0.09 : 0.22;
         const armed = !!weapon && !heldExt && !coke.fall;
         const outfit = gameState.playerOutfit, towel = outfit === 'towel', civil = outfit === 'civilian';
-        const jacket = towel ? '#f472b6' : civil ? '#f5ead6' : '#4b5563', skin = '#f8d5b8';
-        const pants = towel ? '#f1c2a0' : civil ? '#334155' : '#3f444c';
+        const jacket = towel ? '#f472b6' : civil ? HERO.hoodie : '#4b5563', skin = '#f8d5b8';
+        const pants = towel ? '#f1c2a0' : civil ? HERO.jeans : '#3f444c';
         const uniform = !towel && !civil;
         const limb = (color, w, ...p) => {
           ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
@@ -237,7 +237,8 @@
             const at = k => [kx + (fx - kx) * k, ky + (fy - ky) * k];
             ctx.lineCap = 'butt'; limb(WW.refl, 8.4, ...at(0.6), ...at(0.7), ...at(0.8)); ctx.lineCap = 'round';
           }
-          cokeRect(fx - 4, fy - 3, 11, 5, towel ? '#e2b08d' : civil ? '#64748b' : '#111827');
+          if (civil) drawSneaker(ctx, fx - 4, fy - 3);
+          else cokeRect(fx - 4, fy - 3, 11, 5, towel ? '#e2b08d' : '#111827');
         };
         const arm = s => {
           if (rest) { // ладонь упирается в колено
@@ -260,22 +261,20 @@
         ctx.restore();
         leg(ph);
         ctx.translate(0, -32); ctx.rotate(lean); ctx.translate(0, 32); // наклон вперёд
-        if (civil) cokeRect(-21, -60, 11, 28, '#111827');
+        if (civil) drawHeroBackpack(ctx, 0);
         if (uniform) { ctx.save(); ctx.scale(12 / 14, 1); drawWorkJacket(0, true); ctx.restore(); }
         else cokeRect(-12, -64, 24, 36, jacket);
         // волосы развеваются назад
         const w1 = Math.sin(ph * 2) * 4, w2 = Math.sin(ph * 2 + 1.7) * 5;
-        ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.moveTo(-2, -86);
+        ctx.fillStyle = civil ? HERO.hair : '#c2410c'; ctx.beginPath(); ctx.moveTo(-2, -86);
         ctx.quadraticCurveTo(-22, -88 + w1, -36, -74 + w2);
         ctx.quadraticCurveTo(-24, -76 + w1, -22, -70);
         ctx.quadraticCurveTo(-28, -64 + w1, -34, -60 + w1);
         ctx.quadraticCurveTo(-16, -60 + w2, -5, -68); ctx.fill();
         ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
         cokeRect(3, -78, 2.5, 2.5, '#1e293b');
-        if (civil) { // шапка с помпонами — без изменений
-          ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, -82, 12.5, Math.PI, 0); ctx.fill();
-          cokeRect(-13, -83, 26, 4, ctx.fillStyle);
-          [-9, 9].forEach(px => { ctx.beginPath(); ctx.arc(px, -91, 4.2, 0, Math.PI * 2); ctx.fill(); });
+        if (civil) {
+          drawHeroHairFront(ctx, 0);
         } else if (uniform) drawHardHat('white', 0, true, true);
         drawWet(playerWet, 0, 0);
         if (rest) { // открытый рот и пар на выдохе

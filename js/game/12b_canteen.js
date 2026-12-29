@@ -527,7 +527,7 @@
         ctx.fillStyle = d.color; ctx.fillRect(x - 2.5, y - 1 - 7 * d.left, 5, 7 * d.left);
       }
 
-      const lunchArmColor = () => gameState.playerOutfit === 'civilian' ? '#e7d8bb' : '#4b5563';
+      const lunchArmColor = () => gameState.playerOutfit === 'civilian' ? '#23262d' : '#4b5563';
 
       function lunchArm(x1, y1, x2, y2) {
         ctx.strokeStyle = lunchArmColor(); ctx.lineWidth = 6; ctx.lineCap = 'round';
@@ -539,7 +539,7 @@
       // Сидящая Иванна (ноги и туловище; стол рисуется поверх)
       function canteenPlayerSitter(x, y, facing) {
         canteenChair(x, y, facing);
-        ctx.fillStyle = gameState.playerOutfit === 'civilian' ? '#334155' : '#3f444c';
+        ctx.fillStyle = gameState.playerOutfit === 'civilian' ? '#41699b' : '#3f444c';
         ctx.fillRect(facing < 0 ? x - 24 : x, y - 33, 24, 9);
         ctx.fillRect(x + facing * 24 - 4, y - 30, 8, 27);
         ctx.fillStyle = '#111827'; ctx.fillRect(x + facing * 24 - (facing < 0 ? 8 : 5), y - 5, 13, 5);

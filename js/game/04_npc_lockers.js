@@ -295,78 +295,15 @@
         c.fillStyle = '#94a3b8';
         c.fillRect(ix, shelfY + 10, iw, 5);
 
-        // Чёрная вязаная шапка с ушками (лежит на полке, если НЕ в гражданском)
+        // Сложенные джинсы на полке (если НЕ в гражданском)
         if (outfit !== 'civilian') {
-          c.save();
-          c.translate(ix + 58, shelfY);
-          // Помпоны/ушки
-          c.fillStyle = '#1f2937';
-          c.beginPath(); c.arc(-22, -40, 9, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(22, -40, 9, 0, Math.PI * 2); c.fill();
-          // Основная часть шапки
-          c.fillStyle = '#1e293b';
-          c.beginPath();
-          c.arc(0, -14, 28, Math.PI, 0);
-          c.lineTo(28, -2); c.lineTo(-28, -2);
-          c.closePath(); c.fill();
-          // Отворот
-          c.fillStyle = '#334155';
-          c.beginPath(); c.roundRect(-30, -13, 60, 13, 4); c.fill();
-          c.strokeStyle = '#0f172a'; c.lineWidth = 1.5; c.stroke();
-          // Вязаная фактура
-          c.strokeStyle = 'rgba(255,255,255,0.12)';
-          for (let vx = -22; vx <= 22; vx += 7) {
-            c.beginPath(); c.moveTo(vx, -12); c.lineTo(vx, -1); c.stroke();
-          }
-          c.restore();
-        }
-
-        // Шампунь, два мыла и радужная мочалка (убираются, когда Иванна раздевается купаться)
-        if (outfit !== 'towel') {
-          // Флакон шампуня
-          c.save();
-          c.translate(ix + 148, shelfY);
-          c.fillStyle = '#cbd5e1';
-          c.beginPath(); c.roundRect(-12, -52, 24, 52, 7); c.fill();
-          c.strokeStyle = '#64748b'; c.lineWidth = 1.2; c.stroke();
-          c.fillStyle = '#f8fafc';
-          c.fillRect(-9, -36, 18, 22);
-          c.fillStyle = '#38bdf8';
-          c.fillRect(-6, -58, 12, 7);
-          c.restore();
-
-          // Два куска мыла
-          c.fillStyle = '#fef3c7';
-          c.strokeStyle = '#b45309';
-          c.lineWidth = 1;
-          c.beginPath(); c.roundRect(ix + 162, shelfY - 12, 28, 12, 3); c.fill(); c.stroke();
-          c.fillStyle = '#fde68a';
-          c.beginPath(); c.roundRect(ix + 164, shelfY - 23, 26, 11, 3); c.fill(); c.stroke();
-
-          // Радужная мочалка
-          c.save();
-          c.translate(ix + 220, shelfY - 24);
-          // Шнурок
-          c.strokeStyle = '#d6d3d1'; c.lineWidth = 2;
-          c.beginPath(); c.moveTo(0, 14); c.quadraticCurveTo(6, 40, -2, 42); c.quadraticCurveTo(-8, 40, 0, 14); c.stroke();
-          const puffColors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
-          puffColors.forEach((col, i) => {
-            const ang = (i / puffColors.length) * Math.PI * 2;
-            c.fillStyle = col;
-            c.beginPath();
-            c.arc(Math.cos(ang) * 10, Math.sin(ang) * 9, 11, 0, Math.PI * 2);
-            c.fill();
+          [[0, HERO.jeansDark], [-8, HERO.jeans], [-16, '#4d77ab']].forEach(([dy, color]) => {
+            c.fillStyle = color; c.beginPath(); c.roundRect(ix + 30, shelfY - 9 + dy, 56, 9, 4); c.fill();
+            c.strokeStyle = 'rgba(191,219,254,0.5)'; c.lineWidth = 0.8;
+            c.beginPath(); c.moveTo(ix + 34, shelfY - 4.5 + dy); c.lineTo(ix + 80, shelfY - 4.5 + dy); c.stroke();
           });
-          c.fillStyle = '#fde68a';
-          c.beginPath(); c.arc(0, 0, 8, 0, Math.PI * 2); c.fill();
-          c.restore();
-        } else {
-          // Подпись что вещи взяты в душ
-          c.fillStyle = 'rgba(100,116,139,0.75)';
-          c.font = 'italic 10px Inter, sans-serif';
-          c.textAlign = 'center';
-          c.fillText('Шампунь и мочалка в душе', ix + 188, shelfY - 14);
         }
+
 
         // --- ШТАНГА ДЛЯ ВЕШАЛОК ---
         const rodY = shelfY + 34;
@@ -388,36 +325,24 @@
           c.stroke();
         }
 
-        // 1) КРЕМОВАЯ КУРТКА с меховым капюшоном (висит, если НЕ в гражданском)
+        // 1) ЧЁРНОЕ ХУДИ на молнии (висит, если НЕ в гражданском)
         if (outfit !== 'civilian') {
           const jx = ix + 105, jy = rodY + 26;
           drawHanger(jx, rodY + 2);
-          // Капюшон с мехом
-          c.fillStyle = '#d6c3a5';
-          c.beginPath(); c.ellipse(jx, jy + 6, 26, 12, 0, Math.PI, 0); c.fill();
-          c.strokeStyle = '#a89271'; c.lineWidth = 2; c.stroke();
-          // Рукава кремовые
-          c.fillStyle = '#efe1c6';
-          c.strokeStyle = '#8b7355';
-          c.lineWidth = 1.5;
-          c.beginPath(); c.roundRect(jx - 44, jy + 10, 18, 86, 6); c.fill(); c.stroke();
-          c.beginPath(); c.roundRect(jx + 26, jy + 10, 18, 86, 6); c.fill(); c.stroke();
-          // Корпус куртки (кремовый цвет)
-          c.fillStyle = '#f5ead6';
-          c.beginPath();
-          c.moveTo(jx - 28, jy + 6);
-          c.lineTo(jx + 28, jy + 6);
-          c.lineTo(jx + 34, jy + 114);
-          c.lineTo(jx - 34, jy + 114);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          // Молния и карманы
-          c.strokeStyle = '#a89271';
-          c.beginPath(); c.moveTo(jx, jy + 6); c.lineTo(jx, jy + 114); c.stroke();
-          c.fillStyle = '#e5d4b7';
-          c.fillRect(jx - 25, jy + 68, 18, 22); c.strokeRect(jx - 25, jy + 68, 18, 22);
-          c.fillRect(jx + 7, jy + 68, 18, 22); c.strokeRect(jx + 7, jy + 68, 18, 22);
+          [-1, 1].forEach(d => { // рукава с манжетами
+            heroStroke(c, '#0f1115', 17, jx + d * 24, jy + 18, jx + d * 40, jy + 36, jx + d * 36, jy + 70, jx + d * 39, jy + 92);
+            heroStroke(c, HERO.hoodie, 14, jx + d * 24, jy + 18, jx + d * 40, jy + 36, jx + d * 36, jy + 70, jx + d * 39, jy + 92);
+            c.fillStyle = '#14161b'; c.fillRect(jx + d * 39 - 8, jy + 90, 16, 8);
+          });
+          heroShape(c, '#2f343e', [jx - 22, jy + 12, jx - 30, jy - 12, jx + 30, jy - 12, jx + 22, jy + 12, jx + 8, jy + 24, jx - 8, jy + 24, jx - 22, jy + 12]);
+          heroShape(c, HERO.hoodie, [jx - 26, jy + 8, jx - 8, jy + 4, jx + 8, jy + 4, jx + 26, jy + 8,
+            jx + 32, jy + 40, jx + 24, jy + 70, jx + 30, jy + 108,
+            jx + 10, jy + 114, jx - 10, jy + 114, jx - 30, jy + 108,
+            jx - 24, jy + 70, jx - 32, jy + 40, jx - 26, jy + 8]);
+          c.fillStyle = '#14161b'; c.fillRect(jx - 29, jy + 101, 58, 10);                           // резинка
+          heroStroke(c, '#cbd5e1', 2, jx - 12, jy + 8, jx - 4, jy + 22, jx + 4, jy + 22, jx + 12, jy + 8);
+          heroStroke(c, '#94a3b8', 1.5, jx, jy + 19, jx + 1, jy + 45, jx - 1, jy + 70, jx, jy + 101); // молния
+          [-1, 1].forEach(d => heroStroke(c, '#5b6472', 1.5, jx + d * 24, jy + 98, jx + d * 22, jy + 80, jx + d * 16, jy + 72, jx + d * 5, jy + 72));
         }
 
         // 2) РАБОЧАЯ РОБА (видна после выдачи кладовщиком; стилизована под фото: тёмно-серая, красный воротник/вставки, белые полосы, флаг UA)
@@ -461,39 +386,15 @@
         // --- ПОЛ ШКАФЧИКА (НИЗ) ---
         const floorY = iy + ih - 8;
 
-        // 1) Зимние ботинки с мехом (стоят слева)
-        const drawBoot = (bx2) => {
-          c.fillStyle = '#94a3b8';
-          c.strokeStyle = '#334155';
-          c.lineWidth = 1.5;
-          c.beginPath(); c.roundRect(bx2, floorY - 52, 26, 44, 4); c.fill(); c.stroke();
-          c.beginPath(); c.roundRect(bx2 - 2, floorY - 18, 36, 18, 6); c.fill(); c.stroke();
-          // Меховая опушка
-          c.fillStyle = '#e7e5e4';
-          c.fillRect(bx2 - 2, floorY - 56, 30, 8);
-          // Подошва
-          c.fillStyle = '#475569';
-          c.fillRect(bx2 - 3, floorY - 6, 38, 6);
-        };
-        drawBoot(ix + 14);
-        drawBoot(ix + 54);
+        // 1) Чёрные кеды (стоят слева, если НЕ в гражданском)
+        if (outfit !== 'civilian') [ix + 14, ix + 56].forEach(sx => {
+          c.save(); c.translate(sx, floorY - 24); c.scale(3.4, 3.4); drawSneaker(c, 0, 0); c.restore();
+        });
 
         // 2) Чёрный рюкзак (на полу, когда Иванна НЕ в гражданском)
         if (outfit !== 'civilian') {
-          c.save();
-          c.translate(ix + 132, floorY - 6);
-          c.fillStyle = '#111827';
-          c.strokeStyle = '#374151';
-          c.lineWidth = 1.5;
-          // Ручка сверху
-          c.beginPath(); c.arc(0, -56, 8, Math.PI, 0); c.stroke();
-          // Тело рюкзака
-          c.beginPath(); c.roundRect(-24, -52, 48, 56, 10); c.fill(); c.stroke();
-          // Передний карман на молнии
-          c.fillStyle = '#1f2937';
-          c.beginPath(); c.roundRect(-17, -28, 34, 24, 6); c.fill(); c.stroke();
-          c.strokeStyle = '#9ca3af'; c.lineWidth = 1.5;
-          c.beginPath(); c.moveTo(-14, -22); c.lineTo(14, -22); c.stroke();
+          c.save(); c.translate(ix + 132, floorY - 4); c.scale(1.8, 1.8); c.translate(15.5, 30);
+          drawHeroBackpack(c, 0);
           c.restore();
         }
 
@@ -618,7 +519,7 @@
         // Обновление подписи статуса
         const labels = {
           work: 'Сейчас на Иванне: рабочая роба (с флагом и СОП) и белая каска с эмблемой',
-          civilian: 'Сейчас на Иванне: кремовая куртка, чёрная шапка с ушками и чёрный рюкзак',
+          civilian: 'Сейчас на Иванне: чёрное худи, джинсы, кеды и чёрный рюкзак',
           towel: 'Сейчас на Иванне: длинное розовое полотенце (шампунь и мочалка с собой — можно в душ!)'
         };
         if (ui.lockerStatusHint) ui.lockerStatusHint.textContent = labels[outfit] || '';
