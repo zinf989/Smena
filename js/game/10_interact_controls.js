@@ -159,6 +159,7 @@
         if (canSprayNow()) { sprayHeldDown = true; startSpray(); return; }
         const near = getNearbyInteractable();
         if (canAttack()) { attack(); return; }
+        if (near && towelTalk(near)) return; // в полотенце — замечание вместо разговора
         if (near && near.id === 'storekeeper') {
           if (otStep === 5 && introStep === 0) talkStorekeeperUniform();
           else if (jobStep === 4) talkStorekeeperMaterials();
@@ -264,12 +265,6 @@
             startDialogue([{ speaker: 'Евгений Викторович', mood: 'angry', ivanna: 'scared', text: 'Иванна, ты чего в гражданском? По технике безопасности так на работу нельзя! Иди в СБО и переодевайся в робу и каску, потом подходи.' }]);
             return;
           }
-          if (gameState.playerOutfit === 'towel') {
-            if (!shiftFlags.robe) { shiftFlags.robe = true; changeDisp('boss', -3); }
-            startDialogue([{ speaker: 'Евгений Викторович', mood: 'angry', ivanna: 'scared', text: 'Ого! Иванна, ты чего в одном полотенце по цеху ходишь?! Быстро иди обратно в СБО, вытирайся и одевайся в робу!' }]);
-            return;
-          }
-
           if (gameState.heldDrinks.some((d, i, a) => i === a.length - 1 && d.spice)) { giveSpiced('boss'); return; }
 
           if (talkBossStory()) return;
@@ -424,6 +419,7 @@
             ]);
             return;
           }
+          if (gameState.playerOutfit === 'towel') { zhenyaTowel(); return; }
           startDialogue(zhenyaLines());
         } else if (near.id === 'door_204' && paperStep === 1) {
           if (inDrawer('docs')) drawerNote('Документы'); else talkAccountantPaper();

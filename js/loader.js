@@ -29,7 +29,8 @@
     '16_tea_desk_loop',
     '16b_coke_shop',
     '16c_coke_zombies',
-    '17_main_menu'
+    '17_main_menu',
+    '18_achievements'
   ];
   Promise.all(PARTS.map(name => fetch('js/game/' + name + '.js', { cache: 'no-cache' }).then(r => {
     if (!r.ok) throw new Error('Не найден файл js/game/' + name + '.js');
