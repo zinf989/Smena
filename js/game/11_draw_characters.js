@@ -637,6 +637,55 @@
         ctx.restore();
       }
 
+      // --- ГРАЖДАНСКАЯ ОДЕЖДА. kind: 'hoodie' | 'jacket' | 'sweater' | 'coat' ---
+      function drawCasualTop(kind, dy, side, color, accent) {
+        const r = (x, y, w, h, c) => wwRect(x, y + dy, w, h, c);
+        const dark = 'rgba(2,6,23,0.3)', light = 'rgba(255,255,255,0.13)';
+        const shape = (c, pts) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy)); ctx.fill(); };
+        const hem = kind === 'coat' ? -21 : -28;
+        ctx.fillStyle = color; ctx.beginPath();
+        ctx.roundRect(-14, -64 + dy, 28, 64 + hem, [6, 6, 2, 2]); ctx.fill();
+        r(-14, -60, 4, hem + 58, dark); r(8, -61, 3, hem + 57, light);          // объём
+        if (kind === 'hoodie') {
+          shape(dark, [[-10, -64], [10, -64], [6, -57], [0, -54], [-6, -57]]);  // капюшон
+          r(-4, -56, 1, 9, accent); r(3, -56, 1, 9, accent);                    // шнурки
+          shape(light, [[-8, -40], [8, -40], [10, -32], [-10, -32]]);           // карман-кенгуру
+          r(-8, -40, 16, 1, dark); r(-14, -31, 28, 3, dark);
+        } else if (kind === 'sweater') {
+          shape(accent, [[-6, -64], [6, -64], [0, -57]]);                       // ворот рубашки
+          [-52, -47].forEach(y => { r(-14, y, 28, 2.4, accent); r(-14, y + 2.4, 28, 0.8, dark); });
+          r(-14, -31.5, 28, 3.5, dark);
+          for (let x = -12; x < 13; x += 3) r(x, -31.5, 0.8, 3.5, light);       // резинка
+        } else {                                                               // куртка и пальто
+          shape('#f1f5f9', [[-5, -64], [5, -64], [0, -50]]);                    // рубашка в вырезе
+          shape(accent, [[-8, -64], [-4, -64], [0, -50], [-6, -55]]);           // лацканы
+          shape(accent, [[8, -64], [4, -64], [0, -50], [6, -55]]);
+          r(-0.6, -50, 1.2, hem + 50, dark);
+          [-46, -40, -34].forEach(y => r(1.4, y, 1.6, 1.6, '#e2e8f0'));
+          [-10, 5].forEach(x => r(x, -37, 5, 1.3, dark));                       // карманы
+          if (kind === 'coat') { r(-14, -42, 28, 3, dark); r(-2, -42.5, 4, 4, accent); } // пояс
+        }
+        if (!side) [-1, 1].forEach(s => {                                       // рукава и кисти
+          const x = s < 0 ? -14 : 9.5;
+          r(x, -59, 4.5, 24, color); r(x, -59, 4.5, 24, light); r(s < 0 ? -9.8 : 9, -57, 0.8, 22, dark);
+          r(x, -37, 4.5, 2.5, kind === 'sweater' ? accent : dark);
+          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(x + 2.25, -32.5 + dy, 2.4, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Джинсы / брюки и кроссовки (когда стоит)
+      function drawCasualLegs(c, pants) {
+        ctx.fillStyle = 'rgba(2,6,23,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        [-10, 2].forEach(x => {
+          wwRect(x, -30 + c, 8, 26 - c, pants);
+          wwRect(x, -30 + c, 2, 26 - c, 'rgba(2,6,23,0.25)');
+          wwRect(x + 4, -26 + c, 0.8, 20 - c, 'rgba(255,255,255,0.2)');   // стрелка / шов
+          wwRect(x, -7, 8, 2, 'rgba(255,255,255,0.18)');                  // подворот
+          ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.roundRect(x - 1, -5.5, 11, 5.5, [2, 3, 1, 1]); ctx.fill();
+          wwRect(x - 1, -1.6, 11, 1.6, '#64748b'); wwRect(x + 3, -4.5, 4, 0.9, '#64748b');
+        });
+      }
+
       // Куртка. side = true — вид в профиль (при ходьбе): видна красная спина
       function drawWorkJacket(dy, side) {
         const r = (x, y, w, h, color) => wwRect(x, y + dy, w, h, color);
@@ -778,12 +827,14 @@
         const uniform = robe || (!isOffice && !!hat);
         const side = walkPhase !== 0 && !isCrouched;
         const sleeve = uniform ? WW.light : jacketColor;
+        const casual = !uniform && opts.casual;
         const holding = !!(tool || folderColor || drinksCount > 0);
         if (side) {
           ctx.fillStyle = 'rgba(2,6,23,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 2.2, 0, 0, Math.PI * 2); ctx.fill();
           drawGaitArm(walkPhase + Math.PI, -57 - bob, { color: sleeve, uniform, far: true });
-          [walkPhase + Math.PI, walkPhase].forEach((p, i) => drawGaitLeg(p, bob, { color: uniform ? WW.base : pantsColor, boot: WW.black, uniform, far: !i }));
+          [walkPhase + Math.PI, walkPhase].forEach((p, i) => drawGaitLeg(p, bob, { color: uniform ? WW.base : pantsColor, boot: casual ? '#e5e7eb' : WW.black, uniform, far: !i }));
         } else if (uniform) drawWorkLegs(0, c);
+        else if (casual) drawCasualLegs(c, pantsColor);
         else {
           ctx.fillStyle = pantsColor;
           ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
@@ -795,6 +846,7 @@
         if (isPlayer) torsoTwist(throwPose().lean); // замах и бросок: корпус выше пояса поворачивается
         ctx.save(); if (side) ctx.scale(0.75, 1); // в профиль корпус уже
         if (uniform) drawWorkJacket(c - bob, side);
+        else if (casual) drawCasualTop(casual, c - bob, side, jacketColor, accentColor);
         else {
           ctx.fillStyle = jacketColor;
           ctx.fillRect(-14, -64 + c - bob, 28, 36);
@@ -864,7 +916,8 @@
         } else if (npc.outfit === 'home') {
           drawCharacter(npc.x, groundY, {
             facing: npc.facing, walkPhase: npc.walkPhase,
-            jacketColor: npc.homeJacket, accentColor: npc.homeAccent, pantsColor: npc.homePants, isOffice: true
+            jacketColor: npc.homeJacket, accentColor: npc.homeAccent, pantsColor: npc.homePants, isOffice: true,
+            casual: (npc.isWomen ? ['coat', 'sweater', 'hoodie'] : ['jacket', 'hoodie', 'sweater'])[npc.lockerIdx % 3]
           });
         } else {
           drawCharacter(npc.x, groundY, {

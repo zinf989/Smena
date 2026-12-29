@@ -204,9 +204,9 @@
         const count = raining() ? 0 : 3 + Math.floor(Math.random() * 3); // в дождь очереди нет
         const presets = [
           { jacketColor: '#1e3a8a', accentColor: '#f59e0b', helmetColor: '#facc15', pantsColor: '#1f2937', isOffice: false },
-          { jacketColor: '#374151', accentColor: '#10b981', helmetColor: null, pantsColor: '#111827', isOffice: true },
+          { jacketColor: '#374151', accentColor: '#10b981', helmetColor: null, pantsColor: '#111827', isOffice: true, casual: 'jacket' },
           { jacketColor: '#7c2d12', accentColor: '#fbbf24', helmetColor: '#f8fafc', pantsColor: '#1e293b', isOffice: false },
-          { jacketColor: '#0f766e', accentColor: '#e2e8f0', helmetColor: null, pantsColor: '#1f2937', isOffice: true },
+          { jacketColor: '#0f766e', accentColor: '#e2e8f0', helmetColor: null, pantsColor: '#1f2937', isOffice: true, casual: 'hoodie' },
           { jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#fb923c', pantsColor: '#111827', isOffice: false }
         ];
         for (let i = 0; i < count; i++) {
