@@ -223,6 +223,7 @@
         const outfit = gameState.playerOutfit, towel = outfit === 'towel', civil = outfit === 'civilian';
         const jacket = towel ? '#f472b6' : civil ? '#f5ead6' : '#4b5563', skin = '#f8d5b8';
         const pants = towel ? '#f1c2a0' : civil ? '#334155' : '#3f444c';
+        const uniform = !towel && !civil;
         const limb = (color, w, ...p) => {
           ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
           ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke();
@@ -231,6 +232,11 @@
           const a = Math.sin(s) * 0.8 * amp + (rest ? 0.2 : 0), b = a - (0.25 + Math.max(0, Math.cos(s)) * 1.3) * amp - (rest ? 0.35 : 0);
           const kx = Math.sin(a) * 16, ky = -32 + Math.cos(a) * 16, fx = kx + Math.sin(b) * 15, fy = ky + Math.cos(b) * 15;
           limb(pants, 8, 0, -32, kx, ky, fx, fy);
+          if (uniform) { // наколенник и светоотражатель
+            limb(WW.black, 8.4, kx * 0.8, -32 + (ky + 32) * 0.8, kx, ky, kx + (fx - kx) * 0.25, ky + (fy - ky) * 0.25);
+            const at = k => [kx + (fx - kx) * k, ky + (fy - ky) * k];
+            ctx.lineCap = 'butt'; limb(WW.refl, 8.4, ...at(0.6), ...at(0.7), ...at(0.8)); ctx.lineCap = 'round';
+          }
           cokeRect(fx - 4, fy - 3, 11, 5, towel ? '#e2b08d' : civil ? '#64748b' : '#111827');
         };
         const arm = s => {
@@ -240,6 +246,10 @@
           const a = -Math.sin(s) * 1.1, ex = Math.sin(a) * 13, ey = -56 + Math.cos(a) * 13;
           const hx = ex + Math.sin(a + 1.5) * 12, hy = ey + Math.cos(a + 1.5) * 12;
           limb(towel ? skin : jacket, 6.5, 0, -56, ex, ey, hx, hy);
+          if (uniform) { // красная вставка и светоотражатель на рукаве
+            limb(WW.red, 2.5, 0, -56, ex * 0.4, -56 + (ey + 56) * 0.4, ex * 0.7, -56 + (ey + 56) * 0.7);
+            ctx.lineCap = 'butt'; limb(WW.refl, 6.8, ex * 0.75, -56 + (ey + 56) * 0.75, ex, ey, ex + (hx - ex) * 0.2, ey + (hy - ey) * 0.2); ctx.lineCap = 'round';
+          }
           cokeRect(hx - 3, hy - 3, 6, 6, skin);
         };
         ctx.save(); ctx.translate(x, y - Math.abs(Math.cos(ph)) * 3 * amp); ctx.scale(facing, 1);
@@ -251,11 +261,8 @@
         leg(ph);
         ctx.translate(0, -32); ctx.rotate(lean); ctx.translate(0, 32); // наклон вперёд
         if (civil) cokeRect(-21, -60, 11, 28, '#111827');
-        cokeRect(-12, -64, 24, 36, jacket);
-        if (!civil && !towel) {
-          cokeRect(-12, -64, 5, 18, '#dc2626'); cokeRect(7, -64, 5, 18, '#dc2626');
-          cokeRect(-12, -46, 24, 3.5, '#f8fafc'); cokeRect(-2, -58, 8, 3, '#0057b7'); cokeRect(-2, -55, 8, 3, '#ffd700');
-        }
+        if (uniform) { ctx.save(); ctx.scale(12 / 14, 1); drawWorkJacket(0, true); ctx.restore(); }
+        else cokeRect(-12, -64, 24, 36, jacket);
         // волосы развеваются назад
         const w1 = Math.sin(ph * 2) * 4, w2 = Math.sin(ph * 2 + 1.7) * 5;
         ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.moveTo(-2, -86);
@@ -265,12 +272,11 @@
         ctx.quadraticCurveTo(-16, -60 + w2, -5, -68); ctx.fill();
         ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
         cokeRect(3, -78, 2.5, 2.5, '#1e293b');
-        if (!towel) {
-          ctx.fillStyle = civil ? '#1e293b' : '#f8fafc'; ctx.beginPath(); ctx.arc(0, -82, 12.5, Math.PI, 0); ctx.fill();
-          cokeRect(-13, -83, civil ? 26 : 28, 4, ctx.fillStyle);
-          if (civil) [-9, 9].forEach(px => { ctx.beginPath(); ctx.arc(px, -91, 4.2, 0, Math.PI * 2); ctx.fill(); });
-          else drawMetinvestEmblem(ctx, 5, -89, 4.2);
-        }
+        if (civil) { // шапка с помпонами — без изменений
+          ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, -82, 12.5, Math.PI, 0); ctx.fill();
+          cokeRect(-13, -83, 26, 4, ctx.fillStyle);
+          [-9, 9].forEach(px => { ctx.beginPath(); ctx.arc(px, -91, 4.2, 0, Math.PI * 2); ctx.fill(); });
+        } else if (uniform) drawHardHat('white', 0, true, true);
         drawWet(playerWet, 0, 0);
         if (rest) { // открытый рот и пар на выдохе
           cokeRect(5, -72, 4, 3 + Math.max(0, -heave) * 2, '#7f1d1d');

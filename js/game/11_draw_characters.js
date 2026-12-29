@@ -475,6 +475,82 @@
         ctx.restore();
       }
 
+      // --- СПЕЦОДЕЖДА И КАСКИ (общие для всех работников) ---
+      const WW = { base: '#3f444c', dark: '#2a2e35', light: '#525963', red: '#dc2626', refl: '#e5e7eb', black: '#111827' };
+      const wwRect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+      // какая каска: 'red' | 'white' | null (жёлтые, оранжевые и т.д. рисуются по-старому)
+      const hardHatKind = color => color === '#dc2626' ? 'red' : color === '#f8fafc' || color === '#e2e8f0' ? 'white' : null;
+
+      // Брюки, наколенники, светоотражатели, ботинки
+      function drawWorkLegs(swing, c) {
+        ctx.fillStyle = 'rgba(2,6,23,0.25)';
+        ctx.beginPath(); ctx.ellipse(0, 0, 14 + Math.abs(swing) * 0.6, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        [-10 - swing * 0.4, 2 + swing * 0.4].forEach(x => {
+          wwRect(x, -30 + c, 8, 26 - c, WW.base);
+          wwRect(x, -30 + c, 2, 26 - c, WW.dark);
+          wwRect(x, -23 + c * 0.5, 8, Math.max(2.5, 8 - c * 0.3), WW.black);
+          wwRect(x, -11, 8, 3, WW.refl);
+          ctx.fillStyle = WW.black; ctx.beginPath(); ctx.roundRect(x - 1, -5.5, 11, 5.5, [2, 3, 1, 1]); ctx.fill();
+          wwRect(x - 1, -1.2, 11, 1.2, '#020617');
+        });
+      }
+
+      // Куртка. side = true — вид в профиль (при ходьбе): видна красная спина
+      function drawWorkJacket(dy, side) {
+        const r = (x, y, w, h, color) => wwRect(x, y + dy, w, h, color);
+        r(-14, -64, 28, 36, WW.base);
+        r(-14, -31, 28, 3, WW.dark);                                    // пояс
+        if (side) {
+          r(-14, -61, 8, 30, WW.red); r(-14, -58, 8, 4, WW.refl);       // спина и полоса на ней
+          r(10.5, -62, 1.2, 31, WW.dark);                               // планка с кнопками
+          [-57, -50, -43, -36].forEach(y => r(10.5, y, 1.2, 1.2, '#cbd5e1'));
+          r(5, -56.5, 8, 0.8, WW.refl);                                 // кант на груди
+          [[-53, 5], [-40, 7]].forEach(([y, h]) => { r(5, y, 4.5, h, WW.light); r(5, y, 4.5, 1.8, WW.dark); });
+          r(-6, -62, 10, 28, WW.dark); r(-5, -62, 8, 27, WW.light);     // рукав
+          r(-5, -60, 2.2, 23, WW.red);
+          r(-6, -49, 10, 3.5, WW.refl); r(-6, -36, 10, 2, WW.black);    // полоса и манжета
+          r(-1, -58, 4, 4.5, WW.red);                                   // нашивка
+        } else {
+          r(-8, -57, 16, 0.8, WW.refl);                                 // кант на груди
+          [[-55, 6], [-42, 9]].forEach(([y, h]) => [-8, 2.5].forEach(x => { // накладные карманы с клапанами
+            r(x, y, 5.5, h, WW.light); r(x, y, 5.5, 2, WW.dark);
+          }));
+          r(-1.5, -62, 3, 31, WW.dark);                                 // планка с кнопками
+          [-59, -52, -45, -38].forEach(y => r(-0.6, y, 1.2, 1.2, '#cbd5e1'));
+          [-1, 1].forEach(s => {                                        // рукава (s: -1 левый, 1 правый)
+            const x = s < 0 ? -14 : 9;
+            r(x, -62, 5, 28, WW.light); r(s < 0 ? -9.8 : 8, -61, 1.8, 26, WW.red);
+            r(x, -49, 5, 3.5, WW.refl); r(x, -36, 5, 2, WW.black);
+          });
+          r(10, -58, 3, 4.5, WW.red);                                   // нашивка
+          r(2.5, -61, 6, 1.8, '#0057b7'); r(2.5, -59.2, 6, 1.8, '#ffd700'); // флажок
+        }
+        r(-9, -67, 18, 5, WW.dark); r(-3, -66, 10, 3.5, WW.red);        // воротник-стойка
+      }
+
+      // Каска. kind: 'red' | 'white'; dy — смещение (присед/шаг); emblem — эмблема компании
+      function drawHardHat(kind, dy = 0, side = false, emblem = false) {
+        const red = kind === 'red';
+        const body = red ? '#dc2626' : '#f8fafc', shade = red ? '#991b1b' : '#cbd5e1';
+        const y = -82 + dy, front = side ? 29 : 28;
+        wwRect(-8, y + 2.6, 18, 1.2, 'rgba(120,53,15,0.2)');            // тень на лбу (выше глаз)
+        wwRect(-11, y + 2.4, 2.2, 3.6, WW.black);                       // ремень внутри
+        ctx.fillStyle = body; ctx.beginPath(); ctx.arc(0, y, 12.5, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(0, y, 12.5, Math.PI, Math.PI * 1.4); ctx.quadraticCurveTo(-9, y - 8, -8, y); ctx.fill();
+        ctx.strokeStyle = shade; ctx.lineWidth = 0.9;
+        ctx.beginPath();                                                // рёбра жёсткости
+        if (side) { ctx.moveTo(-10, y - 5); ctx.quadraticCurveTo(0, y - 16, 10, y - 5); }
+        else [-4.5, 4.5].forEach(x => { ctx.moveTo(x * 1.4, y - 2); ctx.quadraticCurveTo(x * 1.3, y - 11, x * 0.4, y - 12.4); });
+        ctx.stroke();
+        if (red) [-5.5, -1.5, 2.5].forEach(x => wwRect(x, y - 11, 2.8, 1.3, '#374151')); // вентиляция
+        ctx.fillStyle = 'rgba(255,255,255,' + (red ? 0.55 : 1) + ')';
+        ctx.beginPath(); ctx.ellipse(6.5, y - 7.5, 2.8, 1.2, 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = body; ctx.beginPath(); ctx.roundRect(-13, y - 1.2, front, 3, 1.4); ctx.fill(); // поля и козырёк
+        wwRect(-13, y - 1.4, 26, 0.7, shade);
+        wwRect(-12, y + 1.8, front - 3, 0.8, red ? '#450a0a' : '#475569');   // тёмная кромка
+        if (emblem) drawMetinvestEmblem(ctx, 5, y - 7, 4.2);
+      }
+
       // --- ОТРИСОВКА ПЕРСОНАЖА (Иванна: work / civilian / towel) ---
       function drawCharacter(x, y, opts = {}) {
         if (reactionWalk) opts = { ...opts, walkPhase: reactionWalk };
@@ -568,32 +644,25 @@
 
         // Обычный режим / РАБОЧАЯ РОБА (стилизована под фото для Иванны)
         const robe = isPlayer || opts.workRobe;
-        ctx.fillStyle = pantsColor;
-        ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
-        ctx.fillRect(2 + swing * 0.4, -30 + c, 8, 26 - c);
-        if (robe) {
-          // Чёрные наколенники и белые светоотражающие полосы на штанинах
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(-10 - swing * 0.4, -22 + c * 0.5, 8, Math.max(2, 6 - c * 0.25));
-          ctx.fillRect(2 + swing * 0.4, -22 + c * 0.5, 8, Math.max(2, 6 - c * 0.25));
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(-10 - swing * 0.4, -12, 8, 3);
-          ctx.fillRect(2 + swing * 0.4, -12, 8, 3);
+        const hat = hardHatKind(helmetColor);
+        const uniform = robe || (!isOffice && !!hat);
+        const side = walkPhase !== 0;
+        if (uniform) drawWorkLegs(swing, c);
+        else {
+          ctx.fillStyle = pantsColor;
+          ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
+          ctx.fillRect(2 + swing * 0.4, -30 + c, 8, 26 - c);
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(-11 - swing * 0.4, -5, 11, 5);
+          ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
         }
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(-11 - swing * 0.4, -5, 11, 5);
-        ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
         if (isPlayer) torsoTwist(throwPose().lean); // замах и бросок: корпус выше пояса поворачивается
-        ctx.fillStyle = jacketColor;
-        ctx.fillRect(-14, -64 + c - bob, 28, 36);
-        ctx.fillStyle = accentColor;
-        ctx.fillRect(-14, -64 + c - bob, 6, 18); ctx.fillRect(8, -64 + c - bob, 6, 18);
-        if (robe) {
-          // Красный воротник, белая СОП на рукаве и флажок Украины
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(-12, -66 + c - bob, 24, 4);
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(-14, -46 + c - bob, 28, 3.5);
-          ctx.fillStyle = '#0057b7'; ctx.fillRect(-2, -58 + c - bob, 8, 3);
-          ctx.fillStyle = '#ffd700'; ctx.fillRect(-2, -55 + c - bob, 8, 3);
+        if (uniform) drawWorkJacket(c - bob, side);
+        else {
+          ctx.fillStyle = jacketColor;
+          ctx.fillRect(-14, -64 + c - bob, 28, 36);
+          ctx.fillStyle = accentColor;
+          ctx.fillRect(-14, -64 + c - bob, 6, 18); ctx.fillRect(8, -64 + c - bob, 6, 18);
         }
         if (tool === 'wrench') {
           ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
@@ -628,7 +697,8 @@
           ctx.beginPath(); ctx.arc(17 + puff * 6, -76 + c - bob - puff * 18, 2.5 + puff * 3.5, 0, Math.PI * 2); ctx.fill();
         }
         if (isBoss) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.strokeRect(1, -80 + c - bob, 8, 5); }
-        if (!isOffice && helmetColor) {
+        if (!isOffice && hat) drawHardHat(hat, c - bob, side, robe);
+        else if (!isOffice && helmetColor) {
           ctx.fillStyle = helmetColor;
           ctx.beginPath(); ctx.arc(0, -82 + c - bob, 12.5, Math.PI, 0); ctx.fill();
           ctx.fillRect(-13, -83 + c - bob, 28, 3.5);
