@@ -69,11 +69,27 @@
           done: () => tree.pinned || tree.hit },
         { id: 'first_weapon', cat: 'ЖДЦ', name: 'Купить первое оружие', text: 'Купите оружие у кладовщика.', img: '',
           icon: '<path d="M12 52l26-26" stroke="#a0662f" stroke-width="8" stroke-linecap="round"/><path d="M28 12l12-6 18 18-6 12-7-3-14-14z" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/>',
-          done: () => !cheats.arsenal && owned.size > 0 }
+          done: () => !cheats.arsenal && owned.size > 0 },
+        { id: 'first_pass', cat: 'Проходная', name: 'Получить свой первый пропуск', text: 'Оформите пропуск в отделе пропусков.', img: '',
+          icon: '<rect x="10" y="14" width="44" height="36" rx="4" fill="#f8fafc"/><rect x="10" y="14" width="44" height="9" fill="#2563eb"/><circle cx="23" cy="33" r="6" fill="#64748b"/><path d="M15 46c1-9 15-9 16 0zM36 30h13M36 37h13M36 44h9" fill="#64748b" stroke="#64748b" stroke-width="3"/>',
+          done: () => gameState.hasPass },
+        { id: 'first_lunch', cat: 'Столовая', name: 'Купить еду в столовой', text: 'Возьмите свой первый обед.', img: '',
+          icon: '<rect x="8" y="42" width="48" height="8" rx="3" fill="#a0662f"/><path d="M14 40a18 18 0 0 1 36 0z" fill="#cbd5e1"/><circle cx="32" cy="19" r="4" fill="#ffd23f"/>',
+          done: () => !!lunch },
+        { id: 'lunch_10', cat: 'Столовая', name: 'Покушать 10 раз', text: 'Пообедайте в столовой 10 раз.', img: '',
+          icon: '<circle cx="32" cy="32" r="21" fill="#f8fafc"/><text x="32" y="41" text-anchor="middle" font-size="24" font-weight="900" fill="#c2410c">10</text>',
+          progress: () => Math.min(meals, 10) + '/10', done: () => meals >= 10 }
       ];
       const ACH_KEY = 'smena.ach';
       let achGot = {};
       try { achGot = JSON.parse(localStorage.getItem(ACH_KEY)) || {}; } catch (e) {}
+      let meals = 0; // сколько обедов доедено за всё время
+      try { meals = Number(localStorage.getItem('smena.meals')) || 0; } catch (e) {}
+      function countMeal() {
+        if (!lunch || lunch.state !== 'dirty' || lunch.counted) return;
+        lunch.counted = true; meals++;
+        try { localStorage.setItem('smena.meals', meals); } catch (e) {}
+      }
 
       const achIcon = a => a.img ? `<img src="${a.img}" alt="">`
         : `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="6" fill="#3b2b52"/>${a.icon}</svg>`;
@@ -157,7 +173,7 @@
           if (!achShowing) achNext();
         });
       }
-      setInterval(() => { achCheck(); bossSeesTowel(); }, 250);
+      setInterval(() => { countMeal(); achCheck(); bossSeesTowel(); }, 250);
 
       // экран: категории → достижения локации; host — главное меню или экран телефона
       function openAchievements(host) {
@@ -170,7 +186,7 @@
           box.innerHTML = `<header><button type="button" data-a="back">Назад</button><b>${cat || 'Достижения'}</b><span>Получено: ${list.filter(a => achGot[a.id]).length} из ${list.length}</span></header><main class="${cat ? 'list' : ''}"></main>`;
           const main = box.querySelector('main');
           if (cat) {
-            main.innerHTML = list.map(a => `<div class="card${achGot[a.id] ? ' got' : ''}">${achIcon(a)}<div>${a.text}</div><strong>${a.name}</strong></div>`).join('')
+            main.innerHTML = list.map(a => `<div class="card${achGot[a.id] ? ' got' : ''}">${achIcon(a)}<div>${a.text}${a.progress ? ' ' + a.progress() : ''}</div><strong>${a.name}</strong></div>`).join('')
               || '<p style="grid-column:1/-1">Здесь пока нет достижений.</p>';
             return;
           }
