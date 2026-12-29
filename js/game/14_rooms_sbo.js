@@ -150,6 +150,11 @@
 
       function drawRoom(groundY) {
         const scene = gameState.scene;
+        if (scene === 'room_master') {
+          const near = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
+          drawMasterRoom(groundY, near ? near.id : null);
+          return;
+        }
         ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, roomW(), groundY);
         ctx.fillStyle = '#e7e2d6'; ctx.fillRect(0, groundY - 240, roomW(), 240);
         ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, groundY - 46, roomW(), 46);
@@ -168,22 +173,7 @@
         }
         if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
 
-        if (scene === 'room_master') {
-          drawReport(190, groundY - 220);
-          drawBlueprint(620, groundY - 220);
-          if (seat) drawSitter(330, groundY, -1, { pantsColor: '#3f444c', longHair: '#c2410c', workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' });
-          else drawChair(334, groundY, -1);
-          drawDesk(290, groundY, true);
-          if (mug.where === 'desk') drawSmallMug(256, groundY - 48, mug.fill, mug.steam);
-          drawDesk(420, groundY, false);
-          drawKettle(groundY, nearbyId === 'kettle');
-          drawWaterBottle(905, groundY);
-          drawPrinter(420, groundY - 48);
-          react(fixedTarget('master', 690).key, 690, () => drawTeaMan(master, groundY, { workRobe: true, jacketColor: '#4b5563', accentColor: '#dc2626', helmetColor: '#f8fafc' }, 690));
-          if (nearbyId === 'pc') drawNameTag(290, groundY - 102, 'Стол Иванны', true, '[E] Сесть');
-          if (nearbyId === 'printer') drawNameTag(420, groundY - 128, 'Принтер LP01', true, '[E] Проверить');
-          if (nearbyId === 'master' && master.state !== 'away') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
-        } else if (scene === 'room_econ') {
+        if (scene === 'room_econ') {
           drawReport(330, groundY - 220);
           drawWagonPhoto(590, groundY - 220);
           react(fixedTarget('economist', 394).key, 394, () => drawSeated(360, groundY, { jacketColor: '#7e22ce', accentColor: '#e9d5ff', pantsColor: '#1e293b', isOffice: true, longHair: '#4a2c14', glasses: true }));

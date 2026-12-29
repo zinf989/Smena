@@ -43,7 +43,7 @@
             ...FOOD_BENCHES.map(b => ({ id: b.id, x: b.x, range: 38, isBench: true }))];
         }
         if (gameState.scene === 'room_master') {
-          return [exit, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
+          return [exit, { id: 'room_switch', x: MR_SWITCH_X, range: 40 }, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
         if (gameState.scene === 'room_pass') return [exit, { id: 'pass_clerk', x: 540, range: 90 }];
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
@@ -171,6 +171,7 @@
         if (near.id.startsWith('worker_')) { talkWorker(near.id); return; }
         if (near.id === 'mazut_barrel') { takeMazut(); return; }
         if (near.id === 'light_box') { useBreaker(); return; }
+        if (near.id === 'room_switch') { toggleMasterLight(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         if (near.id === 'board_bus') { boardBus(); return; }

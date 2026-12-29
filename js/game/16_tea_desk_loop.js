@@ -720,7 +720,7 @@
         if (seat3d) seat3d.root.style.display = 'none';
       }
       function seatFrame() {
-        if (seat) { const c = document.querySelector('#seat3d-dark'); if (c) c.style.filter = lightsOff() ? 'brightness(0.4)' : ''; }
+        if (seat) { const c = document.querySelector('#seat3d-dark'); if (c) c.style.filter = masterDark() ? 'brightness(0.4)' : ''; }
         if (seat && gameState.scene !== 'room_master') standUp();
         if (!seat) return;
         inspectorGrace = Math.max(inspectorGrace, 3);
@@ -940,7 +940,8 @@
         }
         if (gameState.scene === 'room_pass') drawPassLight(groundY, viewW, viewTop, viewBottom);
         // свет выключен: цех, кабинеты и все в них в полумраке
-        if (DARK_SCENES.includes(gameState.scene) && lightsOff()) {
+        if (gameState.scene === 'room_master') drawMasterDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
+        else if (DARK_SCENES.includes(gameState.scene) && lightsOff()) {
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }
         drawPowerTalk(groundY);
