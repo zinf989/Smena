@@ -495,6 +495,148 @@
         });
       }
 
+      // --- ХОДЬБА: ноги с коленями и руки с локтями ---
+      function drawGaitLimb(color, w, ...p) {
+        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        ctx.stroke();
+      }
+      const gaitBetween = (ax, ay, bx, by, k) => [ax + (bx - ax) * k, ay + (by - ay) * k];
+
+      // o: color, boot (цвет ботинка или null — босая), skin, uniform, far (дальняя нога)
+      function drawGaitLeg(ph, bob, o) {
+        const a = Math.sin(ph) * 0.45, b = a - 0.08 - Math.max(0, Math.cos(ph)) * 0.9;
+        const hx = o.far ? -1.5 : 1.5, hy = -31 - bob;
+        const kx = hx + Math.sin(a) * 14, ky = hy + Math.cos(a) * 14, fx = kx + Math.sin(b) * 14, fy = ky + Math.cos(b) * 14;
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        drawGaitLimb(o.color, 7.5, hx, hy, kx, ky, fx, fy);
+        if (o.uniform) {
+          drawGaitLimb(WW.black, 7.8, ...gaitBetween(hx, hy, kx, ky, 0.75), kx, ky, ...gaitBetween(kx, ky, fx, fy, 0.25));
+          ctx.lineCap = 'butt';
+          drawGaitLimb(WW.refl, 7.8, ...gaitBetween(kx, ky, fx, fy, 0.6), ...gaitBetween(kx, ky, fx, fy, 0.8));
+        }
+        if (o.far) drawGaitLimb('rgba(2,6,23,0.22)', 7.5, hx, hy, kx, ky, fx, fy);
+        ctx.fillStyle = o.boot || o.color; ctx.beginPath(); ctx.roundRect(fx - 4, fy - 1.5, 11, o.boot ? 5 : 4, 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // o: color, uniform, far, hold (рука держит предмет), skin
+      function drawGaitArm(ph, sy, o) {
+        const a = o.hold ? 0.35 : -Math.sin(ph) * 0.55;
+        const b = o.hold ? 1.55 : a + 0.3 + Math.max(0, -Math.sin(ph)) * 0.35;
+        const sx = o.far ? -2 : 0, ex = sx + Math.sin(a) * 13, ey = sy + Math.cos(a) * 13;
+        const hx = ex + Math.sin(b) * 11, hy = ey + Math.cos(b) * 11;
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        drawGaitLimb(o.uniform ? WW.dark : o.color === '#f8d5b8' ? '#e2b08d' : 'rgba(2,6,23,0.45)', 7.5, sx, sy, ex, ey, hx, hy); // контур
+        drawGaitLimb(o.color, 6, sx, sy, ex, ey, hx, hy);
+        if (o.uniform) {
+          drawGaitLimb(WW.red, 2.2, ...gaitBetween(sx, sy, ex, ey, 0.15), ...gaitBetween(sx, sy, ex, ey, 0.6));
+          ctx.lineCap = 'butt';
+          drawGaitLimb(WW.refl, 6.2, ...gaitBetween(sx, sy, ex, ey, 0.7), ex, ey, ...gaitBetween(ex, ey, hx, hy, 0.2));
+        }
+        if (o.far) drawGaitLimb('rgba(2,6,23,0.25)', 6, sx, sy, ex, ey, hx, hy);
+        ctx.fillStyle = o.skin || '#f8d5b8'; ctx.beginPath(); ctx.arc(hx, hy, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // --- ПОЛОТЕНЦА И ПЕРСОНАЖ В БАНЕ / ДУШЕ ---
+      // gender: 'female' | 'male'; o: facing, walkPhase, hairColor, c (присед), head(bob) — своя голова
+      function drawBathCharacter(ctx, x, y, gender, towelColor, o = {}) {
+        const { facing = 1, walkPhase = 0, hairColor = '#3b2f2f', c = 0, head } = o;
+        const woman = gender === 'female', walking = walkPhase !== 0 && !c;
+        const bob = walking ? Math.abs(Math.cos(walkPhase)) * 2 : 0, d = c - bob;
+        const skin = '#f8d5b8', skinDark = '#e2b08d', shade = 'rgba(60,20,50,0.2)', lite = 'rgba(255,255,255,0.45)';
+        const path = (fill, build) => { ctx.fillStyle = fill; ctx.beginPath(); build(); ctx.fill(); };
+        const line = (color, w, x1, y1, cx, cy, x2, y2) => {
+          ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1 + d); ctx.quadraticCurveTo(cx, cy + d, x2, y2 + d); ctx.stroke();
+        };
+        ctx.save(); ctx.translate(x, y); ctx.scale(facing, 1); ctx.lineCap = 'round';
+        path('rgba(2,6,23,0.18)', () => ctx.ellipse(0, 0, 14, 2.2, 0, 0, Math.PI * 2));
+
+        const arm = (ph, far) => drawGaitArm(ph, -57 + d, { color: skin, skin, far });
+        if (walking) {
+          arm(walkPhase + Math.PI, true);
+          drawGaitLeg(walkPhase + Math.PI, bob, { color: '#f1c2a0', far: true });
+          drawGaitLeg(walkPhase, bob, { color: '#f1c2a0' });
+        } else {
+          [-5.5, 5.5].forEach(px => {
+            drawGaitLimb('#f1c2a0', 6.5, px, -28 + c, px, -4);
+            path(skinDark, () => ctx.ellipse(px + 1.5, -1.8, 5, 2, 0, 0, Math.PI * 2));
+          });
+        }
+        // шея и торс с плечами
+        const w = walking ? 8 : woman ? 10 : 11;
+        ctx.fillStyle = skin; ctx.fillRect(-3.5, -68 + d, 7, 8);
+        path(skin, () => {
+          ctx.moveTo(-4, -64 + d); ctx.quadraticCurveTo(-w - 2, -63 + d, -w - 1, -55 + d);
+          ctx.quadraticCurveTo(-w + 2, -40 + d, -w + 1, -26 + d); ctx.lineTo(w - 1, -26 + d);
+          ctx.quadraticCurveTo(w - 2, -40 + d, w + 1, -55 + d); ctx.quadraticCurveTo(w + 2, -63 + d, 4, -64 + d);
+        });
+        if (!woman) { line(skinDark, 0.8, -7, -52, -4, -50, -1, -52); line(skinDark, 0.8, 1, -52, 4, -50, 7, -52); }
+
+        // полотенце: мягкий силуэт с расширением книзу и округлым подолом
+        const top = woman ? -54 : -41, hem = woman ? -19 : -15, tw = w + (woman ? 0.5 : -0.5), hw = w + 3;
+        const towel = () => {
+          ctx.moveTo(-tw, top + d);
+          ctx.quadraticCurveTo(0, top + 2.5 + d, tw, top - 0.5 + d);
+          ctx.bezierCurveTo(tw + 1, top + 12 + d, hw - 2, hem - 10 + d, hw, hem - 1 + d);
+          ctx.quadraticCurveTo(hw * 0.5, hem + 2.5 + d, 0, hem + 0.5 + d);
+          ctx.quadraticCurveTo(-hw * 0.5, hem + 2.5 + d, -hw, hem - 1 + d);
+          ctx.bezierCurveTo(-hw + 2, hem - 10 + d, -tw - 1, top + 12 + d, -tw, top + d);
+          ctx.closePath();
+        };
+        path(towelColor, towel);
+        ctx.save(); ctx.beginPath(); towel(); ctx.clip();
+        ctx.fillStyle = shade; ctx.fillRect(-hw - 1, top + d, 4.5, hem - top + 4);          // боковая тень
+        [-0.55, -0.15, 0.6].forEach((k, i) => {                                             // вертикальные складки
+          line(shade, 2.2, tw * k, top + 6 + i * 2, hw * k - 1.5, (top + hem) / 2, hw * k, hem + 2);
+          line(lite, 1.1, tw * k + 2, top + 7 + i * 2, hw * k + 0.8, (top + hem) / 2, hw * k + 2.2, hem + 2);
+        });
+        for (let i = 0; i < 60; i++) {                                                      // махровая ткань
+          ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(60,20,50,0.14)';
+          ctx.fillRect(-hw + (i * 7.31) % (hw * 2), top + d + (i * 5.47) % (hem - top), 0.8, 0.8);
+        }
+        line(shade, 1, -hw, hem - 4, 0, hem - 1, hw, hem - 4);                              // кайма
+        line(lite, 1.2, -hw, hem - 2.6, 0, hem + 0.4, hw, hem - 2.6);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(60,20,50,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); towel(); ctx.stroke();
+        for (let px = -hw + 2; px < hw - 1; px += 2.6) line(towelColor, 0.9, px, hem, px, hem + 1, px, hem + 2.6); // бахрома
+        line(shade, 1.3, 4, top + 2, 6.5, (top + hem) / 2, 3, hem + 1);                     // линия запаха
+
+        // верхний подворот, узел и свободный край
+        line(shade, 2, -tw, top + 3.8, 0, top + 6.3, tw, top + 3.3);
+        line(towelColor, 3.4, -tw + 1, top + 1.2, 0, top + 3.8, tw - 1, top + 0.7);
+        line(lite, 1, -tw + 1.5, top + 0.4, 0, top + 2.8, tw - 1.5, top);
+        const kx = woman ? 2.5 : 4, drop = woman ? 8 : 11;
+        const flap = (dx, dy) => () => {
+          ctx.moveTo(kx - 2 + dx, top + 1 + d + dy);
+          ctx.quadraticCurveTo(kx - 2.5 + dx, top + drop * 0.7 + d + dy, kx + 0.5 + dx, top + drop + d + dy);
+          ctx.quadraticCurveTo(kx + 5 + dx, top + drop * 0.6 + d + dy, kx + 3 + dx, top + 1 + d + dy);
+        };
+        path(shade, flap(0.8, 1.2)); path(towelColor, flap(0, 0));
+        line(lite, 0.8, kx, top + 3, kx - 0.5, top + drop * 0.6, kx + 0.8, top + drop - 1.5);
+        path(shade, () => ctx.ellipse(kx + 0.5, top + 3 + d, 4.2, 2.6, -0.25, 0, Math.PI * 2));
+        path(towelColor, () => ctx.ellipse(kx, top + 1.8 + d, 4, 2.7, -0.25, 0, Math.PI * 2));
+        line(shade, 0.9, kx - 2.5, top + 2.5, kx, top - 0.2, kx + 2.5, top + 2);            // скрутка
+        line(lite, 0.9, kx - 2.5, top + 0.8, kx - 0.5, top - 0.6, kx + 1.5, top + 0.2);
+
+        if (walking) arm(walkPhase, false);
+        else [-1, 1].forEach(s => {                                                         // опущенные руки
+          drawGaitLimb(skinDark, 5.6, s * (w - 0.5), -58 + d, s * (w + 3), -47 + d, s * (w + 3), -35 + d);
+          drawGaitLimb(skin, 4.6, s * (w - 0.5), -58 + d, s * (w + 3), -47 + d, s * (w + 3), -35 + d);
+          path(skin, () => ctx.arc(s * (w + 3), -34 + d, 2.6, 0, Math.PI * 2));
+        });
+
+        if (head) head(bob);
+        else {
+          if (woman) path(hairColor, () => ctx.ellipse(-4, -73 - bob, 8, 12, -0.15, 0, Math.PI * 2));
+          path(skin, () => ctx.arc(0, -75 - bob, 10.5, 0, Math.PI * 2));
+          path(hairColor, () => ctx.arc(0, -79 - bob, 10.5, Math.PI, 0));
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -77 - bob, 2.3, 2.3);
+        }
+        ctx.restore();
+      }
+
       // Куртка. side = true — вид в профиль (при ходьбе): видна красная спина
       function drawWorkJacket(dy, side) {
         const r = (x, y, w, h, color) => wwRect(x, y + dy, w, h, color);
@@ -506,10 +648,6 @@
           [-57, -50, -43, -36].forEach(y => r(10.5, y, 1.2, 1.2, '#cbd5e1'));
           r(5, -56.5, 8, 0.8, WW.refl);                                 // кант на груди
           [[-53, 5], [-40, 7]].forEach(([y, h]) => { r(5, y, 4.5, h, WW.light); r(5, y, 4.5, 1.8, WW.dark); });
-          r(-6, -62, 10, 28, WW.dark); r(-5, -62, 8, 27, WW.light);     // рукав
-          r(-5, -60, 2.2, 23, WW.red);
-          r(-6, -49, 10, 3.5, WW.refl); r(-6, -36, 10, 2, WW.black);    // полоса и манжета
-          r(-1, -58, 4, 4.5, WW.red);                                   // нашивка
         } else {
           r(-8, -57, 16, 0.8, WW.refl);                                 // кант на груди
           [[-55, 6], [-42, 9]].forEach(([y, h]) => [-8, 2.5].forEach(x => { // накладные карманы с клапанами
@@ -568,29 +706,14 @@
 
         // Режим ПОЛОТЕНЦА (длинное розовое полотенце для душа)
         if (isPlayer && playerOutfit === 'towel') {
-          ctx.fillStyle = '#f1c2a0';
-          ctx.fillRect(-9 - swing * 0.4, -26 + c, 7, 24 - c);
-          ctx.fillRect(2 + swing * 0.4, -26 + c, 7, 24 - c);
-          ctx.fillStyle = '#e2b08d';
-          ctx.fillRect(-10 - swing * 0.4, -3, 9, 3);
-          ctx.fillRect(1 + swing * 0.4, -3, 9, 3);
-          // Тело (кожа)
-          ctx.fillStyle = '#f8d5b8';
-          ctx.fillRect(-12, -64 + c - bob, 24, 40 - c * 0.25);
-          // Длинное розовое полотенце
-          ctx.fillStyle = '#f472b6';
-          ctx.fillRect(-14, -58 + c - bob, 28, 44 - c * 0.35);
-          ctx.strokeStyle = '#be185d'; ctx.lineWidth = 1.2;
-          ctx.strokeRect(-14, -58 + c - bob, 28, 44 - c * 0.35);
-          // Белая полоска внизу полотенца
-          ctx.fillStyle = 'rgba(255,255,255,0.5)';
-          ctx.fillRect(-13, -22 + c * 0.65 - bob, 26, 3);
-          // Рыжие волосы
-          ctx.fillStyle = '#c2410c';
-          ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(-14, -74 + c - bob, 10, 22);
-          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + c - bob, 11, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + c - bob, 2.5, 2.5);
+          drawBathCharacter(ctx, 0, 0, 'female', '#f472b6', { walkPhase, c, head: b => {
+            const y = c - b;
+            ctx.fillStyle = '#c2410c';
+            ctx.beginPath(); ctx.ellipse(-6, -74 + y, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(-14, -74 + y, 10, 22);
+            ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -76 + y, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -78 + y, 2.5, 2.5);
+          } });
           drawWet(playerWet, c, bob);
           ctx.restore();
           return;
@@ -606,12 +729,18 @@
           ctx.beginPath(); ctx.roundRect(-22, -60 + c - bob, 11, 28, 4); ctx.fill(); ctx.stroke();
           ctx.restore();
           // Ноги / ботинки
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
-          ctx.fillRect(2 + swing * 0.4, -30 + c, 8, 26 - c);
-          ctx.fillStyle = '#64748b';
-          ctx.fillRect(-11 - swing * 0.4, -5, 11, 5);
-          ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
+          const step = walkPhase !== 0 && !isCrouched;
+          if (step) {
+            drawGaitArm(walkPhase + Math.PI, -57 + c - bob, { color: '#f5ead6', far: true });
+            [walkPhase + Math.PI, walkPhase].forEach((p, i) => drawGaitLeg(p, bob, { color: '#334155', boot: '#64748b', far: !i }));
+          } else {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-10, -30 + c, 8, 26 - c);
+            ctx.fillRect(2, -30 + c, 8, 26 - c);
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-11, -5, 11, 5);
+            ctx.fillRect(1, -5, 11, 5);
+          }
           // Кремовая куртка
           torsoTwist(lean);
           ctx.fillStyle = '#f5ead6';
@@ -620,6 +749,7 @@
           // Меховая опушка капюшона
           ctx.fillStyle = '#d6c3a5';
           ctx.fillRect(-15, -67 + c - bob, 30, 6);
+          if (step) drawGaitArm(walkPhase, -57 + c - bob, { color: '#f5ead6', hold: drinksCount > 0 });
           // Рыжие волосы
           ctx.fillStyle = '#c2410c';
           ctx.beginPath(); ctx.ellipse(-6, -74 + c - bob, 9, 14, -0.15, 0, Math.PI * 2); ctx.fill();
@@ -646,8 +776,14 @@
         const robe = isPlayer || opts.workRobe;
         const hat = hardHatKind(helmetColor);
         const uniform = robe || (!isOffice && !!hat);
-        const side = walkPhase !== 0;
-        if (uniform) drawWorkLegs(swing, c);
+        const side = walkPhase !== 0 && !isCrouched;
+        const sleeve = uniform ? WW.light : jacketColor;
+        const holding = !!(tool || folderColor || drinksCount > 0);
+        if (side) {
+          ctx.fillStyle = 'rgba(2,6,23,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+          drawGaitArm(walkPhase + Math.PI, -57 - bob, { color: sleeve, uniform, far: true });
+          [walkPhase + Math.PI, walkPhase].forEach((p, i) => drawGaitLeg(p, bob, { color: uniform ? WW.base : pantsColor, boot: WW.black, uniform, far: !i }));
+        } else if (uniform) drawWorkLegs(0, c);
         else {
           ctx.fillStyle = pantsColor;
           ctx.fillRect(-10 - swing * 0.4, -30 + c, 8, 26 - c);
@@ -657,6 +793,7 @@
           ctx.fillRect(1 + swing * 0.4, -5, 11, 5);
         }
         if (isPlayer) torsoTwist(throwPose().lean); // замах и бросок: корпус выше пояса поворачивается
+        ctx.save(); if (side) ctx.scale(0.75, 1); // в профиль корпус уже
         if (uniform) drawWorkJacket(c - bob, side);
         else {
           ctx.fillStyle = jacketColor;
@@ -664,6 +801,8 @@
           ctx.fillStyle = accentColor;
           ctx.fillRect(-14, -64 + c - bob, 6, 18); ctx.fillRect(8, -64 + c - bob, 6, 18);
         }
+        ctx.restore();
+        if (side) drawGaitArm(walkPhase, -57 - bob, { color: sleeve, uniform, hold: holding });
         if (tool === 'wrench') {
           ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(10, -48 + c); ctx.lineTo(24, -42 + c); ctx.stroke();
@@ -720,27 +859,8 @@
         if (npc.alpha <= 0.02) return;
         ctx.save(); ctx.globalAlpha = npc.alpha;
         if (npc.outfit === 'towel') {
-          ctx.translate(npc.x, groundY); ctx.scale(npc.facing, 1);
-          const swing = npc.walkPhase !== 0 ? Math.sin(npc.walkPhase) * 5.5 : 0;
-          const bob = npc.walkPhase !== 0 ? Math.abs(Math.cos(npc.walkPhase)) * 1.8 : 0;
-          ctx.fillStyle = '#f1c2a0'; ctx.fillRect(-9 - swing * 0.4, -26, 7, 24); ctx.fillRect(2 + swing * 0.4, -26, 7, 24);
-          ctx.fillStyle = '#e2b08d'; ctx.fillRect(-10 - swing * 0.4, -3, 9, 3); ctx.fillRect(1 + swing * 0.4, -3, 9, 3);
-          ctx.fillStyle = '#f8d5b8'; ctx.fillRect(-12, -62 - bob, 24, 38);
-          ctx.fillStyle = npc.towelColor;
-          if (npc.isWomen) {
-            ctx.fillRect(-13, -58 - bob, 26, 36);
-            ctx.strokeStyle = 'rgba(15,23,42,0.18)'; ctx.lineWidth = 1; ctx.strokeRect(-13, -58 - bob, 26, 36);
-          } else {
-            ctx.fillRect(-13, -40 - bob, 26, 18);
-            ctx.strokeStyle = 'rgba(15,23,42,0.18)'; ctx.lineWidth = 1; ctx.strokeRect(-13, -40 - bob, 26, 18);
-          }
-          if (npc.isWomen) {
-            ctx.fillStyle = npc.hairColor;
-            ctx.beginPath(); ctx.ellipse(-4, -73 - bob, 8, 12, -0.15, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.fillStyle = '#f8d5b8'; ctx.beginPath(); ctx.arc(0, -75 - bob, 10.5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = npc.hairColor; ctx.beginPath(); ctx.arc(0, -79 - bob, 10.5, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(3, -77 - bob, 2.3, 2.3);
+          drawBathCharacter(ctx, npc.x, groundY, npc.isWomen ? 'female' : 'male', npc.towelColor,
+            { facing: npc.facing, walkPhase: npc.walkPhase, hairColor: npc.hairColor });
         } else if (npc.outfit === 'home') {
           drawCharacter(npc.x, groundY, {
             facing: npc.facing, walkPhase: npc.walkPhase,
