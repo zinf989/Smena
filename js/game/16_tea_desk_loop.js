@@ -942,6 +942,7 @@
           if (nearExt?.id === 'boss') drawNameTag(tea.walkX, groundY - 126, 'Евгений Викторович', true, '[E] Поговорить');
         }
         }
+        if (gameState.scene === 'yard') drawYardTraffic(groundY); // пешеходы и машины на дороге перед героиней
         if (gameState.scene === 'room_pass') drawPassLight(groundY, viewW, viewTop, viewBottom);
         // свет выключен: цех, кабинеты и все в них в полумраке
         if (gameState.scene === 'room_master') drawMasterDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);

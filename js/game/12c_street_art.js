@@ -467,3 +467,73 @@
           ctx.moveTo(x - 22, g - 193); ctx.lineTo(x + 22, g - 171); ctx.moveTo(x + 22, g - 193); ctx.lineTo(x - 22, g - 171); ctx.stroke();
         });
       }
+
+      // --- ДОРОГА: пешеходы и транспорт. Масштаб: человек ~92 ед. = 1,75 м (≈53 ед. на метр) ---
+      const yardMen = Array.from({ length: 10 }, (_, i) => ({
+        x: 120 + i * 260 + (i * 97 % 120), dir: i % 2 ? 1 : -1, speed: 30 + i * 13 % 28, lane: 18 + i * 17 % 30, phase: i,
+        helmetColor: [2, 5, 8].includes(i) ? '#f8fafc' : '#dc2626' // 7 красных и 3 белых
+      }));
+      const YA_CARS = { forklift: { len: 180, speed: 95 }, truck: { len: 390, speed: 150 }, long: { len: 740, speed: 120 } };
+      let yardCar = null, yardCarWait = 1.5, yardClock = 0;
+
+      function drawYardTraffic(g) {
+        if (zombies.length) return;
+        const now = performance.now(), dt = Math.min(0.05, (now - yardClock) / 1000); yardClock = now;
+        const m = ctx.getTransform(), vx = -m.e / m.a, vw = ctx.canvas.width / m.a;
+        [...yardMen].sort((a, b) => a.lane - b.lane).forEach(n => {
+          n.x += n.dir * n.speed * dt; n.phase += dt * n.speed * 0.16;
+          if (n.x < 60) n.dir = 1; else if (n.x > YARD_WIDTH - 60) n.dir = -1;
+          drawCharacter(n.x, g + n.lane, { facing: n.dir, walkPhase: n.phase, jacketColor: '#334155', accentColor: '#facc15', pantsColor: '#1f2937', helmetColor: n.helmetColor });
+        });
+        if (!yardCar && (yardCarWait -= dt) <= 0) {
+          const r = Math.random(), type = r < 0.6 ? 'forklift' : r < 0.88 ? 'truck' : 'long', dir = Math.random() < 0.5 ? 1 : -1;
+          yardCar = { type, dir, x: dir > 0 ? vx - YA_CARS[type].len / 2 - 40 : vx + vw + YA_CARS[type].len / 2 + 40 };
+        }
+        if (!yardCar) return;
+        const c = yardCar, d = YA_CARS[c.type];
+        c.x += c.dir * d.speed * dt;
+        drawYardCar(c, g + (c.dir > 0 ? 130 : 112));
+        if (c.dir > 0 ? c.x - d.len / 2 > vx + vw + 60 : c.x + d.len / 2 < vx - 60) { yardCar = null; yardCarWait = 2 + Math.random() * 5; }
+      }
+
+      function drawYardCar(c, y) {
+        const box = (x, top, w, h, color, r = 3) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, top, w, h, r); ctx.fill(); };
+        const disc = (x, cy, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fill(); };
+        const wheel = (x, r) => {
+          disc(x, -r, r, '#0f1218'); disc(x, -r, r * 0.55, '#8b95a5'); disc(x, -r, r * 0.2, '#1f2937');
+          const a = c.x * c.dir / r;
+          disc(x + Math.cos(a) * r * 0.38, -r + Math.sin(a) * r * 0.38, r * 0.09, '#1f2937');
+        };
+        const driver = (x, cy) => { box(x - 11, cy + 8, 22, 24, '#334155', 6); disc(x, cy, 10, '#fcd5b5'); disc(x + 5, cy - 1, 1.6, '#1f2937'); box(x - 12, cy - 14, 24, 11, '#dc2626', 7); };
+        const half = YA_CARS[c.type].len / 2;
+        ctx.save(); ctx.translate(c.x, y); ctx.scale(c.dir, 1);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, -2, half + 8, 9, 0, 0, Math.PI * 2); ctx.fill();
+        if (c.type === 'forklift') {
+          box(-48, -122, 6, 80, '#1f2937'); box(30, -122, 6, 80, '#1f2937'); box(-52, -126, 92, 8, '#1f2937');
+          driver(-10, -90);
+          box(-80, -66, 130, 50, '#f5a623', 10); box(-80, -66, 34, 50, '#d98e0b', 10); box(-40, -62, 76, 5, '#ffd166');
+          box(48, -132, 8, 122, '#374151'); box(58, -132, 4, 122, '#4b5563');
+          box(60, -22, 32, 7, '#111827', 1); box(62, -54, 28, 32, '#9a6a3a'); box(62, -40, 28, 4, '#6b4526', 0);
+          wheel(-48, 21); wheel(30, 24);
+        } else {
+          const cab = half - 108, color = c.type === 'long' ? '#b83a30' : '#2f6db5';
+          box(-half, -58, half * 2 - 10, 16, '#1f2937');
+          if (c.type === 'truck') {
+            box(-half, -164, cab + half - 10, 108, '#4f7a5c', 6);
+            for (let x = -half + 18; x < cab - 20; x += 30) box(x, -158, 5, 96, '#3d6149', 1);
+          } else {
+            box(-half, -70, cab + half - 14, 13, '#64748b');
+            [[0, -90], [14, -110], [28, -130]].forEach(([inset, top]) => {
+              box(-half + 24 + inset, top, cab + half - 60 - inset * 2, 19, '#8d99a8', 9); box(-half + 32 + inset, top + 4, cab + half - 76 - inset * 2, 4, '#c5ced8', 2);
+            });
+            [-half + 90, -half + 290, cab - 90].forEach(x => box(x, -140, 8, 84, '#1f2937', 1));
+          }
+          box(cab, -168, 108, 124, color, 14); box(cab + 46, -154, 54, 48, '#bfe3f5', 6);
+          driver(cab + 70, -130);
+          box(cab + 46, -112, 54, 8, color); box(cab + 36, -100, 4, 50, 'rgba(0,0,0,0.3)');
+          box(cab + 98, -66, 14, 24, '#374151'); box(cab + 101, -92, 8, 11, '#ffe9a3');
+          wheel(cab + 68, 29); wheel(-half + 55, 29); wheel(-half + 118, 29);
+          if (c.type === 'long') { wheel(-half + 181, 29); wheel(cab - 30, 29); }
+        }
+        ctx.restore();
+      }
