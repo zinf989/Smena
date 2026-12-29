@@ -50,72 +50,412 @@
         if (isNear) drawNameTag(x, groundY - 186, 'Комната приёма пищи', true, '[E] Войти');
       }
 
+      // --- КОМНАТА ПРИЁМА ПИЩИ: графика и выключатель света ---
+      const FOOD_SWITCH_X = 166, FOOD_WINDOWS = [190, 450, 880];
+      const FOOD_TOP = 270, FOOD_BOTTOM = 180; // границы кешируемых слоёв от уровня пола
+      let foodLight = true, foodOnAt = -9999, foodHover = false, foodArt = null;
+
+      // яркость 0..1; при включении лампы мигают
+      function foodLevel() {
+        if (!foodLight || lightsOff()) return 0;
+        const t = performance.now() - foodOnAt;
+        if (t > 700) return 1;
+        return t < 90 ? 0.8 : t < 180 ? 0.15 : t < 300 ? 0.9 : t < 400 ? 0.4 : t < 560 ? 1 : 0.7;
+      }
+      function toggleFoodLight() {
+        foodLight = !foodLight;
+        if (foodLight) foodOnAt = performance.now();
+        gameState.facing = gameState.playerX <= FOOD_SWITCH_X ? 1 : -1;
+        loadSfx(); ensureAudio();
+        kickTone('square', foodLight ? 2100 : 1500, 500, 0.03, 0.22);
+        kickTone('triangle', foodLight ? 420 : 300, 140, 0.05, 0.2, 0.02);
+      }
+      // мышь и касание по выключателю
+      function foodOnSwitch(e) {
+        if (gameState.scene !== 'room_food' || activeDialogue || gameState.modalOpen || isTransitioning || watching) return false;
+        const cw = window.innerWidth, ch = window.innerHeight, zoom = sceneZoom('room_food', cw, ch), ground = Math.floor(ch * 0.72);
+        const x = cameraX + e.clientX / zoom, dy = (e.clientY - ground) / zoom;
+        return Math.abs(x - FOOD_SWITCH_X) <= 18 && dy >= -138 && dy <= -96;
+      }
+      canvas.addEventListener('pointermove', e => { foodHover = foodOnSwitch(e); }); // курсор ставит 14a_master_room.js
+      canvas.addEventListener('pointerdown', e => {
+        if (!foodOnSwitch(e)) return;
+        if (Math.abs(gameState.playerX - FOOD_SWITCH_X) > 95) { showToast('Подойдите ближе к выключателю'); return; }
+        toggleFoodLight();
+      });
+
+      // --- примитивы (рисуют в текущий ctx) ---
+      function fdR(x, y, w, h, c, rad) { ctx.fillStyle = c; if (rad) { ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill(); } else ctx.fillRect(x, y, w, h); }
+      // прямоугольник с мягким контуром
+      function fdBox(x, y, w, h, c, rad = 0, edge = 'rgba(30,41,59,0.6)') {
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke();
+      }
+      function fdGrad(x1, y1, x2, y2, ...colors) {
+        const g = ctx.createLinearGradient(x1, y1, x2, y2); colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c)); return g;
+      }
+      function fdOval(x, y, rx, ry, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+      function fdShadow(x, rx, a = 0.28, y = 1) { fdOval(x, y, rx, 5, 'rgba(28,25,23,' + a * 0.6 + ')'); fdOval(x, y, rx * 0.78, 3, 'rgba(28,25,23,' + a + ')'); }
+      function fdText(t, x, y, size, c) { ctx.fillStyle = c; ctx.font = 'bold ' + size + 'px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t, x, y); }
+      function fdLine(c, w, pts) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+
+      // холст для кеша; paint рисует в обычных игровых координатах
+      function fdLayer(S, w, h, ox, oy, paint) {
+        const cv = document.createElement('canvas');
+        cv.width = w * S; cv.height = h * S;
+        const main = ctx; ctx = cv.getContext('2d'); ctx.scale(S, S); ctx.translate(ox, oy);
+        paint();
+        ctx = main;
+        return cv;
+      }
+
+      // --- СТЕНА, ПОЛ, РАМЫ ---
+      function fdPaintBack() {
+        const W = ROOM_WIDTHS.room_food;
+        let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        // потолок и балка
+        fdR(0, -270, W, 30, fdGrad(0, -270, 0, -240, '#1e293b', '#334155'));
+        // белый глазурованный кирпич
+        fdR(0, -240, W, 240, '#b8c0c8');
+        for (let row = 0; row < 16; row++) {
+          const y = -240 + row * 15;
+          for (let x = row % 2 ? -16 : 0; x < W; x += 32) {
+            const v = rnd(), L = 232 + Math.floor(v * 14);
+            fdR(x + 0.7, y + 0.7, 30.6, 13.6, 'rgb(' + L + ',' + (L + 3) + ',' + (L + 4) + ')', 1.5);
+            fdR(x + 2, y + 1.4, 28, 1.6, 'rgba(255,255,255,0.75)');
+            fdR(x + 1.5, y + 12.4, 29, 1.6, 'rgba(100,116,139,0.18)');
+            if (v > 0.93) fdOval(x + 4 + rnd() * 22, y + 4 + rnd() * 7, 3 + rnd() * 4, 1.5 + rnd() * 2, 'rgba(120,100,70,0.13)'); // потёртость
+            if (v < 0.035) fdLine('rgba(100,116,139,0.45)', 0.6, [[x + 6, y + 3], [x + 11, y + 7], [x + 14, y + 12]]);         // трещинка
+            if (v > 0.5 && v < 0.56) fdLine('rgba(255,255,255,0.85)', 1.2, [[x + 8, y + 11], [x + 15, y + 3]]);                 // блик глазури
+          }
+        }
+        fdR(0, -240, W, 34, fdGrad(0, -240, 0, -206, 'rgba(15,23,42,0.35)', 'rgba(15,23,42,0)'));
+        fdR(0, -52, W, 52, fdGrad(0, -52, 0, 0, 'rgba(87,70,50,0)', 'rgba(87,70,50,0.16)'));
+        // плинтус
+        fdR(0, -8, W, 8, '#57534e'); fdR(0, -8, W, 1.5, '#a8a29e'); fdR(0, -2, W, 2, '#292524');
+        // пол: плитка с перспективой
+        fdR(0, 0, W, 180, '#8a837c');
+        const rows = [0, 12, 28, 48, 74, 108, 180];
+        for (let r = 0; r < rows.length - 1; r++) {
+          const y1 = rows[r], y2 = rows[r + 1], at = (x, y) => (x - W / 2) * (1 + y / 260) + W / 2;
+          for (let i = -4; i < W / 48 + 4; i++) {
+            const x = i * 48, L = ((i + r) % 2 ? 122 : 140) + Math.floor(rnd() * 9);
+            ctx.fillStyle = 'rgb(' + (L + 10) + ',' + (L + 3) + ',' + (L - 6) + ')';
+            ctx.beginPath(); ctx.moveTo(at(x + 0.6, y1 + 1), y1 + 0.8); ctx.lineTo(at(x + 47.4, y1 + 1), y1 + 0.8);
+            ctx.lineTo(at(x + 47.4, y2), y2 - 0.8); ctx.lineTo(at(x + 0.6, y2), y2 - 0.8); ctx.fill();
+            for (let k = 0; k < 7; k++) fdR(at(x + rnd() * 46, y1), y1 + rnd() * (y2 - y1), 1.4, 1, rnd() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(28,25,23,0.18)');
+          }
+        }
+        fdR(0, 0, W, 9, fdGrad(0, 0, 0, 9, 'rgba(28,25,23,0.4)', 'rgba(28,25,23,0)'));
+        // наружные рамы окон и подоконники
+        FOOD_WINDOWS.forEach(x => {
+          fdR(x - 8, -207, 186, 118, 'rgba(30,41,59,0.18)', 3);
+          fdBox(x - 7, -205, 184, 114, fdGrad(0, -205, 0, -91, '#f8fafc', '#cbd5e1'), 3, '#475569');
+          fdR(x - 1, -199, 172, 102, '#64748b');
+          fdBox(x - 12, -93, 194, 7, fdGrad(0, -93, 0, -86, '#ffffff', '#94a3b8'), 2, '#64748b');
+          fdR(x - 9, -86, 188, 4, 'rgba(51,65,85,0.22)');
+        });
+      }
+
+      // вид за окном: день или лунные сумерки
+      function fdPaintSky(night) {
+        fdR(0, 0, 170, 100, night ? fdGrad(0, 0, 0, 100, '#0b1530', '#31477a') : fdGrad(0, 0, 0, 100, '#7dbdf0', '#e8f6ff'));
+        if (night) {
+          fdOval(134, 24, 15, 15, 'rgba(226,232,240,0.14)'); fdOval(134, 24, 8, 8, '#f1f5f9'); fdOval(131, 22, 2, 2, '#cbd5e1');
+          [[18, 14], [44, 32], [66, 9], [103, 40], [158, 52], [29, 48], [88, 22]].forEach(([x, y]) => fdR(x, y, 1.2, 1.2, '#e2e8f0'));
+        } else [[38, 24, 1], [118, 36, 0.8]].forEach(([x, y, k]) => {
+          [[0, 0, 18, 7], [-12, 4, 12, 5], [13, 4, 14, 5], [3, -5, 10, 7]].forEach(([dx, dy, rx, ry]) => fdOval(x + dx * k, y + dy * k, rx * k, ry * k, 'rgba(255,255,255,0.85)'));
+        });
+        // силуэт завода
+        const far = night ? '#14203f' : '#9db4c9', near = night ? '#0c1428' : '#7f98ad';
+        fdR(0, 78, 170, 22, far); fdR(12, 66, 30, 14, far); fdR(96, 60, 22, 20, far);
+        [[58, 44], [72, 52], [144, 56]].forEach(([x, y]) => { fdR(x, y, 6, 80 - y, near); fdR(x - 1, y, 8, 3, near); });
+        fdR(0, 88, 170, 12, near);
+        if (night) [[18, 72], [30, 72], [103, 68], [48, 92], [130, 93]].forEach(([x, y]) => fdR(x, y, 3, 3, '#fbbf24'));
+      }
+
+      // переплёт и отражения поверх стекла (и дождя)
+      function fdPaintSash() {
+        fdR(0, 0, 170, 9, fdGrad(0, 0, 0, 9, 'rgba(15,23,42,0.35)', 'rgba(15,23,42,0)'));
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        [[14, 24], [46, 7], [100, 18]].forEach(([x, w]) => { ctx.beginPath(); ctx.moveTo(x + 30, 0); ctx.lineTo(x + 30 + w, 0); ctx.lineTo(x + w, 100); ctx.lineTo(x, 100); ctx.fill(); });
+        const bar = (x, y, w, h) => { fdR(x, y, w, h, '#e2e8f0'); fdR(x, y, w > h ? w : 1.2, w > h ? 1.2 : h, '#ffffff'); fdR(w > h ? x : x + w - 1.2, w > h ? y + h - 1.2 : y, w > h ? w : 1.2, w > h ? 1.2 : h, '#94a3b8'); };
+        bar(82, 0, 6, 100); bar(0, 34, 170, 5);
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, 168, 98);
+        fdBox(77, 58, 3, 12, '#94a3b8', 1); fdBox(90, 58, 3, 12, '#94a3b8', 1); // ручки
+      }
+
+      // --- МЕБЕЛЬ И ТЕХНИКА ---
+      function fdWood(x, y, w, h, light, dark) {
+        fdBox(x, y, w, h, fdGrad(0, y, 0, y + h, light, dark), 2, '#5b3413');
+        fdR(x + 2, y + 1, w - 4, 1.4, 'rgba(255,244,214,0.75)');
+        ctx.strokeStyle = 'rgba(92,52,19,0.35)'; ctx.lineWidth = 0.6;
+        for (let i = 0; i < 3; i++) { const yy = y + 3 + i * (h - 4) / 3; ctx.beginPath(); ctx.moveTo(x + 4 + i * 5, yy); ctx.bezierCurveTo(x + w * 0.35, yy - 1.5, x + w * 0.65, yy + 1.5, x + w - 5 - i * 3, yy); ctx.stroke(); }
+      }
+      function fdMug(x, y, color) {
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 5, y - 6, 3, -1.5, 1.5); ctx.stroke();
+        fdBox(x - 5, y - 11, 10, 11, color, [1, 1, 3, 3]); fdOval(x, y - 10.5, 4, 1.3, '#6b3a12'); fdR(x - 3.5, y - 9, 1.5, 7, 'rgba(255,255,255,0.55)');
+      }
+      function fdPlate(x, y) {
+        fdOval(x, y - 2, 13, 3.4, '#f8fafc'); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 0.8; ctx.stroke(); fdOval(x, y - 2.6, 9, 2.1, '#e2e8f0');
+        fdOval(x - 3, y - 4, 4.5, 2.6, '#fde68a'); fdOval(x + 4, y - 3.8, 4, 2.4, '#92400e'); fdOval(x + 1, y - 5.6, 2, 1.2, '#4d7c0f');
+      }
+      function fdNapkins(x, y) {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.moveTo(x - 6, y - 7); ctx.lineTo(x - 3, y - 17); ctx.lineTo(x, y - 12); ctx.lineTo(x + 4, y - 18); ctx.lineTo(x + 6, y - 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+        fdBox(x - 8, y - 9, 16, 9, fdGrad(x - 8, 0, x + 8, 0, '#94a3b8', '#f1f5f9', '#64748b'), 2);
+      }
+      function fdContainer(x, y, lid, food) {
+        fdBox(x - 11, y - 10, 22, 10, 'rgba(226,232,240,0.9)', 2); fdR(x - 8, y - 6, 16, 5, food, 1);
+        fdBox(x - 12, y - 14, 24, 5, lid, 2); fdR(x - 8, y - 13, 10, 1.2, 'rgba(255,255,255,0.7)');
+      }
+      function fdThermos(x, y, color) {
+        fdBox(x - 6, y - 24, 12, 24, color, 2.5); fdR(x - 4, y - 22, 2, 20, 'rgba(255,255,255,0.45)');
+        fdBox(x - 5, y - 31, 10, 7, fdGrad(x - 5, 0, x + 5, 0, '#94a3b8', '#f8fafc', '#64748b'), 1.5); fdR(x - 6, y - 8, 12, 2, '#cbd5e1');
+      }
+
+      function fdPaintDoor() {
+        const x = ROOM_EXIT_X;
+        fdShadow(x, 50, 0.35);
+        fdBox(x - 43, -127, 86, 127, fdGrad(x - 43, 0, x + 43, 0, '#8a5a30', '#5a3210'), 2, '#2c1503');
+        fdBox(x - 38, -122, 76, 122, fdGrad(x - 38, 0, x + 38, 0, '#7a4a20', '#5a3210', '#4a2809'), 0, '#2c1503');
+        [[-112, 46], [-58, 46]].forEach(([y, h]) => {
+          fdBox(x - 28, y, 56, h, 'rgba(0,0,0,0.12)', 2, 'rgba(30,12,0,0.6)');
+          fdR(x - 26, y + h - 2, 52, 1.5, 'rgba(255,214,160,0.3)'); fdR(x + 26, y + 2, 1.5, h - 4, 'rgba(255,214,160,0.3)');
+        });
+        fdBox(x + 16, -63, 6, 16, '#d4a017', 2);
+        fdOval(x + 22, -56, 3.8, 3.8, '#fbbf24'); fdOval(x + 21, -57, 1.3, 1.3, '#fff7d6');
+        [-108, -20].forEach(y => fdR(x - 38, y, 3, 12, '#a8a29e'));
+      }
+
+      function fdPaintFridge() {
+        fdShadow(759, 37, 0.38);
+        fdR(734, -4, 6, 4, '#334155'); fdR(774, -4, 6, 4, '#334155');
+        fdBox(728, -136, 58, 133, fdGrad(728, 0, 786, 0, '#aab6c4', '#f8fafc', '#e2e8f0', '#94a3b8'), 5, '#475569');
+        fdR(734, -131, 7, 122, 'rgba(255,255,255,0.65)', 3); fdR(744, -131, 2, 122, 'rgba(255,255,255,0.4)');
+        fdR(729, -89, 56, 2, '#64748b'); fdR(729, -87, 56, 1.2, '#ffffff');
+        [[-119, 24], [-78, 32]].forEach(([y, h]) => { fdR(773, y + 2, 5, h, 'rgba(30,41,59,0.3)', 2); fdBox(771, y, 5, h, fdGrad(771, 0, 776, 0, '#f8fafc', '#475569'), 2); });
+        fdR(749, -127, 15, 5, '#1d4ed8', 1); // шильдик
+        fdBox(736, -82, 14, 17, '#fef9c3', 1, '#a8a29e'); [-78, -74, -70].forEach(y => fdR(738, y, 10, 1, '#64748b')); fdOval(743, -82, 2, 2, '#dc2626');
+        // на холодильнике контейнеры и термос
+        fdContainer(743, -136, '#16a34a', '#d97706'); fdContainer(743, -150, '#2563eb', '#65a30d'); fdThermos(772, -136, '#b91c1c');
+      }
+
+      function fdPaintCabinet() {
+        fdShadow(845, 58, 0.36);
+        fdBox(794, -56, 100, 56, fdGrad(794, 0, 894, 0, '#a5541c', '#92400e', '#6f300a'), 1, '#3b1a04');
+        [798, 846].forEach(x => {
+          fdBox(x, -51, 44, 44, 'rgba(255,255,255,0.05)', 2, 'rgba(45,20,3,0.7)'); fdR(x + 2, -50, 40, 1.2, 'rgba(255,220,170,0.4)');
+          fdBox(x === 798 ? 835 : 849, -38, 4, 16, '#d6d3d1', 2);
+        });
+        fdR(796, -5, 96, 5, '#3b1a04');
+        fdWood(791, -63, 106, 8, '#8a4a1c', '#451a03');
+        // микроволновка
+        fdBox(798, -94, 54, 31, fdGrad(0, -94, 0, -63, '#64748b', '#1e293b'), 3, '#0f172a');
+        fdR(800, -93, 50, 1.4, 'rgba(255,255,255,0.45)');
+        fdBox(802, -90, 35, 23, fdGrad(802, -90, 837, -67, '#334155', '#020617'), 2, '#94a3b8');
+        ctx.fillStyle = 'rgba(186,230,253,0.22)'; ctx.beginPath(); ctx.moveTo(808, -89); ctx.lineTo(818, -89); ctx.lineTo(808, -68); ctx.lineTo(803, -68); ctx.fill();
+        fdOval(819, -71, 11, 2.2, 'rgba(203,213,225,0.35)');
+        fdBox(837, -88, 2.5, 19, '#cbd5e1', 1);
+        fdR(840, -89, 10, 6, '#052e16', 1);
+        for (let i = 0; i < 6; i++) fdR(841 + (i % 2) * 5, -80 + Math.floor(i / 2) * 4, 3.5, 2.5, '#cbd5e1', 0.5);
+        // подставка чайника
+        fdR(858, -64, 34, 2, 'rgba(15,23,42,0.5)');
+      }
+
+      function fdPaintCooler(x) {
+        fdShadow(x, 30, 0.38);
+        // подставка-диспенсер
+        fdBox(x - 19, -42, 38, 42, fdGrad(x - 19, 0, x + 19, 0, '#cbd5e1', '#ffffff', '#94a3b8'), 3, '#475569');
+        fdBox(x - 14, -16, 28, 12, '#e2e8f0', 2, '#94a3b8');
+        fdR(x - 25, -46, 16, 4, '#2563eb', 1); fdR(x - 25, -45, 4, 9, '#2563eb', 1);
+        // бутыль
+        fdBox(x - 7, -52, 14, 10, 'rgba(96,165,250,0.9)', 2, '#1d4ed8');
+        fdBox(x - 21, -108, 42, 58, fdGrad(x - 21, 0, x + 21, 0, 'rgba(37,99,235,0.85)', 'rgba(147,197,253,0.75)', 'rgba(96,165,250,0.7)', 'rgba(30,64,175,0.85)'), [13, 13, 6, 6], '#1e40af');
+        [-95, -66].forEach(y => { fdR(x - 22, y, 44, 4, 'rgba(59,130,246,0.85)', 2); fdR(x - 20, y, 40, 1.2, 'rgba(255,255,255,0.6)'); });
+        fdR(x - 16, -103, 4, 48, 'rgba(255,255,255,0.55)', 2); fdR(x - 9, -101, 1.5, 40, 'rgba(255,255,255,0.35)'); fdR(x + 14, -96, 2.5, 32, 'rgba(255,255,255,0.25)', 1);
+        fdBox(x - 17, -88, 34, 18, '#f8fafc', 2, '#1d4ed8'); fdText('ВОДА', x, -75, 11, '#1d4ed8');
+        fdBox(x - 9, -115, 18, 8, '#1d4ed8', [3, 3, 1, 1], '#1e3a8a');
+      }
+
+      function fdPaintTables() {
+        FOOD_BENCHES.forEach(b => {
+          fdShadow(b.x, 32, 0.3);
+          [-24, 19].forEach(dx => fdBox(b.x + dx, -22, 5, 22, fdGrad(b.x + dx, 0, b.x + dx + 5, 0, '#7a3f14', '#3b1a04'), 1, '#2c1503'));
+          fdR(b.x - 20, -10, 40, 3, '#451a03');
+          fdWood(b.x - 28, -29, 56, 9, '#d97a26', '#8f3f08');
+        });
+        FOOD_TABLES.forEach((t, i) => {
+          fdShadow(t, 52, 0.32);
+          [-36, 30].forEach(dx => { fdBox(t + dx, -46, 6, 45, fdGrad(t + dx, 0, t + dx + 6, 0, '#334155', '#cbd5e1', '#334155'), 1); fdR(t + dx - 2, -3, 10, 3, '#1e293b', 1); });
+          fdR(t - 32, -16, 64, 3, '#64748b'); fdR(t - 36, -45, 72, 4, 'rgba(30,20,10,0.3)');
+          ctx.fillStyle = '#ecd2a8'; ctx.beginPath(); ctx.moveTo(t - 42, -58); ctx.lineTo(t + 42, -58); ctx.lineTo(t + 46, -54); ctx.lineTo(t - 46, -54); ctx.fill();
+          fdWood(t - 47, -54, 94, 9, '#e6c59a', '#b98a55');
+          if (i) { fdMug(t - 38, -54, '#dc2626'); fdContainer(t - 24, -57, '#f97316', '#a16207'); fdThermos(t + 27, -55, '#0f766e'); fdMug(t + 40, -54, '#f8fafc'); }
+          else { fdPlate(t - 30, -54); fdNapkins(t + 27, -55); fdMug(t + 40, -54, '#2563eb'); }
+        });
+      }
+
+      function fdPaintLampCone() { // пятно света: мягкий конус и блик на полу
+        const y = -212;
+        [[90, 0.11], [70, 0.11], [50, 0.11]].forEach(([w, a]) => {
+          ctx.fillStyle = fdGrad(0, y, 0, 0, 'rgba(254,240,160,' + a * 1.7 + ')', 'rgba(254,240,160,' + a * 0.25 + ')');
+          ctx.beginPath(); ctx.moveTo(-17, y); ctx.lineTo(17, y); ctx.lineTo(w, 0); ctx.lineTo(-w, 0); ctx.fill();
+        });
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 100);
+        g.addColorStop(0, 'rgba(254,243,180,0.45)'); g.addColorStop(1, 'rgba(254,243,180,0)');
+        ctx.save(); ctx.translate(0, 8); ctx.scale(1, 0.22); ctx.fillStyle = g; ctx.fillRect(-100, -100, 200, 200); ctx.restore();
+      }
+
+      // плотность кеша подстраивается под экран, чтобы не масштабировать картинку каждый кадр
+      const fdScale = () => Math.round(100 * Math.max(1, Math.min(3, (window.devicePixelRatio || 1) * sceneZoom('room_food', window.innerWidth, window.innerHeight)))) / 100;
+      function fdBuildArt(S) {
+        const W = ROOM_WIDTHS.room_food, H = FOOD_TOP + FOOD_BOTTOM;
+        foodArt = {
+          S, key: '',
+          front: fdLayer(S, W, H, 0, FOOD_TOP, () => { fdPaintDoor(); fdPaintFridge(); fdPaintCabinet(); fdPaintCooler(934); fdPaintTables(); }),
+          back: fdLayer(S, W, H, 0, FOOD_TOP, fdPaintBack),
+          day: fdLayer(S, 170, 100, 0, 0, () => fdPaintSky(false)),
+          night: fdLayer(S, 170, 100, 0, 0, () => fdPaintSky(true)),
+          sash: fdLayer(S, 170, 100, 0, 0, fdPaintSash),
+          cone: fdLayer(S, 200, 240, 100, 215, fdPaintLampCone),
+          scene: null
+        };
+      }
+
+      // вся неподвижная комната одним слоем; пересобирается только при смене света
+      function fdCompose(lv, dusk) {
+        const art = foodArt, W = ROOM_WIDTHS.room_food, H = FOOD_TOP + FOOD_BOTTOM;
+        art.scene = art.scene || document.createElement('canvas');
+        art.scene.width = art.back.width; art.scene.height = art.back.height;
+        const main = ctx; ctx = art.scene.getContext('2d'); ctx.scale(art.S, art.S); ctx.translate(0, FOOD_TOP);
+        ctx.drawImage(art.back, 0, -FOOD_TOP, W, H);
+        FOOD_WINDOWS.forEach(x => {
+          ctx.drawImage(dusk ? art.night : art.day, x, -198, 170, 100);
+          ctx.drawImage(art.sash, x, -198, 170, 100);
+          if (dusk) return; // дневной свет на полу
+          ctx.fillStyle = 'rgba(224,242,254,0.1)'; ctx.beginPath(); ctx.moveTo(x + 20, 8); ctx.lineTo(x + 150, 8); ctx.lineTo(x + 120, 70); ctx.lineTo(x - 30, 70); ctx.fill();
+        });
+        if (lv > 0) { ctx.globalAlpha = lv; FOOD_TABLES.forEach(x => ctx.drawImage(art.cone, x - 100, -215, 200, 240)); ctx.globalAlpha = 1; }
+        FOOD_TABLES.forEach(x => fdLamp(x, 0, lv));
+        ctx.drawImage(art.front, 0, -FOOD_TOP, W, H);
+        ctx = main;
+      }
+
+      function fdLamp(x, g, lv) {
+        const y = g - 226;
+        fdLine('#0f172a', 2, [[x, g - 270], [x, y]]);
+        fdBox(x - 5, y - 3, 10, 6, '#475569', 2, '#0f172a');
+        ctx.beginPath(); ctx.moveTo(x - 9, y + 1); ctx.bezierCurveTo(x - 13, y + 3, x - 21, y + 8, x - 23, y + 14); ctx.lineTo(x + 23, y + 14); ctx.bezierCurveTo(x + 21, y + 8, x + 13, y + 3, x + 9, y + 1); ctx.closePath();
+        ctx.fillStyle = fdGrad(x - 23, 0, x + 23, 0, '#1f2937', '#64748b', '#334155', '#111827'); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1; ctx.stroke();
+        fdLine('rgba(255,255,255,0.45)', 1.5, [[x - 15, y + 10], [x - 8, y + 4]]);
+        fdR(x - 23, y + 13, 46, 2.5, '#94a3b8', 1);
+        fdOval(x, y + 16, 15, 3.5, '#475569');
+        if (lv > 0) {
+          ctx.globalAlpha = lv;
+          fdOval(x, y + 17, 22, 9, 'rgba(254,240,138,0.3)'); fdOval(x, y + 16, 15, 3.5, '#fef08a'); fdOval(x, y + 15.5, 8, 2, '#ffffff');
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      function fdSwitch(g) {
+        const x = FOOD_SWITCH_X, on = foodLight;
+        fdR(x - 12, g - 130, 28, 32, 'rgba(51,65,85,0.25)', 4);
+        fdBox(x - 14, g - 133, 28, 33, fdGrad(0, g - 133, 0, g - 100, '#ffffff', '#cbd5e1'), 4, foodHover ? '#f59e0b' : '#475569');
+        fdBox(x - 9, g - 128, 18, 17, on ? fdGrad(0, g - 128, 0, g - 111, '#ffffff', '#94a3b8') : fdGrad(0, g - 84, 0, g - 111, '#94a3b8', '#ffffff'), 2, '#64748b');
+        fdText(on ? 'ON' : 'OFF', x, g - (on ? 117 : 116), 7, '#1f2937');
+        fdOval(x, g - 105, 2.2, 2.2, lightsOff() ? '#57534e' : on ? '#22c55e' : '#fb923c');
+      }
+
       function drawShaker(x, y, body, letter) {
-        ctx.fillStyle = body; ctx.fillRect(x - 6, y - 17, 12, 17);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 5, y - 22, 10, 6);
-        ctx.fillStyle = body === '#f8fafc' ? '#0f172a' : '#f8fafc'; ctx.font = 'bold 9px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(letter, x, y - 6);
+        const white = body === '#f8fafc';
+        fdOval(x, y, 8, 2, 'rgba(60,35,10,0.35)');
+        fdBox(x - 6, y - 17, 12, 17, fdGrad(x - 6, 0, x + 6, 0, white ? '#cbd5e1' : '#27272a', white ? '#ffffff' : '#71717a', white ? '#e2e8f0' : '#3f3f46'), [3, 3, 2, 2]);
+        fdBox(x - 5, y - 22, 10, 6, fdGrad(x - 5, 0, x + 5, 0, '#64748b', '#f1f5f9', '#64748b'), [3, 3, 1, 1]);
+        [-2, 0, 2].forEach(dx => fdR(x + dx - 0.5, y - 20.5, 1, 1, '#1f2937'));
+        fdBox(x - 4.5, y - 13, 9, 9.5, white ? '#dbeafe' : '#fef3c7', 1.5, 'rgba(30,41,59,0.5)');
+        fdText(letter, x, y - 5.5, 9, '#0f172a');
       }
 
       function drawFoodRoom(groundY) {
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, roomW(), groundY);
-        drawBricks(0, groundY - 240, roomW(), 240);
-        ctx.fillStyle = '#78716c'; ctx.fillRect(0, groundY, roomW(), 180);
+        const S = fdScale();
+        if (!foodArt || foodArt.S !== S) fdBuildArt(S);
+        const W = roomW(), g = groundY, lv = foodLevel(), top = g - FOOD_TOP, H = FOOD_TOP + FOOD_BOTTOM;
+        const dusk = !foodLight || lightsOff(); // при свете за окном день, без него — сумерки
+        if (foodArt.key !== lv + '|' + dusk) { foodArt.key = lv + '|' + dusk; fdCompose(lv, dusk); }
+        if (top > 0) { // высокий экран: темнота над потолком и провода ламп
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, top + 1);
+          FOOD_TABLES.forEach(x => fdLine('#0f172a', 2, [[x, 0], [x, top + 1]]));
+        }
+        ctx.drawImage(foodArt.scene, 0, top, W, H);
+        if (raining()) {
+          FOOD_WINDOWS.forEach(x => { rainPane(x, g - 198, 170, 100); ctx.drawImage(foodArt.sash, x, g - 198, 170, 100); });
+          // бутыль кулера стоит перед окном — возвращаем её поверх дождя
+          const k = foodArt.S;
+          ctx.drawImage(foodArt.front, 910 * k, (FOOD_TOP - 118) * k, 48 * k, 30 * k, 910, g - 118, 48, 30);
+        }
+        fdSwitch(g);
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
-
-        // два больших окна
-        [190, 450, 880].forEach(x => {
-          ctx.fillStyle = '#475569'; ctx.fillRect(x - 6, groundY - 204, 182, 112);
-          ctx.fillStyle = '#93c5fd'; ctx.fillRect(x, groundY - 198, 170, 100); rainPane(x, groundY - 198, 170, 100);
-          ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.beginPath();
-          ctx.moveTo(x + 85, groundY - 198); ctx.lineTo(x + 85, groundY - 98);
-          ctx.moveTo(x, groundY - 162); ctx.lineTo(x + 170, groundY - 162); ctx.stroke();
-        });
-        // две навесные лампы
-        FOOD_TABLES.forEach(x => {
-          const y = groundY - 232;
-          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
-          const glow = ctx.createLinearGradient(0, y, 0, groundY);
-          glow.addColorStop(0, 'rgba(254,240,138,0.35)'); glow.addColorStop(1, 'rgba(254,240,138,0)');
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(x - 18, y + 14); ctx.lineTo(x + 18, y + 14); ctx.lineTo(x + 90, groundY); ctx.lineTo(x - 90, groundY); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.lineTo(x + 22, y + 14); ctx.lineTo(x - 22, y + 14); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#fef08a'; ctx.fillRect(x - 16, y + 14, 32, 4);
-        });
-        // дверь
-        ctx.fillStyle = '#5a3210'; ctx.fillRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
-        ctx.strokeStyle = nearbyId === 'exit_room' ? '#fbbf24' : '#451a03'; ctx.lineWidth = nearbyId === 'exit_room' ? 4 : 2.5;
-        ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
-        // холодильник
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(728, groundY - 136, 58, 136);
-        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(728, groundY - 136, 58, 136);
-        ctx.beginPath(); ctx.moveTo(728, groundY - 88); ctx.lineTo(786, groundY - 88); ctx.stroke();
-        ctx.fillStyle = '#475569'; ctx.fillRect(774, groundY - 118, 4, 22); ctx.fillRect(774, groundY - 76, 4, 30);
-        // тумба, микроволновка и электрочайник
-        ctx.fillStyle = '#92400e'; ctx.fillRect(794, groundY - 58, 100, 58);
-        ctx.fillStyle = '#451a03'; ctx.fillRect(792, groundY - 62, 104, 6);
-        ctx.fillStyle = '#334155'; ctx.fillRect(798, groundY - 94, 54, 32);
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(803, groundY - 89, 33, 22);
-        ctx.fillStyle = '#4ade80'; ctx.fillRect(840, groundY - 88, 8, 4);
+        if (nearbyId === 'exit_room') { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(ROOM_EXIT_X - 38, g - 122, 76, 122); }
+        // пузырьки в бутыли
+        const t = performance.now() / 1000;
+        for (let i = 0; i < 6; i++) {
+          const k = (t * (0.22 + i % 3 * 0.07) + i * 0.17) % 1;
+          ctx.strokeStyle = 'rgba(255,255,255,' + 0.8 * (1 - k * k) + ')'; ctx.lineWidth = 0.7;
+          ctx.beginPath(); ctx.arc(934 - 12 + (i * 9.7) % 25 + Math.sin(t * 3 + i) * 1.2, g - 54 - k * 48, 1 + i % 3 * 0.6, 0, Math.PI * 2); ctx.stroke();
+        }
+        // блики на технике гаснут вместе со светом
+        const glint = 'rgba(255,255,255,' + 0.45 * lv + ')';
+        fdR(781, g - 128, 2, 112, glint, 1); fdR(930, g - 104, 2, 46, glint, 1); fdR(804, g - 66, 30, 1.2, glint);
+        // экран микроволновки и тёплый пар над горячим чайником
+        if (!lightsOff()) { fdR(841, g - 88, 8, 4, '#4ade80'); }
+        if (fKettle.state === 'heating') fdOval(874, g - 66, 22, 7, 'rgba(56,189,248,0.4)');
         ctx.save(); ctx.translate(874 - KETTLE_X, -6);
-        drawKettle(groundY, nearbyId === 'food_kettle', fKettle, true);
+        drawKettle(groundY, false, fKettle, true);
         ctx.restore();
-        drawWaterBottle(934, groundY);
-        // лавочки и столы
-        FOOD_BENCHES.forEach(b => {
-          ctx.fillStyle = '#451a03'; ctx.fillRect(b.x - 24, groundY - 22, 5, 22); ctx.fillRect(b.x + 19, groundY - 22, 5, 22);
-          ctx.fillStyle = '#b45309'; ctx.fillRect(b.x - 28, groundY - 28, 56, 8);
+        FOOD_TABLES.forEach((tx, i) => {
+          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'salt')) drawShaker(tx - 10, g - 54, '#f8fafc', 'С');
+          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'pepper')) drawShaker(tx + 10, g - 54, '#3f3f46', 'П');
         });
+      }
+
+      // полумрак поверх комнаты и людей, затем свечение и подписи
+      function drawFoodDark(g, left, top, w, h, nearbyId) {
+        const lv = foodLevel(), dark = 1 - lv;
+        if (dark > 0) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(6,12,36,' + 0.64 * dark + ')'; ctx.fillRect(left, top, w, h);
+          ctx.globalAlpha = dark; ctx.globalCompositeOperation = 'lighter';
+          FOOD_WINDOWS.forEach(x => { // лунный свет из окон
+            fdR(x, g - 198, 170, 100, 'rgba(60,90,160,0.2)');
+            ctx.fillStyle = fdGrad(0, g - 98, 0, g + 80, 'rgba(96,130,210,0.16)', 'rgba(96,130,210,0.02)');
+            ctx.beginPath(); ctx.moveTo(x, g - 98); ctx.lineTo(x + 170, g - 98); ctx.lineTo(x + 120, g + 80); ctx.lineTo(x - 50, g + 80); ctx.fill();
+          });
+          ctx.globalCompositeOperation = 'source-over';
+          const halo = (x, y, rad, c) => {
+            const gr = ctx.createRadialGradient(x, y, 1, x, y, rad);
+            gr.addColorStop(0, 'rgba(' + c + ',0.45)'); gr.addColorStop(1, 'rgba(' + c + ',0)');
+            ctx.fillStyle = gr; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+          };
+          const on = foodLight && !lightsOff();
+          halo(FOOD_SWITCH_X, g - 105, 18, on ? '34,197,94' : '251,146,60');
+          fdOval(FOOD_SWITCH_X, g - 105, 2.2, 2.2, lightsOff() ? '#fb923c' : on ? '#22c55e' : '#fdba74');
+          if (!lightsOff()) {
+            fdR(841, g - 88, 8, 4, '#4ade80'); fdText('12:00', 845, g - 84.6, 3.5, '#052e16'); halo(845, g - 86, 16, '74,222,128');
+            if (fKettle.state === 'heating') { fdOval(874, g - 68, 2.5, 2.5, '#22c55e'); halo(874, g - 66, 24, '56,189,248'); }
+          }
+          ctx.restore();
+        }
+        // подписи — поверх полумрака
+        if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, g - 144, '◂ В цех', true, '[E] Выйти');
+        if (nearbyId === 'food_switch' || foodHover) drawNameTag(FOOD_SWITCH_X, g - 144, 'Выключатель', true, lightsOff() ? 'Нет питания' : foodLight ? '[E] Выключить свет' : '[E] Включить свет');
+        if (dark > 0 && fKettle.state === 'heating') drawProgressBar(874, g - 106, fKettle.time / KETTLE_SEC, 'Греется… ' + Math.ceil(KETTLE_SEC - fKettle.time) + ' с');
+        if (nearbyId === 'food_kettle') drawNameTag(854, g - 134, 'Электрочайник', true, mug.where === 'hand' ? '[E] Налить' : fKettle.state === 'idle' ? '[E] Включить' : '[E] Осмотреть');
         FOOD_TABLES.forEach((t, i) => {
-          ctx.fillStyle = '#475569'; ctx.fillRect(t - 36, groundY - 46, 6, 46); ctx.fillRect(t + 30, groundY - 46, 6, 46);
-          ctx.fillStyle = '#d6b48a'; ctx.fillRect(t - 46, groundY - 54, 92, 9);
-          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'salt')) drawShaker(t - 10, groundY - 54, '#f8fafc', 'С');
-          if (!(gameState.seasoningFrom === i && gameState.seasoning === 'pepper')) drawShaker(t + 10, groundY - 54, '#3f3f46', 'П');
-          if (nearbyId === 'table_' + i) drawNameTag(t, groundY - 108, 'Стол', true, gameState.seasoning ? '[E] Положить на место' : '[E] Взять соль или перец');
+          if (nearbyId === 'table_' + i) drawNameTag(t, g - 108, 'Стол', true, gameState.seasoning ? '[E] Положить на место' : '[E] Взять соль или перец');
         });
         const seat = FOOD_BENCHES.find(b => b.id === nearbyId);
-        if (seat) drawNameTag(seat.x, groundY - 46, 'Лавочка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
-        if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
+        if (seat) drawNameTag(seat.x, g - 46, 'Лавочка', true, gameState.isSitting ? '[E] Встать' : '[E] Сесть');
       }
 
       // --- ВНУТРИ КАБИНЕТОВ ---

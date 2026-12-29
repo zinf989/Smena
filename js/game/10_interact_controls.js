@@ -38,7 +38,7 @@
         }
         const exit = { id: 'exit_room', x: ROOM_EXIT_X, range: 70 };
         if (gameState.scene === 'room_food') {
-          return [exit, { id: 'food_kettle', x: 874, range: 45 },
+          return [exit, { id: 'food_switch', x: FOOD_SWITCH_X, range: 28 }, { id: 'food_kettle', x: 874, range: 45 },
             ...FOOD_TABLES.map((t, i) => ({ id: 'table_' + i, x: t, range: 38 })),
             ...FOOD_BENCHES.map(b => ({ id: b.id, x: b.x, range: 38, isBench: true }))];
         }
@@ -171,6 +171,7 @@
         if (near.id.startsWith('worker_')) { talkWorker(near.id); return; }
         if (near.id === 'mazut_barrel') { takeMazut(); return; }
         if (near.id === 'light_box') { useBreaker(); return; }
+        if (near.id === 'food_switch') { toggleFoodLight(); return; }
         if (near.id === 'room_switch') { toggleMasterLight(); return; }
         if (near.id === 'office_switch') { toggleOfficeLight(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }

@@ -946,6 +946,7 @@
         // свет выключен: цех, кабинеты и все в них в полумраке
         if (gameState.scene === 'room_master') drawMasterDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
         else if (ofScene()) drawOfficeDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
+        else if (gameState.scene === 'room_food') drawFoodDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
         else if (DARK_SCENES.includes(gameState.scene) && lightsOff()) {
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }

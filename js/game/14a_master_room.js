@@ -306,7 +306,7 @@
       }
       canvas.addEventListener('pointermove', e => {
         ofHover = ofOnSwitch(e);
-        canvas.style.cursor = ofHover ? 'pointer' : '';
+        canvas.style.cursor = ofHover || foodHover ? 'pointer' : '';
       });
       canvas.addEventListener('pointerdown', e => {
         if (!ofOnSwitch(e)) return;
