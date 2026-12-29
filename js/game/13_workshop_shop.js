@@ -538,7 +538,7 @@
       function cycleWeapon() {
         if (gameState.modalOpen || activeDialogue) return;
         if (heldExt) { showToast('Сначала поставьте огнетушитель'); return; }
-        const list = [null, ...(hammerFrom !== null || cheats.arsenal ? ['hammer'] : []), ...owned];
+        const list = [null, ...weaponList().filter(id => !inDrawer(id))];
         weapon = list[(list.indexOf(weapon) + 1) % list.length];
         firing = 0;
       }
@@ -558,6 +558,7 @@
       }
 
       function toggleHammer(bench) {
+        if (inDrawer('hammer')) { drawerNote('Молоток'); return; }
         if (hammerFrom !== null) { hammerFrom = null; if (weapon === 'hammer') weapon = null; return; }
         if (heldExt || gameState.heldDrinks.length) { startDialogue([{ speaker: 'Иванна', text: 'Сначала освободите руки!' }]); return; }
         hammerFrom = bench; weapon = 'hammer';
@@ -621,7 +622,7 @@
       });
 
       function updateZombies(dt) {
-        weaponBtn.style.display = hammerFrom !== null || owned.size ? '' : 'none';
+        weaponBtn.style.display = weaponList().some(id => !inDrawer(id)) ? '' : 'none';
         if (cheats.arsenal) for (const k in WEAPONS) if (WEAPONS[k].ammo) ammo[k] = WEAPONS[k].ammo;
         const label = '🔧 ' + (weapon ? WEAPONS[weapon].name + (WEAPONS[weapon].ammo ? ' · ' + (weapon === 'shotgun' ? shells + '/' + (ammo.shotgun - shells) : Math.ceil(ammo[weapon])) : '') : 'Без оружия') + ' [Q]';
         if (weaponBtn.textContent !== label) weaponBtn.textContent = label;

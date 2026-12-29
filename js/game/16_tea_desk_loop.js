@@ -430,7 +430,6 @@
           bar.appendChild(b); return b;
         };
         button('🚶 Встать', standUp);
-        const putButton = button('📥 Положить', openDrawerBox);
         let drawerOpen = false;
         root.append(renderer.domElement, bar);
         document.body.appendChild(root);
@@ -495,6 +494,15 @@
           clickable.push(front);
           return { g, front };
         });
+        // кнопка «Положить» лежит на дне верхнего ящика и выезжает вместе с ним
+        const putPlate = picture(0.28, 0.13, canvasTexture(560, 260, (g, w, h) => {
+          g.fillStyle = '#f59e0b'; g.fillRect(0, 0, w, h);
+          g.fillStyle = '#111827'; g.fillRect(14, 14, w - 28, h - 28);
+          g.fillStyle = '#fde68a'; g.font = 'bold 88px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('📥 Положить', w / 2, h / 2, w - 60);
+        }), 0, -0.012, -0.13, drawers[0].g);
+        putPlate.rotation.x = -Math.PI / 2;
+        clickable.push(putPlate);
 
         // монитор
         const screenTex = canvasTexture(1024, 576, (g, w, h) => {
@@ -624,7 +632,8 @@
           ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
           const hit = ray.intersectObjects(clickable)[0];
           if (!hit) return;
-          if (hit.object === drawers[0].front) { drawerOpen = !drawerOpen; playPaperRustle(); if (drawerOpen) { aim.yaw = -0.35; aim.pitch = -0.5; } }
+          if (hit.object === putPlate) { if (drawerOpen) openDrawerBox(); }
+          else if (hit.object === drawers[0].front) { drawerOpen = !drawerOpen; playPaperRustle(); if (drawerOpen) { aim.yaw = -0.35; aim.pitch = -0.5; } }
           else if (hit.object === drawers[1].front) showToast('Нижнее отделение пока не открывается');
           else if (hit.object === cupHit) mug.where === 'hand' ? sipMug() : takeMug();
           else if (hit.object === coaster) { if (mug.where === 'hand') putMug(); else takeMug(); }
@@ -634,10 +643,9 @@
         let w = 0, h = 0;
         return {
           root, aim, now,
-          closeDrawer() { drawerOpen = false; drawers[0].g.position.z = 0.165; putButton.style.display = 'none'; },
+          closeDrawer() { drawerOpen = false; drawers[0].g.position.z = 0.165; },
           draw() {
             drawers[0].g.position.z += ((drawerOpen ? 0.395 : 0.165) - drawers[0].g.position.z) * 0.2;
-            putButton.style.display = drawerOpen ? '' : 'none';
             if (w !== innerWidth || h !== innerHeight) {
               w = innerWidth; h = innerHeight;
               renderer.setSize(w, h, false);

@@ -23,8 +23,14 @@
           [1125, 7, civil('#475569', '#4a2c14')]
         ];
         // выходят из проходной по одному примерно каждые 2,4 с: за минуту все успевают собраться
+        // домой все едут в гражданском: без касок и спецовок
+        const casual = ['jacket', 'hoodie', 'sweater', 'coat'];
+        const coats = ['#334155', '#7c2d12', '#14532d', '#1e3a8a', '#6b21a8', '#9f1239', '#475569', '#0f766e'];
+        const plain = (look, i) => ({ ...look, workRobe: false, helmetColor: null, isOffice: true, casual: casual[i % 4],
+          shortHair: look.longHair ? null : ['#3f2a1d', '#1f2937', '#6b4f3a', '#9ca3af'][i % 4],
+          jacketColor: coats[i % 8], accentColor: '#cbd5e1', pantsColor: i % 3 ? '#1f2937' : '#334155' });
         return list.map(([spot, lane, look, name, sit], i) => ({
-          spot, lane, look, name, sit: !!sit, x: CP_STREET_DOOR_X, delay: 0.5 + i * 2.4 + Math.random(),
+          spot, lane, look: plain(look, i), name, sit: !!sit, x: CP_STREET_DOOR_X, delay: 0.5 + i * 2.4 + Math.random(),
           speed: 85 + Math.random() * 25, walk: 0, facing: -1, alpha: 0, state: 'go'
         }));
       }

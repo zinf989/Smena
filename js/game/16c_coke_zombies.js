@@ -87,7 +87,7 @@
         czArm();
       }
       function czArm() { // внизу в руки берётся своё оружие, если оно есть
-        if (!weapon) weapon = hammerFrom !== null ? 'hammer' : [...owned][0] || null;
+        if (!weapon) weapon = weaponList().find(id => !inDrawer(id)) || null;
       }
 
       // раздавливание ДСМ: куски и красное пятно

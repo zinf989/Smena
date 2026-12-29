@@ -74,7 +74,7 @@
         const gridEl = inventoryDialog.querySelector('.inventory-grid');
         gridEl.style.gridTemplateColumns = 'repeat(' + (BACKPACK_SLOTS > 6 ? 4 : 3) + ',minmax(0,1fr))';
         gridEl.querySelectorAll('span.inventory-slot').forEach(s => s.remove());
-        const weapons = [...(hammerFrom !== null || cheats.arsenal ? ['hammer'] : []), ...owned];
+        const weapons = weaponList().filter(id => !inDrawer(id));
         const items = [
           ...canteenItems().map(i => ({ name: i[1], icon: i[0] })),
           ...ownedItems().filter(i => i[0] !== 'phone' && !inDrawer(i[0])).map(i => ({ id: i[0], name: i[2], icon: i[1] })),

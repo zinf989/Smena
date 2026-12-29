@@ -217,10 +217,28 @@
         ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 15, g - 58, 12, 1.5);
       }
 
+      // личный шкафчик Иванны: глухая литая дверь, внутри тот же сейф, что и в столе
+      function drawIvannaLocker(groundY, near) {
+        const x = SAFE_LOCKER_X, y = groundY - 132;
+        const r = (c, a, b, w, h, rad = 2) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x + a, y + b, w, h, rad); ctx.fill(); };
+        r('rgba(20,12,6,0.3)', -24, 129, 48, 6, 3);
+        r('#334155', -22, 0, 44, 132, 3); r('#1f2937', -20, 128, 6, 4); r('#1f2937', 14, 128, 6, 4);
+        const steel = ctx.createLinearGradient(x - 18, 0, x + 18, 0);
+        steel.addColorStop(0, '#94a3b8'); steel.addColorStop(0.45, '#718096'); steel.addColorStop(1, '#55647a');
+        r(steel, -18, 4, 36, 122); r('#cbd5e1', -18, 4, 36, 1.5); r('#334155', -18, 124.5, 36, 1.5);
+        r('#1f2937', -20, 18, 4, 12); r('#1f2937', -20, 100, 4, 12);              // петли
+        r('#e2e8f0', -13, 20, 28, 12, 1);                                          // табличка
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 7px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ИВАННА', x + 1, y + 28.5, 26);
+        r('#1f2937', 9, 62, 5, 20); r('#e2e8f0', 10, 63, 2, 18, 1);                // ручка
+        ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(x + 11.5, y + 90, 2, 0, Math.PI * 2); ctx.fill(); r('#111827', 10.8, 90, 1.4, 4, 0);
+        if (near) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.strokeRect(x - 22, y, 44, 132); }
+      }
+
       function drawMasterRoom(groundY, nearbyId) {
         if (!mrArt) mrArt = mrPaintStatic();
         ctx.drawImage(mrArt.cv, 0, groundY - mrArt.TOP, mrArt.W, mrArt.H);
         if (nearbyId === 'exit_room') { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122); }
+        drawIvannaLocker(groundY, nearbyId === 'ivanna_locker');
         mrExitSign(groundY);
         mrClock(groundY);
         mrLamps(groundY);
@@ -245,6 +263,7 @@
         if (nearbyId === 'kettle') drawNameTag(KETTLE_X - 20, groundY - 128, 'Электрочайник', true, mug.where === 'hand' ? '[E] Налить' : kettle.state === 'idle' ? '[E] Включить' : '[E] Осмотреть');
         if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 156, '◂ В цех', true, '[E] Выйти');
         if (nearbyId === 'pc') drawNameTag(290, groundY - 102, 'Стол Иванны', true, '[E] Сесть');
+        if (nearbyId === 'ivanna_locker') drawNameTag(SAFE_LOCKER_X + 34, groundY - 150, 'Шкафчик Иванны', true, '[E] Открыть');
         if (nearbyId === 'printer') drawNameTag(420, groundY - 128, 'Принтер LP01', true, '[E] Проверить');
         if (nearbyId === 'master' && master.state !== 'away') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
       }

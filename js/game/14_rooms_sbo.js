@@ -775,7 +775,7 @@
         } else if (jobStep === 2 && inDrawer('mazut')) {
           startDialogue([say('А мазут? Ты его в ящике стола оставила, что ли?')]);
         } else if (jobStep === 2 && weapon !== 'hammer') {
-          startDialogue([say('Мазут вижу. А молоток? Возьми на столе в конце цеха.')]);
+          startDialogue([say(inDrawer('hammer') ? 'Мазут вижу. А молоток? Достань из своего сейфа.' : 'Мазут вижу. А молоток? Возьми на столе в конце цеха.')]);
         } else if (jobStep === 2) {
           startDialogue([
             ivannaLine('Вот мазут и молоток.'),

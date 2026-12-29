@@ -43,7 +43,7 @@
             ...FOOD_BENCHES.map(b => ({ id: b.id, x: b.x, range: 38, isBench: true }))];
         }
         if (gameState.scene === 'room_master') {
-          return [exit, { id: 'room_switch', x: MR_SWITCH_X, range: 40 }, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
+          return [exit, { id: 'ivanna_locker', x: SAFE_LOCKER_X, range: 34 }, { id: 'room_switch', x: MR_SWITCH_X, range: 40 }, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
         if (gameState.scene === 'room_pass') return [exit, { id: 'pass_clerk', x: 540, range: 90 }];
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
@@ -174,6 +174,7 @@
         if (near.id === 'light_box') { useBreaker(); return; }
         if (near.id === 'food_switch') { toggleFoodLight(); return; }
         if (near.id === 'room_switch') { toggleMasterLight(); return; }
+        if (near.id === 'ivanna_locker') { openDrawerBox(); return; }
         if (near.id === 'office_switch') { toggleOfficeLight(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
@@ -499,46 +500,105 @@
       const DRAWER_SLOTS = 12;
       const drawer = new Set(); // ключи убранных вещей
       const inDrawer = key => drawer.has(key);
-      const drawerNote = what => showToast(what + ' в ящике стола в кабинете мастера');
+      const drawerNote = what => showToast(what + ' в сейфе Иванны (стол или шкафчик в кабинете мастера)');
       // всё, что сейчас есть у Иванны: [ключ, значок, название]
       const ownedItems = () => [['phone', '📱', 'Redmi 14'],
         ...(gameState.hasPass ? [['pass', '🪪', 'Пропуск']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
         ...(jobStep === 5 ? [['materials', '📦', 'Материалы']] : []), ...(paperStep === 1 ? [['docs', '📄', 'Документы']] : [])];
 
+      // оружие Иванны: молоток (взят со стола) и купленное в магазине
+      const weaponList = () => [...(hammerFrom !== null || cheats.arsenal ? ['hammer'] : []), ...owned];
+      const safeItems = () => [...ownedItems(), ...weaponList().map(id => [id, weaponIcon(id), WEAPONS[id].name, true])];
+      const SAFE_LOCKER_X = 26; // шкафчик слева от выходной двери
+      const slotPos = new Map(); // ключ -> номер ячейки (в рюкзаке или в сейфе)
+      let safeCells = [[], []];  // что сейчас лежит по ячейкам: [рюкзак, сейф]
+
       const drawerBox = document.createElement('div');
-      drawerBox.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.75);padding:8px;color:#f1f5f9;font-family:Inter,sans-serif';
+      drawerBox.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.75);padding:8px;color:#f1f5f9;font-family:Inter,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none';
       document.body.appendChild(drawerBox);
+      function layoutCells(items, size) {
+        const cells = Array(size).fill(null), rest = [];
+        for (const it of items) {
+          const i = slotPos.get(it[0]);
+          if (i >= 0 && i < size && !cells[i]) cells[i] = it; else rest.push(it);
+        }
+        for (const it of rest) {
+          const i = cells.indexOf(null);
+          if (i >= 0) { cells[i] = it; slotPos.set(it[0], i); }
+        }
+        return cells;
+      }
       function renderDrawerBox() {
-        const owned = ownedItems();
-        drawer.forEach(key => { if (!owned.some(i => i[0] === key)) drawer.delete(key); });
-        const grid = (title, items, slots, cols, store) =>
-          '<div style="flex:1 1 0;min-width:0;max-width:' + cols * 84 + 'px"><div style="font-weight:800;font-size:14px;margin-bottom:6px">' + title + '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:6px">' +
-          Array.from({ length: slots }, (_, i) => {
-            const it = items[i];
-            return '<button type="button"' + (it ? ' data-key="' + it[0] + '" data-store="' + (store ? 1 : 0) + '"' : ' disabled') +
-              ' style="height:min(64px,18vh);border-radius:10px;border:2px ' + (it ? 'solid #64748b' : 'dashed #334155') + ';background:' + (it ? '#1b2940' : 'transparent') +
-              ';color:#f1f5f9;font-size:11px;font-weight:700;line-height:1.2;overflow:hidden">' + (it ? '<div style="font-size:20px">' + it[1] + '</div>' + it[2] : '') + '</button>';
-          }).join('') + '</div></div>';
-        drawerBox.innerHTML = '<div style="background:#0f172a;border:2px solid #b45309;border-radius:14px;padding:12px;width:min(600px,100%);max-height:100%;overflow:auto">' +
-          '<div style="display:flex;gap:14px;justify-content:center">' +
-          grid('Рюкзак', owned.filter(i => !drawer.has(i[0])), BACKPACK_SLOTS, 3, true) +
-          grid('Ящик стола', owned.filter(i => drawer.has(i[0])), DRAWER_SLOTS, 4, false) +
-          '</div><div style="font-size:11px;color:#94a3b8;margin:8px 0">Нажми на вещь, чтобы переложить.</div>' +
+        const all = safeItems();
+        drawer.forEach(key => { if (!all.some(i => i[0] === key)) drawer.delete(key); });
+        safeCells = [layoutCells(all.filter(i => !drawer.has(i[0])), BACKPACK_SLOTS), layoutCells(all.filter(i => drawer.has(i[0])), DRAWER_SLOTS)];
+        const grid = (title, side) =>
+          '<div style="flex:1 1 0;min-width:0;max-width:340px"><div style="font-weight:800;font-size:14px;margin-bottom:6px">' + title + '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">' +
+          safeCells[side].map((it, i) =>
+            '<button type="button" data-slot="' + i + '" data-side="' + side + '"' + (it ? ' data-key="' + it[0] + '"' : '') +
+              ' style="height:min(64px,18vh);min-width:0;padding:2px;touch-action:none;border-radius:10px;border:2px ' + (it ? 'solid #64748b' : 'dashed #334155') + ';background:' + (it ? '#1b2940' : 'transparent') +
+              ';color:#f1f5f9;font-size:10px;font-weight:700;line-height:1.1;overflow:hidden">' +
+              (it ? '<div style="height:24px;font-size:19px;pointer-events:none">' + (it[3] ? '<div style="width:26px;height:24px;margin:auto">' + it[1] + '</div>' : it[1]) + '</div>' + it[2] : '') + '</button>'
+          ).join('') + '</div></div>';
+        drawerBox.innerHTML = '<div style="background:#0f172a;border:2px solid #b45309;border-radius:14px;padding:12px;width:min(720px,100%);max-height:100%;overflow:auto">' +
+          '<div style="display:flex;gap:14px;justify-content:center">' + grid('Рюкзак', 0) + grid('Сейф Иванны (стол и шкафчик)', 1) +
+          '</div><div style="font-size:11px;color:#94a3b8;margin:8px 0">Перетащи вещь в нужную ячейку или просто нажми на неё.</div>' +
           '<button type="button" data-close style="width:100%;min-height:40px;border-radius:9px;background:#fbbf24;color:#111827;font-weight:800">Закрыть</button></div>';
+      }
+      // переложить вещь в ячейку; если там занято — вещи меняются местами
+      function moveItem(key, side, index) {
+        const from = drawer.has(key) ? 1 : 0, fromIndex = slotPos.get(key);
+        const other = safeCells[side][index];
+        const put = (k, s, i) => { if (s) drawer.add(k); else drawer.delete(k); slotPos.set(k, i); };
+        put(key, side, index);
+        if (other && other[0] !== key) put(other[0], from, fromIndex);
+        if (weapon && drawer.has(weapon)) { weapon = null; firing = 0; swing = null; reload = null; } // убранным оружием не пользуются
+        playPaperRustle(); renderDrawerBox();
       }
       function openDrawerBox() {
         gameState.modalOpen = true; renderDrawerBox(); drawerBox.style.display = 'flex';
       }
       function closeDrawerBox() {
+        endDrag();
         drawerBox.style.display = 'none'; gameState.modalOpen = false;
       }
+      // перетаскивание пальцем или мышью
+      let drag = null;
+      function endDrag() { if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
+      drawerBox.addEventListener('pointerdown', e => {
+        const cell = e.target.closest('[data-key]');
+        if (cell && !drag) drag = { cell, key: cell.dataset.key, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+      });
+      addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.ghost) {
+          if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+          const box = drag.cell.getBoundingClientRect();
+          drag.ghost = drag.cell.cloneNode(true);
+          Object.assign(drag.ghost.style, { position: 'fixed', zIndex: 61, width: box.width + 'px', height: box.height + 'px', pointerEvents: 'none', opacity: 0.9, borderColor: '#fbbf24', color: '#f1f5f9', transform: 'translate(-50%,-50%) scale(1.1)' });
+          document.body.appendChild(drag.ghost);
+          drag.cell.style.opacity = 0.35;
+        }
+        drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+      });
+      addEventListener('pointerup', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { key, ghost } = drag;
+        endDrag();
+        if (!ghost) return; // обычное нажатие обработает click
+        const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-slot]');
+        if (to && drawerBox.contains(to)) moveItem(key, Number(to.dataset.side), Number(to.dataset.slot));
+        else renderDrawerBox();
+      });
+      addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { endDrag(); renderDrawerBox(); } });
       drawerBox.addEventListener('click', e => {
         const btn = e.target.closest('button');
         if (!btn) return;
         if (btn.hasAttribute('data-close')) { closeDrawerBox(); return; }
-        if (btn.dataset.store === '1') drawer.add(btn.dataset.key); else drawer.delete(btn.dataset.key);
-        playPaperRustle(); renderDrawerBox();
+        if (!btn.dataset.key) return;
+        const side = btn.dataset.side === '1' ? 0 : 1, free = safeCells[side].indexOf(null);
+        if (free >= 0) moveItem(btn.dataset.key, side, free);
       });
 
       function selectPhone(selected) {

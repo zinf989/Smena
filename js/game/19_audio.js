@@ -3,7 +3,7 @@
       for (const k of ['steps', 'shop_amb', 'hum', 'wind', 'birds', 'crowd']) SFX_DATA[k] = 'sound/' + k + '.mp3';
 
       // громкости: меняйте здесь
-      const VOL = { step: 0.2, npcStep: 0.22, shop: 0.4, hum: 0.55, wind: 0.45, birds: 0.3, crowd: 0.45 };
+      const VOL = { step: 0.2, npcStep: 0.22, shop: 0.4, shopRoom: 0.16, shopDoor: 0.3, hum: 0.55, wind: 0.45, birds: 0.3, crowd: 0.45 };
       const HEAR_DIST = 420; // дальше этого шаги НПС не слышны
       const audioLive = () => audioCtx && audioCtx.state === 'running' && !soundMuted && !mmOpen && !document.hidden;
 
@@ -78,9 +78,11 @@
         if (!b) {
           if (!volume) return;
           b = beds[name] = { gain: audioCtx.createGain(), next: 0 };
-          b.gain.gain.value = 0; b.gain.connect(audioCtx.destination);
+          b.gain.gain.value = 0;
+          b.filter = audioCtx.createBiquadFilter(); b.filter.type = 'lowpass'; b.filter.frequency.value = 20000;
+          b.gain.connect(b.filter); b.filter.connect(audioCtx.destination);
         }
-        b.gain.gain.setTargetAtTime(volume, t, 0.4);
+        b.gain.gain.setTargetAtTime(volume, t, name === 'shop_amb' ? 0.15 : 0.4);
         if (volume && t >= b.next) {
           const len = name === 'hum' ? 4 : 7 + Math.random() * 4;
           playPiece(name, len, 1.2, b.gain);
@@ -92,7 +94,10 @@
       function ambience() {
         const s = gameState.scene, street = s === 'checkpoint_street', outside = street || s === 'yard';
         const toBreaker = Math.abs(gameState.playerX - BREAKER_X);
-        bed('shop_amb', s === 'workshop' ? VOL.shop : 0);
+        // в кабинетах ЖДЦ цех слышен приглушённо; у начальника при открытой двери — громче
+        const inRoom = /^room_(master|econ|chief|food)$/.test(s), doorOpen = s === 'room_chief' && chief.doorT > 0;
+        bed('shop_amb', s === 'workshop' ? VOL.shop : doorOpen ? VOL.shopDoor : inRoom ? VOL.shopRoom : 0);
+        if (beds.shop_amb) beds.shop_amb.filter.frequency.setTargetAtTime(doorOpen ? 3500 : inRoom ? 700 : 20000, audioCtx.currentTime, 0.15);
         bed('wind', outside ? VOL.wind : 0);
         bed('hum', s === 'workshop' && workshopLightsOn && !isZhdcInfected() && toBreaker < 230 ? VOL.hum * Math.min(1, (230 - toBreaker) / 150) : 0);
         // гул толпы на остановке: только когда собралось хотя бы 4 человека, чем дальше — тем тише

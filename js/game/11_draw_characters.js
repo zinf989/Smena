@@ -961,6 +961,10 @@
           ctx.strokeRect(1, -80 + c - bob, 7, 5);
           ctx.beginPath(); ctx.moveTo(1, -78 + c - bob); ctx.lineTo(-6, -77 + c - bob); ctx.stroke();
         }
+        if (opts.shortHair) { // короткая стрижка, когда без каски
+          const hy = -76 + c - bob;
+          ctx.fillStyle = opts.shortHair; ctx.beginPath(); ctx.arc(0, hy, 11.6, Math.PI * 0.8, Math.PI * 1.85); ctx.lineTo(-2, hy - 3); ctx.fill();
+        }
         if (mustache) { ctx.fillStyle = '#6b4f3a'; ctx.fillRect(4, -72 + c - bob, 6, 1.6); }
         if (smoking) {
           ctx.fillStyle = '#f8fafc'; ctx.fillRect(8, -73 + c - bob, 8, 2.5);
