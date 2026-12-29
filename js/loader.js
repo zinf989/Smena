@@ -23,6 +23,7 @@
     '13d_molotov',
     '13e_sounds',
     '14_rooms_sbo',
+    '14a_master_room',
     '15_puddles',
     '15a_weapon_icons_inspect',
     '16_tea_desk_loop',
