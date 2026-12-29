@@ -820,7 +820,7 @@
               if (gameState.isMovingRight && prevX <= L) gameState.playerX = Math.min(gameState.playerX, L);
               if (gameState.isMovingLeft && prevX >= R) gameState.playerX = Math.max(gameState.playerX, R);
             }
-            gameState.playerX = Math.max(46, Math.min(worldW - 46, gameState.playerX));
+            gameState.playerX = Math.max(46 - (gameState.scene === 'room_master' ? MR_LEFT : 0), Math.min(worldW - 46, gameState.playerX));
           }
         }
 
@@ -874,7 +874,8 @@
         const sceneW = getCurrentWorldWidth();
         const busCam = view || kick ? null : busCameraX();
         const focusX = view ? view.x : kick ? kick.x : busCam ?? gameState.playerX;
-        const targetCamX = framedCameraX(busCam === null ? sceneW : STREET_VIEW_W, viewW, focusX);
+        const pad = gameState.scene === 'room_master' ? MR_LEFT : 0;
+        const targetCamX = framedCameraX((busCam === null ? sceneW : STREET_VIEW_W) + pad, viewW, focusX + pad) - pad;
         if ((view && view.scene !== gameLoop.viewScene) || gameLoop.viewW !== viewW) cameraX = targetCamX;
         gameLoop.viewScene = view ? view.scene : null;
         gameLoop.viewW = viewW;

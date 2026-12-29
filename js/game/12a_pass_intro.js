@@ -47,9 +47,47 @@
         else if (!gameState.passRefused) refuseNoPass();
       }
 
+      // пропуск лежит в сейфе: охранник не пропускает
+      function guardWantsPass() {
+        gameState.isMovingLeft = gameState.isMovingRight = false; gameState.walkPhase = 0;
+        const guard = text => passLine('Охранник Сергей', text);
+        const me = text => ({ ...passLine('Иванна', text), mood: 'scared' });
+        startDialogue([{ ...guard('Стоп, а пропуск где? Без него не пропущу. Вернитесь и заберите или пишите заявление о пропаже.'), ivanna: 'scared', choices: [
+          { label: 'Вернусь поищу', pick: () => startDialogue([me('Ой, кажется я его в цеху или на бане оставила..сейчас вернусь посмотрю..')]) },
+          { label: 'Напишу заявление о пропаже', pick: () => {
+            const inside = gameState.playerX > CP_TURNSTILE_X;
+            startDialogue([me('Ой, кажется я его в цеху или на бане оставила.. Лучше напишу заявление.'),
+              guard(inside ? 'Ладно, пропущу к окошку. Отдел пропусков вон там, за дверью.' : 'Отдел пропусков вон там, за дверью.')],
+              () => { if (inside) turnstileOpenUntil = Date.now() + 8000; });
+          } }
+        ] }]);
+      }
+
+      // в окошке оформляют пропуск пару секунд, потом выдают
+      function issuePass(words, done) {
+        passIssuing = true; gameState.modalOpen = true;
+        showToast('Оформляется пропуск…');
+        setTimeout(() => {
+          passIssuing = false; gameState.modalOpen = false;
+          startDialogue([passLine('Женщина в окошке', words), passLine('Иванна', 'Спасибо!')], done);
+        }, 3200);
+      }
+
       function talkPassClerk() {
         gameState.facing = gameState.playerX < PASS_WINDOW_X ? 1 : -1;
         const woman = text => passLine('Женщина в окошке', text);
+        if (gameState.hasPass && inDrawer('pass')) {
+          startDialogue([{ ...woman('Здравствуйте. Что у вас случилось?'), choices: [
+            { label: 'Написать заявление о пропаже', pick: () => startDialogue([
+              { ...passLine('Иванна', 'Я потеряла пропуск. Хочу написать заявление о пропаже.'), mood: 'scared' },
+              woman('Пишите. Старый пропуск аннулируем и оформим новый.')
+            ], () => issuePass('Вот ваш новый пропуск. Больше не теряйте.', () => {
+              drawer.delete('pass'); slotPos.delete('pass'); updateQuestUI(); showToast('Получено: новый пропуск');
+            })) },
+            { label: 'Сначала поищу', pick: () => startDialogue([passLine('Иванна', 'Извините, я сначала ещё поищу.')]) }
+          ] }]);
+          return;
+        }
         if (gameState.hasPass) {
           startDialogue([woman('Пропуск вы уже получили. На инструктаж — в заводоуправление.')]);
           return;
@@ -58,17 +96,8 @@
           woman('Здравствуйте. Что вам нужно?'),
           passLine('Иванна', 'Я сегодня впервые пришла на работу. Меня направили оформить пропуск.'),
           woman('Понятно. Назовите фамилию и подождите немного.')
-        ], () => {
-          passIssuing = true; gameState.modalOpen = true;
-          showToast('Оформляется пропуск…');
-          setTimeout(() => {
-            passIssuing = false; gameState.modalOpen = false;
-            startDialogue([
-              woman('Вот ваш пропуск. Не теряйте его. А теперь вам нужно пройти инструктаж по охране труда. Обратитесь в заводоуправление.'),
-              passLine('Иванна', 'Спасибо!')
-            ], () => { gameState.hasPass = true; updateQuestUI(); showToast('Получено: пропуск (в рюкзаке)'); });
-          }, 3200);
-        });
+        ], () => issuePass('Вот ваш пропуск. Не теряйте его. А теперь вам нужно пройти инструктаж по охране труда. Обратитесь в заводоуправление.',
+          () => { gameState.hasPass = true; updateQuestUI(); showToast('Получено: пропуск (в рюкзаке)'); }));
       }
 
       // --- ОТДЕЛ ПРОПУСКОВ ---

@@ -1,5 +1,6 @@
       // --- КАБИНЕТ МАСТЕРА УЧАСТКА (ЖДЦ): интерьер и выключатель света ---
       const MR_SWITCH_X = 182, MR_LAMPS = [235, 420, 760];
+      const MR_LEFT = 100; // запас комнаты слева от нуля: место для шкафчика Иванны
       let masterLight = true, mrArt = null;
       const masterDark = () => !masterLight || lightsOff();
 
@@ -23,9 +24,9 @@
       // неподвижная часть комнаты рисуется один раз; y = 0 — пол
       function mrPaintStatic() {
         const W = ROOM_WIDTHS.room_master, TOP = 260, BOTTOM = 180, S = 2;
-        const cv = document.createElement('canvas'); cv.width = W * S; cv.height = (TOP + BOTTOM) * S;
-        const main = ctx; ctx = cv.getContext('2d'); ctx.scale(S, S); ctx.translate(0, TOP);
-        const r = (x, y, w, h, c, rad) => { ctx.fillStyle = c; if (rad) { ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill(); } else ctx.fillRect(x, y, w, h); };
+        const cv = document.createElement('canvas'); cv.width = (W + MR_LEFT) * S; cv.height = (TOP + BOTTOM) * S;
+        const main = ctx; ctx = cv.getContext('2d'); ctx.scale(S, S); ctx.translate(MR_LEFT, TOP);
+        const r = (x, y, w, h, c, rad) => { if (x === 0 && w === W) { x = -MR_LEFT; w = W + MR_LEFT; } ctx.fillStyle = c; if (rad) { ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill(); } else ctx.fillRect(x, y, w, h); };
         const line = (c, w, pts) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
         const text = (t, x, y, size, c, max) => { ctx.fillStyle = c; ctx.font = 'bold ' + size + 'px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t, x, y, max); };
         const shadow = (x, rx, a) => { ctx.fillStyle = 'rgba(20,12,6,' + (a || 0.3) + ')'; ctx.beginPath(); ctx.ellipse(x, 1, rx, 4.5, 0, 0, Math.PI * 2); ctx.fill(); };
@@ -47,7 +48,7 @@
         for (let y = 0, row = 0; y < BOTTOM; row++) {
           const h = 10 + row * 1.6;
           r(0, y, W, h, row % 2 ? 'rgba(255,225,180,0.06)' : 'rgba(40,20,5,0.07)'); r(0, y, W, 1, 'rgba(40,22,8,0.45)');
-          for (let x = (row % 3) * 47; x < W; x += 140) r(x, y, 1.2, h, 'rgba(40,22,8,0.4)');
+          for (let x = (row % 3) * 47 - 140; x < W; x += 140) r(x, y, 1.2, h, 'rgba(40,22,8,0.4)');
           y += h;
         }
         for (let i = 0; i < 130; i++) r(rnd() * W, 3 + rnd() * 110, 4 + rnd() * 16, 1, rnd() > 0.4 ? 'rgba(255,235,200,0.16)' : 'rgba(30,15,5,0.22)');
@@ -128,7 +129,7 @@
         // тени под мебелью
         shadow(290, 52); shadow(420, 52); shadow(690, 52); shadow(828, 36); shadow(905, 30);
         ctx = main;
-        return { cv, W, TOP, H: TOP + BOTTOM };
+        return { cv, W: W + MR_LEFT, TOP, H: TOP + BOTTOM };
       }
 
       // системный блок и ведро под столом
@@ -236,7 +237,7 @@
 
       function drawMasterRoom(groundY, nearbyId) {
         if (!mrArt) mrArt = mrPaintStatic();
-        ctx.drawImage(mrArt.cv, 0, groundY - mrArt.TOP, mrArt.W, mrArt.H);
+        ctx.drawImage(mrArt.cv, -MR_LEFT, groundY - mrArt.TOP, mrArt.W, mrArt.H);
         if (nearbyId === 'exit_room') { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122); }
         drawIvannaLocker(groundY, nearbyId === 'ivanna_locker');
         mrExitSign(groundY);
@@ -263,7 +264,7 @@
         if (nearbyId === 'kettle') drawNameTag(KETTLE_X - 20, groundY - 128, 'Электрочайник', true, mug.where === 'hand' ? '[E] Налить' : kettle.state === 'idle' ? '[E] Включить' : '[E] Осмотреть');
         if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 156, '◂ В цех', true, '[E] Выйти');
         if (nearbyId === 'pc') drawNameTag(290, groundY - 102, 'Стол Иванны', true, '[E] Сесть');
-        if (nearbyId === 'ivanna_locker') drawNameTag(SAFE_LOCKER_X + 34, groundY - 150, 'Шкафчик Иванны', true, '[E] Открыть');
+        if (nearbyId === 'ivanna_locker') drawNameTag(SAFE_LOCKER_X, groundY - 150, 'Шкафчик Иванны', true, '[E] Открыть');
         if (nearbyId === 'printer') drawNameTag(420, groundY - 128, 'Принтер LP01', true, '[E] Проверить');
         if (nearbyId === 'master' && master.state !== 'away') drawNameTag(724, groundY - 108, 'Мастер участка', true, '[E] Поговорить');
       }

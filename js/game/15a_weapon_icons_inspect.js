@@ -1,5 +1,5 @@
       // --- ИКОНКИ ОРУЖИЯ, РЮКЗАК И 3D-ОСМОТР ---
-      const BACKPACK_SLOTS = 12; // временно для теста; вернуть 6
+      const BACKPACK_SLOTS = 16;
 
       function weaponIcon(id) {
         const art = {
@@ -71,6 +71,7 @@
 
       function renderJobItems() {
         phoneSlot.style.visibility = inDrawer('phone') ? 'hidden' : '';
+        Object.assign(phoneSlot.style, { aspectRatio: 'auto', height: 'min(74px,15vh)', minHeight: '0' }); // 4 ряда влезают на телефоне
         const gridEl = inventoryDialog.querySelector('.inventory-grid');
         gridEl.style.gridTemplateColumns = 'repeat(' + (BACKPACK_SLOTS > 6 ? 4 : 3) + ',minmax(0,1fr))';
         gridEl.querySelectorAll('span.inventory-slot').forEach(s => s.remove());
@@ -81,7 +82,7 @@
           ...weapons.map(id => ({ id, name: WEAPONS[id].name, icon: weaponIcon(id), svg: true }))];
         for (let i = 0; i < BACKPACK_SLOTS - 1; i++) {
           const item = items[i], slot = document.createElement('span');
-          slot.className = 'inventory-slot'; slot.setAttribute('aria-label', item ? item.name : 'Пустой слот');
+          slot.className = 'inventory-slot'; slot.style.cssText = 'aspect-ratio:auto;height:min(74px,15vh);min-height:0'; slot.setAttribute('aria-label', item ? item.name : 'Пустой слот');
           if (item) {
             const long = item.name.length > 14; // длинное название: мельче, а значок выше
             slot.innerHTML = '<span style="width:70%;height:' + (long ? '46%;margin-bottom:24px' : '62%;margin-bottom:12px') + ';display:grid;place-items:center;font-size:22px;min-height:0">' + item.icon + '</span><span class="inventory-slot-label"' + (long ? ' style="font-size:8.5px;line-height:1.05;bottom:2px"' : '') + '>' + item.name + '</span>';

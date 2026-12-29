@@ -382,7 +382,7 @@
         else if (otStep < 4) { otStep = 4; goToBoss(); } // инструктаж и экзамен
         else if (otStep === 4) { otStep = 5; goToQuestSpot('room_econ', 650); } // к кладовщику
         else if (introStep === 0) { // роба получена, к шкафчику №21
-          introStep = 1;
+          introStep = 1; gameState.hasUniform = gameState.hasKeys = true;
           goToQuestSpot('sbo_women', getLockerX(SBO_WOMEN_LOCKERS.findIndex(l => l.isPlayerLocker)) + 40);
         }
         else if (introStep === 1 && gameState.playerOutfit !== 'work') { gameState.playerOutfit = 'work'; goToBoss(); }
@@ -418,7 +418,7 @@
         // обиды остывают: на 2 пункта к базовому значению
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
         shiftNo++; passHinted = false; powerFix = null;
-        ['pass', 'hammer', 'mazut', 'materials', 'docs'].forEach(key => drawer.delete(key));
+        ['hammer', 'mazut', 'materials', 'docs'].forEach(key => drawer.delete(key));
         resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; paperStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; throws = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false, ruined: '', ruinAt: 0 }); masterLight = foodLight = true; hammerFrom = null; weapon = null; boostTime = 0; closeShop();

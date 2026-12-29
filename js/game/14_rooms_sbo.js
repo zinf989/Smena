@@ -682,14 +682,22 @@
 
       function talkStorekeeperUniform() {
         const keeper = text => ({ speaker: 'Кладовщик', text });
+        if (gameState.hasUniform) { // со второго дня одежда и ключи уже на руках
+          startDialogue([keeper('Роба, каска и ключи у тебя уже есть. Переодевайся и за работу.')], () => { introStep = 1; updateQuestUI(); });
+          return;
+        }
         startDialogue([
           keeper('А, новенькая? Начальник уже отправил?'),
           ivannaLine('Да. Сказал получить у вас рабочую одежду и каску.'),
           keeper('Так, сейчас посмотрим... Вот тебе роба, а вот каска. Береги, второй комплект просто так не выдам.'),
+          keeper('И вот ключи от ячеек: в СБО и от личного шкафчика в кабинете мастера.'),
           { ...ivannaLine('Спасибо.'), mood: 'laugh' },
           keeper('Не за что. Только в цех без каски не суйся, начальник этого не любит.'),
           ivannaLine('Надо переодеться. Мой шкафчик №21 — в женской раздевалке СБО.')
-        ], () => { introStep = 1; updateQuestUI(); showToast('Получено: рабочая роба и защитная каска'); });
+        ], () => {
+          introStep = 1; gameState.hasUniform = gameState.hasKeys = true; updateQuestUI();
+          playShot('keys_get'); showToast('Получено: каска, роба, штаны и ключи');
+        });
       }
 
       // Разговоры с начальником по сюжету; false — сюжетного разговора сейчас нет

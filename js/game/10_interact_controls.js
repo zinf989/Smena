@@ -43,7 +43,7 @@
             ...FOOD_BENCHES.map(b => ({ id: b.id, x: b.x, range: 38, isBench: true }))];
         }
         if (gameState.scene === 'room_master') {
-          return [exit, { id: 'ivanna_locker', x: SAFE_LOCKER_X, range: 34 }, { id: 'room_switch', x: MR_SWITCH_X, range: 40 }, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
+          return [exit, { id: 'ivanna_locker', x: SAFE_LOCKER_X, range: 40 }, { id: 'room_switch', x: MR_SWITCH_X, range: 40 }, { id: 'pc', x: 290, range: 62 }, { id: 'printer', x: 420, range: 60 }, ...(master.state === 'away' ? [] : [{ id: 'master', x: 690, range: 90 }]), { id: 'kettle', x: KETTLE_X, range: 55 }];
         }
         if (gameState.scene === 'room_pass') return [exit, { id: 'pass_clerk', x: 540, range: 90 }];
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
@@ -174,7 +174,7 @@
         if (near.id === 'light_box') { useBreaker(); return; }
         if (near.id === 'food_switch') { toggleFoodLight(); return; }
         if (near.id === 'room_switch') { toggleMasterLight(); return; }
-        if (near.id === 'ivanna_locker') { openDrawerBox(); return; }
+        if (near.id === 'ivanna_locker') { unlockThen(openDrawerBox); return; }
         if (near.id === 'office_switch') { toggleOfficeLight(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
@@ -197,7 +197,7 @@
         // Шкафчик №21 — интерактивное окно
         if (near.locker) {
           if (near.locker.isPlayerLocker) {
-            openLockerModal();
+            unlockThen(openLockerModal);
           } else {
             startDialogue([{ speaker: 'Шкафчик № ' + near.locker.num, text: 'Именная табличка: «' + near.locker.label + '».' }]);
           }
@@ -245,7 +245,7 @@
         } else if (!gameState.hasPass && /^cp_/.test(near.id)) {
           refuseNoPass();
         } else if (near.id === 'cp_turnstile') {
-          if (inDrawer('pass')) { drawerNote('Пропуск'); return; }
+          if (inDrawer('pass')) { guardWantsPass(); return; }
           if (!gameState.passAdmitted) { admitWithPass(); return; }
           turnstileOpenUntil = Date.now() + 5000;
           playCoinSound();
@@ -497,19 +497,20 @@
       let currentPhoneApp = null;
 
       // --- ЯЩИК СТОЛА: личный сундук Иванны на 12 слотов ---
-      const DRAWER_SLOTS = 12;
+      const DRAWER_SLOTS = 16;
       const drawer = new Set(); // ключи убранных вещей
       const inDrawer = key => drawer.has(key);
       const drawerNote = what => showToast(what + ' в сейфе Иванны (стол или шкафчик в кабинете мастера)');
       // всё, что сейчас есть у Иванны: [ключ, значок, название]
       const ownedItems = () => [['phone', '📱', 'Redmi 14'],
-        ...(gameState.hasPass ? [['pass', '🪪', 'Пропуск']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
+        ...(gameState.hasPass ? [['pass', '🪪', 'Пропуск']] : []), ...(gameState.hasKeys ? [['keys', '🔑', 'Ключи']] : []),
+        ...(gameState.hasUniform && gameState.playerOutfit !== 'work' ? [['helmet', '⛑️', 'Каска'], ['robe', '🧥', 'Роба'], ['pants', '👖', 'Штаны']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
         ...(jobStep === 5 ? [['materials', '📦', 'Материалы']] : []), ...(paperStep === 1 ? [['docs', '📄', 'Документы']] : [])];
 
       // оружие Иванны: молоток (взят со стола) и купленное в магазине
       const weaponList = () => [...(hammerFrom !== null || cheats.arsenal ? ['hammer'] : []), ...owned];
       const safeItems = () => [...ownedItems(), ...weaponList().map(id => [id, weaponIcon(id), WEAPONS[id].name, true])];
-      const SAFE_LOCKER_X = 26; // шкафчик слева от выходной двери
+      const SAFE_LOCKER_X = -8; // шкафчик слева от выходной двери
       const slotPos = new Map(); // ключ -> номер ячейки (в рюкзаке или в сейфе)
       let safeCells = [[], []];  // что сейчас лежит по ячейкам: [рюкзак, сейф]
 
@@ -534,10 +535,10 @@
         safeCells = [layoutCells(all.filter(i => !drawer.has(i[0])), BACKPACK_SLOTS), layoutCells(all.filter(i => drawer.has(i[0])), DRAWER_SLOTS)];
         const grid = (title, side) =>
           '<div style="flex:1 1 0;min-width:0;max-width:340px"><div style="font-weight:800;font-size:14px;margin-bottom:6px">' + title + '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">' +
+          '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">' +
           safeCells[side].map((it, i) =>
             '<button type="button" data-slot="' + i + '" data-side="' + side + '"' + (it ? ' data-key="' + it[0] + '"' : '') +
-              ' style="height:min(64px,18vh);min-width:0;padding:2px;touch-action:none;border-radius:10px;border:2px ' + (it ? 'solid #64748b' : 'dashed #334155') + ';background:' + (it ? '#1b2940' : 'transparent') +
+              ' style="height:min(60px,14.5vh);min-width:0;padding:2px;touch-action:none;border-radius:10px;border:2px ' + (it ? 'solid #64748b' : 'dashed #334155') + ';background:' + (it ? '#1b2940' : 'transparent') +
               ';color:#f1f5f9;font-size:10px;font-weight:700;line-height:1.1;overflow:hidden">' +
               (it ? '<div style="height:24px;font-size:19px;pointer-events:none">' + (it[3] ? '<div style="width:26px;height:24px;margin:auto">' + it[1] + '</div>' : it[1]) + '</div>' + it[2] : '') + '</button>'
           ).join('') + '</div></div>';
@@ -600,6 +601,17 @@
         const side = btn.dataset.side === '1' ? 0 : 1, free = safeCells[side].indexOf(null);
         if (free >= 0) moveItem(btn.dataset.key, side, free);
       });
+
+      // ячейки открываются ключами: сначала щелчок замка, потом дверца
+      function unlockThen(open) {
+        if (!gameState.hasKeys || inDrawer('keys')) {
+          startDialogue([{ speaker: 'Иванна', text: gameState.hasKeys ? 'Ключи остались в ящике стола. Надо забрать.' : 'Заперто. А ключей у меня ещё нет — нужно получить у кладовщика.' }]);
+          return;
+        }
+        gameState.modalOpen = true; gameState.isMovingLeft = gameState.isMovingRight = false; gameState.walkPhase = 0;
+        playShot('key_open');
+        setTimeout(() => { gameState.modalOpen = false; open(); }, 900);
+      }
 
       function selectPhone(selected) {
         phoneSlot.setAttribute('aria-expanded', String(selected));

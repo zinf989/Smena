@@ -1,9 +1,9 @@
       // --- ЗВУКИ: шаги и фоны локаций (выключаются общей кнопкой звука) ---
       // грузятся вместе с остальными звуками по первому касанию
-      for (const k of ['steps', 'shop_amb', 'hum', 'wind', 'birds', 'crowd']) SFX_DATA[k] = 'sound/' + k + '.mp3';
+      for (const k of ['steps', 'shop_amb', 'hum', 'wind', 'birds', 'crowd', 'keys_get', 'key_open', 'keyboard']) SFX_DATA[k] = 'sound/' + k + '.mp3';
 
       // громкости: меняйте здесь
-      const VOL = { step: 0.2, npcStep: 0.22, shop: 0.4, shopRoom: 0.16, shopDoor: 0.3, hum: 0.55, wind: 0.45, birds: 0.3, crowd: 0.45 };
+      const VOL = { step: 0.2, npcStep: 0.22, shop: 0.4, shopRoom: 0.16, shopDoor: 0.3, hum: 0.55, wind: 0.45, birds: 0.3, crowd: 0.45, keys: 0.55 };
       const HEAR_DIST = 420; // дальше этого шаги НПС не слышны
       const audioLive = () => audioCtx && audioCtx.state === 'running' && !soundMuted && !mmOpen && !document.hidden;
 
@@ -90,10 +90,35 @@
         }
       }
 
+      // стук клавиатуры: чем ближе к тому, кто сидит за ПК, тем громче
+      function typists() {
+        const s = gameState.scene;
+        if (/^room_(master|econ|chief)$/.test(s) && (lightsOff() || isZhdcInfected())) return [];
+        if (s === 'room_master') return [master.state === 'sit' && master.x, seat && 330];
+        if (s === 'room_econ') return [400, 690]; // экономист и кладовщик
+        if (s === 'room_chief') return [!tea.out && chief.state === 'sit' && chief.x];
+        if (s === 'room_ot') return [otStep >= 4 && 728]; // до инструктажа инженер ждёт Иванну
+        if (s === 'room_pass') return [!passIssuing && PASS_WINDOW_X];
+        return [];
+      }
+      let keysGain = null;
+      function keyboardSound() {
+        const near = Math.min(...typists().filter(x => typeof x === 'number').map(x => Math.abs(gameState.playerX - x)));
+        const volume = near === Infinity ? 0 : VOL.keys * Math.max(0.12, 1 - near / 600);
+        if (!keysGain) {
+          if (!volume || !sfxBuffers.keyboard) return;
+          const src = audioCtx.createBufferSource(); src.buffer = sfxBuffers.keyboard; src.loop = true;
+          keysGain = audioCtx.createGain(); keysGain.gain.value = 0;
+          src.connect(keysGain); keysGain.connect(audioCtx.destination); src.start();
+        }
+        keysGain.gain.setTargetAtTime(volume, audioCtx.currentTime, 0.12);
+      }
+
       let birdsAt = 0, birdsGain = null;
       function ambience() {
         const s = gameState.scene, street = s === 'checkpoint_street', outside = street || s === 'yard';
         const toBreaker = Math.abs(gameState.playerX - BREAKER_X);
+        keyboardSound();
         // в кабинетах ЖДЦ цех слышен приглушённо; у начальника при открытой двери — громче
         const inRoom = /^room_(master|econ|chief|food)$/.test(s), doorOpen = s === 'room_chief' && chief.doorT > 0;
         bed('shop_amb', s === 'workshop' ? VOL.shop : doorOpen ? VOL.shopDoor : inRoom ? VOL.shopRoom : 0);
@@ -123,5 +148,5 @@
         if (!audioCtx || now - ambAt < 100) return;
         ambAt = now;
         if (audioLive()) ambience();
-        else for (const g of [...Object.values(beds).map(b => b.gain), birdsGain]) if (g) g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+        else for (const g of [...Object.values(beds).map(b => b.gain), birdsGain, keysGain]) if (g) g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
       })(0);
