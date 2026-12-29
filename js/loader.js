@@ -16,6 +16,7 @@
     '12a_pass_intro',
     '12b_canteen',
     '12c_street_art',
+    '12d_evening_queue',
     '13_workshop_shop',
     '13a_zhdc_infected_visuals',
     '13b_zhdc_peace_visuals',

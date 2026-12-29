@@ -16,6 +16,7 @@
 | js/game/12_street_bus_locations.js | Улица, автобус, проходная, отрисовка локаций |
 | js/game/12a_pass_intro.js | Вступление: приезд, охранник, отдел пропусков |
 | js/game/12b_canteen.js | Заводская столовая и её здание на территории |
+| js/game/12d_evening_queue.js | Вечерняя очередь на автобус: кто и где ждёт, посадка |
 | js/game/13_workshop_shop.js | Цех, молоток и зомби, магазин кладовщика |
 | js/game/13a_zhdc_infected_visuals.js | ЖДЦ после заражения: отрисовка и тестовое переключение |
 | js/game/13b_zhdc_peace_visuals.js | ЖДЦ до заражения: дополнительная графика (ZHDC_PEACE_ART) |

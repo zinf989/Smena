@@ -697,12 +697,12 @@
       // вечер: следим за остановкой и отъездом автобуса
       function updateEvening() {
         if (bus.boarded) {
-          if (bus.phase === 'gone' || (bus.x > GATE_X + 90 && gateOpen === 0)) { dayStage = 4; updateQuestUI(); showNewDay(); }
+          if (bus.phase === 'gone') { dayStage = 4; updateQuestUI(); showNewDay(); }
           return;
         }
         if (!bathed || gameState.playerOutfit !== 'civilian') return;
-        if (gameState.scene === 'checkpoint_street' && !bus.evening) { // вечерний автобус приезжает через 6 с
-          resetBus(); Object.assign(bus, { evening: true, spawned: WORKER_COUNT, time: BUS_ARRIVE_AT - BUS_DRIVE_TIME - 6 });
+        if (gameState.scene === 'checkpoint_street' && !bus.evening) { // вечерний автобус приезжает через минуту, пока собирается народ
+          resetBus(); Object.assign(bus, { evening: true, spawned: WORKER_COUNT, time: BUS_ARRIVE_AT - EVE_WAIT, crowd: makeEveningCrowd() });
         }
         const key = gameState.scene + bus.phase;
         if (key !== updateEvening.key) { updateEvening.key = key; updateQuestUI(); }

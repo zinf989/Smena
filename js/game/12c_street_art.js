@@ -7,13 +7,21 @@
         const now = performance.now(), dt = Math.min(0.05, (now - gateClock) / 1000);
         gateClock = now;
         if (bus.phase === 'wait') { gateOpen = 0; busCamDone = false; gateShutAt = 0; return; }
-        const want = bus.phase === 'leave' && bus.x + BUS_LENGTH > GATE_X - 520 && bus.x < GATE_X + 90 ? 1 : 0;
+        const want = bus.evening
+          ? (bus.phase === 'arrive' && bus.x + BUS_LENGTH > GATE_X - 90 ? 1 : 0)
+          : (bus.phase === 'leave' && bus.x + BUS_LENGTH > GATE_X - 520 && bus.x < GATE_X + 90 ? 1 : 0);
         gateOpen += Math.max(-dt / 1.2, Math.min(dt / 1.2, want - gateOpen));
       }
 
       // Куда смотрит камера, пока автобус уезжает (null — обычная камера за Иванной)
       function busCameraX() {
         updateGate();
+        // вечером камера показывает, как автобус выезжает из ворот; дальше следит за Иванной
+        if (bus.evening) {
+          if (busCamDone || bus.phase !== 'arrive') return null;
+          if (gameState.scene !== 'checkpoint_street' || gameState.isMovingLeft || gameState.isMovingRight || activeDialogue || gameState.modalOpen) { busCamDone = true; return null; }
+          return Math.min(GATE_X - 40, Math.max(bus.x + BUS_LENGTH / 2, gameState.playerX));
+        }
         if (busCamDone || bus.phase === 'wait' || bus.phase === 'arrive' || bus.phase === 'unload') return null;
         // После закрытия ворот ещё секунду показываем их, потом возвращаемся
         const shut = bus.phase === 'gone' || (bus.x > GATE_X + 90 && gateOpen === 0);
@@ -214,7 +222,7 @@
         const S = STOP_SPACE, g = groundY;
         const sky = ctx.createLinearGradient(0, 0, 0, g);
         sky.addColorStop(0, yardEvening() ? '#4f5a8a' : '#0369a1'); if (yardEvening()) sky.addColorStop(0.65, '#e8935f'); sky.addColorStop(1, yardEvening() ? '#ffc98a' : '#dbeafe');
-        box(left, 0, full, g, sky); box(left, -1500, full, 1501, '#0369a1');
+        box(left, 0, full, g, sky); box(left, -1500, full, 1501, yardEvening() ? '#4f5a8a' : '#0369a1');
         [[150, 90, 1.1], [700, 60, 0.9], [1300, 80, 1], [1800, 64, 0.85], [2450, 76, 1]].forEach(([x, y, s], i) => drawYardCloud(x + Math.sin(t * 0.1 + i) * 16, y, s));
 
         // Дальний план: завод, деревья, забор, административное здание
@@ -293,6 +301,7 @@
 
         drawGate(g, true);
         streetWorkers.forEach(n => drawWorker(n, g));
+        drawEveningCrowd(g);
         const near = (!activeDialogue && !isTransitioning) ? getNearbyInteractable() : null;
         if (near && near.id === 'to_checkpoint') drawNameTag(dx, g - 182, 'Проходная ▸', true, '[E] Войти');
         if (near && near.id === 'bench_stop' && !gameState.isSitting) drawNameTag(170, g - 196, 'Лавочка', true, '[E] Сесть');
@@ -300,8 +309,8 @@
 
 
       // --- ТЕРРИТОРИЯ ЗАВОДА: небо, дальний план, пути, дорога ---
-      // Вечер: помылась, переоделась и идёт домой
-      function yardEvening() { return bathed && gameState.playerOutfit === 'civilian'; }
+      // Вечер после обеда: золотистое небо
+      function yardEvening() { return dayStage >= 3; } // вечер — сразу после задания помыться
       const YA_DAY = { sky: ['#6f93ad', '#8eabbd', '#cfd0c6'], far: '#8796a0', wall: '#66707e', roof: '#465063', win: '#9fb0bd', lit: '#9fb0bd',
         fence: '#a7aba3', grass: '#5f6e4e', road: '#41454e', gravel: '#6b6c70', rail: '#dfe5ea', sun: '255,236,170', cloud: '#f2f3ee', cloudShade: '#c3ccd2', haze: '214,208,190' };
       const YA_EVE = { sky: ['#4f5a8a', '#b4747a', '#ffb56e'], far: '#9a7378', wall: '#80666a', roof: '#5d4a55', win: '#b59a92', lit: '#ffc45c',

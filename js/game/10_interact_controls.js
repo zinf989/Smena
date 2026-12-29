@@ -6,7 +6,7 @@
       function getSceneInteractables() {
         if (gameState.scene === 'checkpoint_street') {
           return [{ id: 'to_checkpoint', x: CP_STREET_DOOR_X, range: 80 }, { id: 'bench_stop', x: 170, range: 70, isBench: true },
-            ...(bus.evening && bus.phase === 'unload' && !bus.boarded ? [{ id: 'board_bus', x: BUS_DOOR_X, range: 70 }] : [])];
+            ...(bus.evening && bus.phase === 'unload' && !bus.boarded ? [{ id: 'board_bus', x: EVE_DOOR_X, range: 70 }] : [])];
         }
         if (gameState.scene === 'checkpoint') {
           return [

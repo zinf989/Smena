@@ -1,9 +1,9 @@
       // --- ЗВУКИ: шаги и фоны локаций (выключаются общей кнопкой звука) ---
       // грузятся вместе с остальными звуками по первому касанию
-      for (const k of ['steps', 'shop_amb', 'hum', 'wind', 'birds']) SFX_DATA[k] = 'sound/' + k + '.mp3';
+      for (const k of ['steps', 'shop_amb', 'hum', 'wind', 'birds', 'crowd']) SFX_DATA[k] = 'sound/' + k + '.mp3';
 
       // громкости: меняйте здесь
-      const VOL = { step: 0.75, npcStep: 0.22, shop: 0.4, hum: 0.55, wind: 0.45, birds: 0.3 };
+      const VOL = { step: 0.2, npcStep: 0.22, shop: 0.4, hum: 0.55, wind: 0.45, birds: 0.3, crowd: 0.45 };
       const HEAR_DIST = 420; // дальше этого шаги НПС не слышны
       const audioLive = () => audioCtx && audioCtx.state === 'running' && !soundMuted && !mmOpen && !document.hidden;
 
@@ -95,6 +95,10 @@
         bed('shop_amb', s === 'workshop' ? VOL.shop : 0);
         bed('wind', outside ? VOL.wind : 0);
         bed('hum', s === 'workshop' && workshopLightsOn && !isZhdcInfected() && toBreaker < 230 ? VOL.hum * Math.min(1, (230 - toBreaker) / 150) : 0);
+        // гул толпы на остановке: только когда собралось хотя бы 4 человека, чем дальше — тем тише
+        const people = street ? eveningGathered() : 0;
+        const far = Math.max(0, Math.abs(gameState.playerX - 650) - 500);
+        bed('crowd', people >= 4 ? VOL.crowd * Math.min(1, people / 12) * Math.max(0.2, 1 - far / 900) : 0);
         if (!birdsGain) { birdsGain = audioCtx.createGain(); birdsGain.connect(audioCtx.destination); }
         birdsGain.gain.setTargetAtTime(outside ? VOL.birds : 0, audioCtx.currentTime, 0.3);
         if (!outside) { birdsAt = 0; return; }

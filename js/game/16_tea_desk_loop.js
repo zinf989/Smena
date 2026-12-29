@@ -952,7 +952,7 @@
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }
         drawPowerTalk(groundY);
-        if (nearExt && nearExt.id === 'board_bus') drawNameTag(BUS_DOOR_X, groundY - 150, 'Автобус', true, '[E] Сесть');
+        if (nearExt && nearExt.id === 'board_bus') drawNameTag(EVE_DOOR_X, groundY - 150, 'Автобус', true, '[E] Сесть');
         if (nearExt && nearExt.id === 'light_box') drawBreakerTag(groundY);
         if (nearExt && gameState.scene === 'workshop' && /^bench_[12]$/.test(nearExt.id)) {
           const hint = hammerFrom !== null ? '[E] Положить' : '[E] Взять';
@@ -974,6 +974,8 @@
           drawNameTag(gameState.playerX, groundY - 96, 'Сидит', false, '[←/→] или [E] Встать');
         }
         ctx.restore();
+        // вечером на улице темнее: солнца уже меньше
+        if (outdoor && yardEvening()) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#c4aeb8'; ctx.fillRect(0, 0, cw, ch); ctx.restore(); }
         if (isOutdoor(gameState.scene)) drawWeather(cw, ch, screenGround, zoom);
         if (gameState.scene === 'coke' && touch3) { // на маленьком экране тёмный металл сливается: поднимаем тени
           ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(150,162,176,0.3)'; ctx.fillRect(0, 0, cw, ch); ctx.restore();

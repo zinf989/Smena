@@ -19,6 +19,10 @@
       const BUS_DRIVE_TIME = 3.5;
       const BUS_ARRIVE_AT = 10;     // секунд от начала игры до остановки
       const WORKER_COUNT = 8;
+      // вечер: автобус выезжает из заводских ворот, ждёт у остановки и уезжает влево
+      const EVE_WAIT = 60;          // секунд ожидания на остановке
+      const EVE_DRIVE_TIME = 8;     // путь от ворот до остановки
+      const EVE_DOOR_X = BUS_STOP_X + 74; // дверь развёрнутого автобуса
       let bus, streetWorkers, insideWorkers;
 
       function resetBus() {
@@ -66,6 +70,8 @@
         if (busSound && busSound.phase !== bus.phase) stopBusSound();
         const buf = busBuffers[bus.phase];
         if (!buf || !audioCtx || audioCtx.state !== 'running') return;
+        // вечером путь длиннее: звук подъезда включаем так, чтобы он закончился у остановки
+        if (bus.evening && bus.phase === 'arrive' && BUS_ARRIVE_AT - bus.time > buf.duration) return;
 
         // Громкость: у остановки полная, в проходной глуше, дальше не слышно
         let volume = gameState.scene === 'checkpoint_street' ? 0.8 : gameState.scene === 'checkpoint' ? 0.15 : 0;
@@ -76,7 +82,7 @@
         }
 
         if (!busSound) {
-          const offset = bus.time - busPhaseStart;
+          const offset = bus.evening && bus.phase === 'arrive' ? Math.max(0, buf.duration - (BUS_ARRIVE_AT - bus.time)) : bus.time - busPhaseStart;
           const loop = bus.phase === 'unload';
           if (!loop && offset >= buf.duration) return;
           const src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
@@ -119,14 +125,16 @@
 
       function updateBus(dt) {
         bus.time += dt;
-        if (bus.phase === 'wait' && bus.time >= BUS_ARRIVE_AT - BUS_DRIVE_TIME) bus.phase = 'arrive';
+        const drive = bus.evening ? EVE_DRIVE_TIME : BUS_DRIVE_TIME;
+        updateEveningCrowd(dt);
+        if (bus.phase === 'wait' && bus.time >= BUS_ARRIVE_AT - drive) bus.phase = 'arrive';
         if (bus.phase === 'arrive') {
-          const k = Math.min(1, (bus.time - (BUS_ARRIVE_AT - BUS_DRIVE_TIME)) / BUS_DRIVE_TIME);
-          const from = -BUS_LENGTH - 900;
-          bus.x = from + (BUS_STOP_X - from) * (1 - Math.pow(1 - k, 3));
+          const k = Math.min(1, (bus.time - (BUS_ARRIVE_AT - drive)) / drive);
+          const from = bus.evening ? GATE_X + 650 : -BUS_LENGTH - 900;
+          bus.x = from + (BUS_STOP_X - from) * (bus.evening ? k * k * (3 - 2 * k) : 1 - Math.pow(1 - k, 3));
           if (k >= 1) bus.phase = 'unload';
         } else if (bus.phase === 'unload' && bus.evening) { // вечером ждёт, пока Иванна не сядет
-          if (bus.boarded && (bus.spawnTimer -= dt) <= 0) bus.phase = 'leave';
+          if (bus.boarded && (bus.spawnTimer -= dt) <= 0 && eveningBoarded()) bus.phase = 'leave';
         } else if (bus.phase === 'unload') {
           bus.spawnTimer -= dt;
           if (bus.spawnTimer <= 0) {
@@ -137,8 +145,8 @@
           }
         } else if (bus.phase === 'leave') {
           bus.speed = Math.min(320, bus.speed + 70 * dt);
-          bus.x += bus.speed * dt;
-          if (bus.x > CP_STREET_WIDTH + 1200) bus.phase = 'gone';
+          bus.x += (bus.evening ? -1 : 1) * bus.speed * dt;
+          if (bus.evening ? bus.x < -BUS_LENGTH - 500 : bus.x > CP_STREET_WIDTH + 1200) bus.phase = 'gone';
         }
         walkWorkers(streetWorkers, CP_STREET_DOOR_X, dt, n => {
           insideWorkers.push({ ...n, x: 110, alpha: 0, leaving: false });
@@ -156,11 +164,11 @@
         ctx.restore();
       }
 
-      // Красно-бежевый «Икарус», мордой вправо
+      // Красно-бежевый «Икарус»: утром мордой вправо, вечером — влево
       function drawBus(x, baseY) {
         if (bus.phase === 'wait' || bus.phase === 'gone') return;
         const w = BUS_LENGTH, top = baseY - 160;
-        ctx.save(); ctx.translate(x, 0);
+        ctx.save(); ctx.translate(bus.evening ? x + w : x, 0); if (bus.evening) ctx.scale(-1, 1);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(10, baseY - 6, w - 16, 6);
         ctx.fillStyle = '#c4272e'; ctx.beginPath(); ctx.roundRect(0, top, w, 142, [16, 22, 8, 8]); ctx.fill();
         ctx.fillStyle = '#d9532f'; ctx.fillRect(60, top - 9, 50, 10); ctx.fillRect(270, top - 9, 56, 10);
@@ -185,9 +193,9 @@
         ctx.strokeStyle = '#111827'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(w - 2, top + 30); ctx.lineTo(w + 14, top + 34); ctx.lineTo(w + 14, top + 58); ctx.stroke();
         ctx.fillStyle = '#f8fafc'; ctx.font = 'italic bold 13px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText('Ikarus', w - 26, baseY - 50);
+        ctx.save(); ctx.translate(w - 26, baseY - 50); if (bus.evening) ctx.scale(-1, 1); ctx.fillText('Ikarus', 0, 0); ctx.restore(); // надпись не зеркалим
         // Колёса
-        const spin = x / 22;
+        const spin = bus.evening ? -x / 22 : x / 22;
         [86, w - 140].forEach(cx => {
           ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(cx, baseY - 20, 27, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#6b7280'; ctx.beginPath(); ctx.arc(cx, baseY - 20, 14, 0, Math.PI * 2); ctx.fill();
