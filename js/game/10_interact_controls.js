@@ -49,10 +49,10 @@
         if (gameState.scene === 'room_ot') return [exit, { id: 'ot_engineer', x: 710, range: 90 },
           ...OT_CHAIRS.map(x => ({ id: 'bench_ot_' + x, x, range: 24, isBench: true }))];
         if (gameState.scene === 'room_econ') {
-          return [exit, { id: 'economist', x: 360, range: 90 }, { id: 'storekeeper', x: 650, range: 90 }];
+          return [exit, { id: 'office_switch', x: OF_SWITCH_X, range: 40 }, { id: 'economist', x: 360, range: 90 }, { id: 'storekeeper', x: 650, range: 90 }];
         }
         if (gameState.scene === 'room_chief') {
-          return [exit, { id: 'boss_safe', x: SAFE_X, range: 34 }, { id: 'boss_mug', x: 570, range: 45 }, { id: 'boss_kettle', x: KETTLE_X, range: 60 },
+          return [exit, { id: 'office_switch', x: OF_SWITCH_X, range: 40 }, { id: 'boss_safe', x: SAFE_X, range: 34 }, { id: 'boss_mug', x: 570, range: 45 }, { id: 'boss_kettle', x: KETTLE_X, range: 60 },
             ...(tea.out || chief.state !== 'sit' ? [] : [{ id: 'boss', x: 670, range: 75 }])];
         }
         if (gameState.scene === 'yard') {
@@ -172,6 +172,7 @@
         if (near.id === 'mazut_barrel') { takeMazut(); return; }
         if (near.id === 'light_box') { useBreaker(); return; }
         if (near.id === 'room_switch') { toggleMasterLight(); return; }
+        if (near.id === 'office_switch') { toggleOfficeLight(); return; }
         if (near.id === 'ot_engineer') { talkOtEngineer(); return; }
 
         if (near.id === 'board_bus') { boardBus(); return; }

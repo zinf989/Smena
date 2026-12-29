@@ -155,48 +155,14 @@
           drawMasterRoom(groundY, near ? near.id : null);
           return;
         }
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, roomW(), groundY);
-        ctx.fillStyle = '#e7e2d6'; ctx.fillRect(0, groundY - 240, roomW(), 240);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, groundY - 46, roomW(), 46);
-        ctx.fillStyle = '#78552f'; ctx.fillRect(0, groundY, roomW(), 180);
-
         const nearby = (!activeDialogue && !gameState.modalOpen && !isTransitioning) ? getNearbyInteractable() : null;
         const nearbyId = nearby ? nearby.id : null;
-
-        ctx.fillStyle = '#5a3210'; ctx.fillRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
-        ctx.strokeStyle = nearbyId === 'exit_room' ? '#fbbf24' : '#451a03'; ctx.lineWidth = nearbyId === 'exit_room' ? 4 : 2.5;
-        ctx.strokeRect(ROOM_EXIT_X - 38, groundY - 122, 76, 122);
-        if (scene === 'room_chief' && chief.doorT > 0) { // начальник открыл дверь
-          ctx.fillStyle = '#111827'; ctx.fillRect(ROOM_EXIT_X - 35, groundY - 119, 70, 119);
-          ctx.fillStyle = '#7c4a1e'; ctx.beginPath(); ctx.moveTo(ROOM_EXIT_X - 35, groundY - 119); ctx.lineTo(ROOM_EXIT_X - 57, groundY - 111);
-          ctx.lineTo(ROOM_EXIT_X - 57, groundY + 8); ctx.lineTo(ROOM_EXIT_X - 35, groundY); ctx.fill();
-        }
-        if (nearbyId === 'exit_room') drawNameTag(ROOM_EXIT_X, groundY - 144, '◂ В цех', true, '[E] Выйти');
+        drawOfficeRoom(groundY, nearbyId); // фон, свет и выключатель — в 14a_master_room.js
 
         if (scene === 'room_econ') {
-          drawReport(330, groundY - 220);
-          drawWagonPhoto(590, groundY - 220);
           react(fixedTarget('economist', 394).key, 394, () => drawSeated(360, groundY, { jacketColor: '#7e22ce', accentColor: '#e9d5ff', pantsColor: '#1e293b', isOffice: true, longHair: '#4a2c14', glasses: true }));
           react(fixedTarget('storekeeper', 650).key, 650, () => drawSeated(650, groundY, { jacketColor: '#166534', accentColor: '#fde047', pantsColor: '#1f2937', isOffice: true, mustache: true }));
-          // стеллаж кладовщика
-          ctx.fillStyle = '#475569'; ctx.fillRect(760, groundY - 140, 8, 140); ctx.fillRect(852, groundY - 140, 8, 140);
-          [140, 95, 50].forEach(sh => {
-            ctx.fillStyle = '#475569'; ctx.fillRect(760, groundY - sh, 100, 6);
-            ctx.fillStyle = '#b45309'; ctx.fillRect(774, groundY - sh - 26, 30, 26); ctx.fillRect(812, groundY - sh - 20, 34, 20);
-          });
-          if (nearbyId === 'economist') drawNameTag(394, groundY - 108, 'Экономист', true, '[E] Поговорить');
-          if (nearbyId === 'storekeeper') drawNameTag(684, groundY - 108, 'Кладовщик', true, otStep === 5 && introStep === 0 ? '[E] Поговорить' : '[E] Склад');
-        } else {
-          drawReport(230, groundY - 220);
-          drawWagonPhoto(390, groundY - 220);
-          drawBlueprint(560, groundY - 220);
-          drawReport(730, groundY - 220);
-          drawBossRoom(groundY, nearbyId);
-          if (nearbyId === 'boss') {
-            const hint = (gameState.playerOutfit === 'work' && gameState.heldDrinks.length > 0 && (gameState.questStage !== 0 || !SAP_QUEST_ENABLED) && !(gameState.questStage === 2 && !gameState.hasBossSignature)) ? '[E] Угостить' : '[E] Поговорить';
-            drawNameTag(chief.x, groundY - 122, 'Евгений Викторович', true, hint);
-          }
-        }
+        } else drawBossRoom(groundY, nearbyId);
       }
 
       // --- КАБИНЕТ 209: ОХРАНА ТРУДА ---

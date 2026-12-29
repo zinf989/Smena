@@ -165,7 +165,7 @@
           } else drawSitter(n.x, groundY, -1, look);
           drawDesk(deskX, groundY, true);
           if (sip) drawSmallMug(n.x - 13, groundY - 62, c.fill, 1);
-          else drawSmallMug(deskX - 34, groundY - 48, c.fill, c.fill === 'hot' ? 1 : 0);
+          else if (n !== chief || !tea.held) drawSmallMug(deskX - 34, groundY - 48, c.fill, c.fill === 'hot' ? 1 : 0);
         } else if (n.state === 'away') { // ушёл к рубильнику
           drawChair(734, groundY, -1); drawDesk(deskX, groundY, true);
         } else {
@@ -184,7 +184,11 @@
         r('#1c1210', 6, -108, 22, 84, 10); r('#3b1f16', 9, -104, 15, 76, 8);   // высокая кожаная спинка
         r('#5a2f20', 10, -101, 12, 17, 6);                                     // подголовник
         for (let i = 0; i < 4; i++) r('#d4a84f', 16, -78 + i * 12, 3, 3, 2);   // латунные пуговицы
+        ctx.setLineDash([2, 2]); ctx.strokeStyle = '#d4a84f'; ctx.lineWidth = 0.7; // прострочка
+        ctx.strokeRect(x + 11.5, groundY - 102, 10, 68); ctx.setLineDash([]);
+        r('rgba(255,210,170,0.25)', 8, -102, 2, 70, 1);                         // фаска
         r('#2a160f', -18, -27, 44, 10, 5);                                     // сиденье
+        r('rgba(255,210,170,0.22)', -15, -26, 38, 2, 1);
         r('#cbd5e1', -2, -17, 6, 11, 1); r('#94a3b8', -22, -7, 46, 4, 2);      // хромированная ножка
         for (const d of [-20, -7, 8, 21]) r('#0f172a', d - 3, -5, 7, 6, 3);
         r('#cbd5e1', 2, -44, 3, 18, 1); r('#1c1210', -12, -48, 28, 6, 3);      // подлокотник
@@ -196,7 +200,11 @@
         const r = (c, a, b, w, h, rad = 2) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x + a, y + b, w, h, rad); ctx.fill(); };
         r('rgba(0,0,0,0.25)', -27, 106, 54, 6, 3);
         r('#374151', -24, 0, 48, 108, 3); r('#4b5563', -21, 3, 42, 100); r('#1f2937', -21, 103, 7, 7); r('#1f2937', 14, 103, 7, 7);
-        r('#6b7280', -17, 8, 34, 90); r('#9ca3af', -17, 8, 34, 2);
+        const steel = ctx.createLinearGradient(x - 17, 0, x + 17, 0);
+        steel.addColorStop(0, '#9ca3af'); steel.addColorStop(0.45, '#6b7280'); steel.addColorStop(1, '#4b5563');
+        r(steel, -17, 8, 34, 90); r('#d1d5db', -17, 8, 34, 1.5); r('#374151', -17, 96, 34, 2);
+        [[-14, 11], [12, 11], [-14, 92], [12, 92]].forEach(([a, b]) => r('#e5e7eb', a, b, 2.5, 2.5, 1.25));
+        r('#d4a84f', -12, 14, 22, 8, 1); ctx.fillStyle = '#1c1210'; ctx.font = 'bold 5.5px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('СЕЙФ', x - 1, y + 20);
         r('#111827', 17, 20, 4, 12); r('#111827', 17, 74, 4, 12); // петли
         ctx.fillStyle = '#d1d5db'; ctx.beginPath(); ctx.arc(x - 1, y + 36, 9, 0, Math.PI * 2); ctx.fill(); // кодовый диск
         ctx.fillStyle = '#374151'; ctx.beginPath(); ctx.arc(x - 1, y + 36, 4, 0, Math.PI * 2); ctx.fill();
@@ -214,18 +222,13 @@
       function drawBossRoom(groundY, nearbyId) {
         const look = { isBoss: true };
         drawBossSafe(groundY, nearbyId === 'boss_safe');
-        if (tea.out) { drawBossChair(670, groundY); drawDesk(630, groundY, true); drawSmallMug(596, groundY - 48, chief.cup.fill, 0); }
+        if (tea.out) { drawBossChair(670, groundY); drawDesk(630, groundY, true); if (!tea.held) drawSmallMug(596, groundY - 48, chief.cup.fill, 0); }
         else {
           react(fixedTarget('boss', chief.x).key, chief.x, () => drawTeaMan(chief, groundY, look, 630));
         }
-        if (tea.held) { ctx.fillStyle = '#e7e2d6'; ctx.fillRect(589, groundY - 62, 15, 14); }
         drawKettle(groundY, false, bKettle);
         drawWaterBottle(905, groundY);
-        if (nearbyId === 'boss_kettle') drawNameTag(KETTLE_X - 20, groundY - 128, 'Чайник начальника', true, tea.held || mug.where === 'hand' ? '[E] Налить' : '[E] Включить');
-        if (nearbyId === 'boss_safe') drawNameTag(SAFE_X, groundY - 130, 'Сейф', true, '[E] Открыть');
-        if (nearbyId === 'boss_mug') drawNameTag(590, groundY - 96, 'Кружка начальника', true, tea.held ? '[E] Поставить' : '[E] Взять');
-        if (tea.req && !activeDialogue && bKettle.state === 'idle') drawNameTag(670, groundY - 140, 'Ждёт чай: ' + Math.ceil(tea.req.t) + ' с', false);
-        if (tea.out) drawNameTag(670, groundY - 130, 'Начальник вышел в цех', false);
+        ofBossGlints(groundY);
       }
 
       // --- ЧАЙНИК И КРУЖКА ---
@@ -371,6 +374,7 @@
 
       // Стул и человек, сидящий за столом (лицом в сторону facing)
       function drawChair(x, groundY, facing) {
+        if (ofScene()) { ofChair(x, groundY, facing); return; }
         ctx.fillStyle = '#334155';
         ctx.fillRect(x - facing * 17 - 3, groundY - 62, 6, 40);       // спинка
         ctx.fillRect(x - 17, groundY - 26, 34, 6);                    // сиденье
@@ -941,6 +945,7 @@
         if (gameState.scene === 'room_pass') drawPassLight(groundY, viewW, viewTop, viewBottom);
         // свет выключен: цех, кабинеты и все в них в полумраке
         if (gameState.scene === 'room_master') drawMasterDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
+        else if (ofScene()) drawOfficeDark(groundY, cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100, nearExt?.id);
         else if (DARK_SCENES.includes(gameState.scene) && lightsOff()) {
           ctx.fillStyle = 'rgba(3,8,20,0.62)'; ctx.fillRect(cameraX - 50, viewTop - 50, viewW + 100, viewBottom - viewTop + 100);
         }

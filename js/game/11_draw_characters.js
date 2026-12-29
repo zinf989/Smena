@@ -399,6 +399,7 @@
         prop(x, y, 45, true, '#78350f', () => paintDesk(x, y, withPc));
       }
       function paintDesk(x, y, withPc) {
+        if (ofScene()) { ofPaintDesk(x, y); return; }
         const inMasterRoom = gameState.scene === 'room_master';
         ctx.fillStyle = '#78350f'; ctx.fillRect(x - 45, y - 48, 90, 10);
         ctx.fillStyle = '#451a03'; ctx.fillRect(x - 40, y - 38, 8, 38); ctx.fillRect(x + 32, y - 38, 8, 38);
