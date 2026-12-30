@@ -563,7 +563,7 @@
       }
       ui.lockerBtnWork.addEventListener('click', () => {
         if (!gameState.hasUniform) { showToast('Робы и каски ещё нет — получите у кладовщика'); return; }
-        if (['helmet', 'robe', 'pants'].some(inDrawer)) { showToast('Спецодежда в сейфе — заберите её в кабинете мастера'); return; }
+        if (!gameState.uniformInLocker && ['helmet', 'robe', 'pants'].some(inDrawer)) { showToast('Спецодежда в сейфе — заберите её в кабинете мастера'); return; }
         startPlayerOutfitChange('work', 'Одевается...');
       });
       ui.lockerBtnCivilian.addEventListener('click', () => {

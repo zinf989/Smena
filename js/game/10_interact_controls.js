@@ -29,7 +29,8 @@
             ...(jobStep === 2 && !hasMazut && !isZhdcInfected() ? [{ id: 'mazut_barrel', x: MAZUT_X, range: 40 }] : []),
             { id: 'to_food', x: FOOD_DOOR_X, range: 60 },
             ...(isZhdcInfected() ? [] : [{ id: 'light_box', x: BREAKER_X, range: 55 }]),
-            { id: 'bench_1', x: 1920, range: 60 }, { id: 'bench_2', x: 2070, range: 60 },
+            // сломанный стол молоток не предлагает, чтобы не мешать ломать соседний; во время поручения берётся всегда
+            ...[['bench_1', 1920], ['bench_2', 2070]].filter(([, x]) => isJobActive() || !broken.has('workshop:' + (x + 30))).map(([id, x]) => ({ id, x, range: 60 })),
             { id: 'to_yard', x: WORKSHOP_WIDTH - 80, range: 85 }
           ];
         }
@@ -504,7 +505,7 @@
       // всё, что сейчас есть у Иванны: [ключ, значок, название]
       const ownedItems = () => [['phone', '📱', 'Redmi 14'],
         ...(gameState.hasPass ? [['pass', '🪪', 'Пропуск']] : []), ...(gameState.hasKeys ? [['keys', '🔑', 'Ключи']] : []),
-        ...(gameState.hasUniform && gameState.playerOutfit !== 'work' ? [['helmet', '⛑️', 'Каска'], ['robe', '🧥', 'Роба'], ['pants', '👖', 'Штаны']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
+        ...(gameState.hasUniform && !gameState.uniformInLocker && gameState.playerOutfit !== 'work' ? [['helmet', '⛑️', 'Каска'], ['robe', '🧥', 'Роба'], ['pants', '👖', 'Штаны']] : []), ...(hasMazut ? [['mazut', '🛢️', 'Мазут']] : []),
         ...(jobStep === 5 ? [['materials', '📦', 'Материалы']] : []), ...(paperStep === 1 ? [['docs', '📄', 'Документы']] : [])];
 
       // оружие Иванны: молоток (взят со стола) и купленное в магазине

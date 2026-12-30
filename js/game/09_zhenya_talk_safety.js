@@ -294,7 +294,7 @@
           btn('Счётчик FPS: ' + (fpsOn ? 'ВКЛ ✅' : 'выкл'), 'fps') + ' ' + btn('👥 Расположение', 'page', 'disp') + ' ' + btn('Патруль охраны труда: ' + (patrolOn ? 'ВКЛ ✅' : 'выкл'), 'patrol') +
           '<div style="color:#38bdf8;margin:12px 0 8px">Тест (потом уберём)</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
           btn('Бессмертие: ' + (cheats.god ? 'ВКЛ ✅' : 'выкл'), 'god') + btn('Всё оружие + ∞ патроны: ' + (cheats.arsenal ? 'ВКЛ ✅' : 'выкл'), 'arsenal') +
-          btn('⏭ Пропустить задание', 'skip', '', 0, !canSkipQuest()) +
+          btn('⏭ Пропустить задание (Ctrl)', 'skip', '', 0, !canSkipQuest()) + btn('⏩ Пропустить рабочий день', 'skipday') +
           btn('Вызвать охрану труда', 'safety') + btn('Новая смена', 'shift') + btn('Погода: ' + WEATHER[gameState.weather].name + ' ⇄', 'weather') +
           btn(soundMuted ? '🔇 Звук: выкл' : '🔊 Звук: вкл', 'mute') + btn('🧪 Тест огня и звуков', 'sfxtest') + '</div>';
         if (menuPage === 'disp') document.getElementById('menu-body').innerHTML =
@@ -344,6 +344,7 @@
         }
         else if (act === 'page') { menuPage = who; renderMenu(); }
         else if (act === 'skip') { closeMenu(); skipQuest(); }
+        else if (act === 'skipday') { closeMenu(); skipDay(); }
         else if (act === 'fps') { setFps(!fpsOn); renderMenu(); }
         else if (act === 'god') { cheats.god = !cheats.god; renderMenu(); }
         else if (act === 'arsenal') { toggleArsenal(); renderMenu(); }
@@ -359,8 +360,46 @@
 
       // --- ТЕСТ: ПРОПУСК ЗАДАНИЯ ИЗ ТРЕКЕРА ---
       function canSkipQuest() {
-        return paperStep < 2; // можно пропускать, даже если задание ещё не взято
+        return dayStage < 4; // можно пропускать, даже если задание ещё не взято
       }
+
+      function takeOffUniform(outfit) {
+        if (gameState.playerOutfit === 'work') gameState.uniformInLocker = true;
+        gameState.playerOutfit = outfit;
+      }
+
+      // обед, баня и дорога домой
+      function skipEvening() {
+        const toLocker = () => goToQuestSpot('sbo_women', getLockerX(SBO_WOMEN_LOCKERS.findIndex(l => l.isPlayerLocker)) + 40);
+        if (dayStage < 3) { lunch = null; lunchCrowd = []; gameState.isSitting = false; dayStage = 3; bathed = false; toLocker(); }
+        else if (!bathed && gameState.playerOutfit !== 'towel') { takeOffUniform('towel'); switchScene('sbo_women_shower', 300); }
+        else if (!bathed) { bathed = true; toLocker(); }
+        else if (gameState.playerOutfit !== 'civilian') { takeOffUniform('civilian'); goToQuestSpot('checkpoint', CP_TURNSTILE_X + 120); }
+        else if (gameState.scene !== 'checkpoint_street') goToQuestSpot('checkpoint_street', BUS_STOP_X + 100);
+        else { dayStage = 4; showNewDay(); }
+        updateQuestUI();
+        showToast('Задание пропущено');
+      }
+
+      const skipBlocked = () => activeDialogue || gameState.modalOpen || kick || watching || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering;
+
+      // весь рабочий день разом: сразу утро следующего
+      function skipDay() {
+        if (skipBlocked()) return;
+        standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
+        gameState.hasPass = gameState.hasKeys = gameState.hasUniform = true; // всё это получено в первый день
+        takeOffUniform('civilian'); lunchCrowd = [];
+        showNewDay();
+      }
+
+      // горячая клавиша: одно нажатие Ctrl (сочетания вроде Ctrl+R не считаются)
+      let ctrlAlone = false;
+      window.addEventListener('keydown', e => { ctrlAlone = e.key === 'Control' && (ctrlAlone || !e.repeat); });
+      window.addEventListener('keyup', e => {
+        if (e.key === 'Control' && ctrlAlone && !mmOpen) skipQuest();
+        ctrlAlone = false;
+      });
+      window.addEventListener('blur', () => { ctrlAlone = false; });
 
       // Перенос рядом с персонажем или предметом следующего этапа
       function goToQuestSpot(scene, x) {
@@ -375,8 +414,9 @@
 
       // Засчитывает то, что сейчас написано в трекере, и переносит к следующему этапу
       function skipQuest() {
-        if (!canSkipQuest() || activeDialogue || kick || watching || isTransitioning || gameState.isPlayerChanging || gameState.isPlayerShowering) return;
+        if (!canSkipQuest() || skipBlocked()) return;
         standUp(); gameState.isMovingLeft = gameState.isMovingRight = false;
+        if (paperStep === 2) { skipEvening(); return; }
         if (!gameState.hasPass) { gameState.hasPass = true; goToQuestSpot('checkpoint', PASS_DOOR_X + 40); } // пропуск
         else if (!gameState.passAdmitted) { gameState.passAdmitted = true; goToQuestSpot('office_2f', OFFICE_2F_DOORS.find(d => d.id === 'door_209').x); }
         else if (otStep < 4) { otStep = 4; goToBoss(); } // инструктаж и экзамен
@@ -385,7 +425,7 @@
           introStep = 1; gameState.hasUniform = gameState.hasKeys = true;
           goToQuestSpot('sbo_women', getLockerX(SBO_WOMEN_LOCKERS.findIndex(l => l.isPlayerLocker)) + 40);
         }
-        else if (introStep === 1 && gameState.playerOutfit !== 'work') { gameState.playerOutfit = 'work'; goToBoss(); }
+        else if (introStep === 1 && gameState.playerOutfit !== 'work') { gameState.playerOutfit = 'work'; gameState.uniformInLocker = false; goToBoss(); }
         else if (introStep === 1) { // знакомиться с работниками
           introStep = 2; generateWorkshopChatEvent();
           goToQuestSpot('workshop', workshopChat.x1);
@@ -419,6 +459,9 @@
         if (disposition.boss < DISP_BASE.boss) disposition.boss = Math.min(DISP_BASE.boss, disposition.boss + 2);
         shiftNo++; passHinted = false; powerFix = null;
         ['hammer', 'mazut', 'materials', 'docs'].forEach(key => drawer.delete(key));
+        lunch = null;
+        gameState.uniformInLocker = gameState.hasUniform && !['helmet', 'robe', 'pants'].some(inDrawer);
+        if (!cheats.arsenal) owned.forEach(id => { drawer.add(id); slotPos.delete(id); });
         resetShiftFlags(); otStep = 0; introStep = 0; jobStep = 0; paperStep = 0; hasMazut = false; workshopLightsOn = true; breakerOpen = false; introMet.clear(); masterGreeted = false;
         standUp(); stopBoil(); resetTea(); Object.assign(kettle, { state: 'idle', time: 0, hot: 0 }); Object.assign(mug, { where: 'desk', fill: null, sips: 0, cool: 0, sip: 0, steam: 0 });
         inspector = null; escort = null; inspectorTimer = 30; inspectorGrace = 0; zombies = []; throws = []; broken.clear(); propHp.clear(); if (courier.stopSound) courier.stopSound(); Object.assign(courier, { mode: 'gone', visits: 0, yaoi: 0, stopSound: null }); zhenyaHere = false; Object.assign(tree, { fallAt: 0, dir: 0, landed: false, pinned: false, cry: '', hit: false, waited: 0, helper: null, walker: null, restored: false, ruined: '', ruinAt: 0 }); masterLight = foodLight = true; hammerFrom = null; weapon = null; boostTime = 0; closeShop();

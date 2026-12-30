@@ -784,7 +784,10 @@
           if (gameState.playerChangeProgress >= 1) {
             gameState.isPlayerChanging = false;
             gameState.playerChangeProgress = 0;
-            gameState.playerOutfit = gameState.playerPendingOutfit;
+            const next = gameState.playerPendingOutfit;
+            if (next === 'work') gameState.uniformInLocker = false;
+            else if (gameState.playerOutfit === 'work') gameState.uniformInLocker = true;
+            gameState.playerOutfit = next;
             gameState.playerPendingOutfit = null;
             updateQuestUI();
             if (ui.lockerLoadingOverlay) ui.lockerLoadingOverlay.classList.add('hidden');

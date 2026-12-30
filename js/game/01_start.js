@@ -197,6 +197,7 @@
         hasPass: false,
         hasKeys: false,    // ключи от ячеек (выдаёт кладовщик)
         hasUniform: false, // каска, роба и штаны
+        uniformInLocker: false, // сняты и висят в шкафчике СБО
         passRefused: false,
         passAdmitted: false,
         // ЖДЦ после заражения; false — мирная версия. Значение берётся из сохранения
